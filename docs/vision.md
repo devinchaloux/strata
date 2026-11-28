@@ -483,6 +483,8 @@ The energy contour tracks function. The instrumentation widget tracks mechanism.
 
 ### 6.3 v2/v3: Instrumentation / Layer Widget
 
+> **2026-11-28:** this widget is called **Streams** (`docs/decisions.md`, "The Texture Widget Is Called Streams"). The section below is the original plan.
+
 A DAW-style view showing which instruments, voices, or elements are present at any given point. Each "track" in the layer is a named element with presence blocks on the timeline. Integrated into the same file and timeline as all other widgets.
 
 > **Relationship to the energy contour:** the instrumentation widget is the natural home for mechanism-level detail. Where the energy contour records that energy increased gradually over sixteen bars, the instrumentation widget can show which elements were added, which automation curves were running, and what production techniques produced that increase. Smith's (2021) continuous process framework — tracking filter sweeps, pitch slides, and snare rolls as formal mechanisms — is most naturally captured at this layer. The two widgets answer different questions and are designed to coexist in the same analysis file.
