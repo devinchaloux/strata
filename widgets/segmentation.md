@@ -92,11 +92,13 @@ line in the ruler marks the end.
 ## 3. Export Formats
 
 The Export dialog offers three formats for the segments, plus the commentary
-exports described in `widgets/written-analysis.md`:
+exports described in `widgets/written-analysis.md`. Segments can export alone
+or stacked with Tempo over one time axis (`src/widgets/exportFigure.tsx`,
+which adds the margins, the clip and the axis; `widgets/tempo.md` §3c):
 
 | Format | How it's made |
 |---|---|
-| **SVG** | `src/widgets/segmentation/exportSvg.tsx` renders the same pure figure the editor draws (`figure.tsx`), with the print theme, for a chosen `[startTime, endTime]` range at a chosen width. Editing-only elements are never part of that figure. |
+| **SVG** | `src/widgets/segmentation/exportSvg.tsx` (`segmentsFigurePart`) renders the same pure figure the editor draws (`figure.tsx`), with the print theme, for a chosen `[startTime, endTime]` range at a chosen width. Editing-only elements are never part of that figure. |
 | **PNG** | The same SVG, drawn by the browser at twice the size. If the browser can't make the image, the dialog says so and the SVG download still works. |
 | **PDF** | The same SVG, alone on a print page in a hidden frame (`src/lib/printFigure.ts`): landscape unless the figure is taller than it is wide, scaled to the page width, in Inter. You choose Save as PDF in the browser's print dialog, so the figure stays vector and no PDF library is loaded. |
 

@@ -4,7 +4,8 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { readDocument } from '@/lib/documentLoad'
-import { exportSegmentsSvg, cutLayerToRange } from '@/widgets/segmentation/exportSvg'
+import { cutLayerToRange } from '@/widgets/segmentation/exportSvg'
+import { exportSegmentsSvg } from '@/widgets/exportFigure'
 
 const alive = () =>
   readDocument(JSON.parse(readFileSync(resolve(__dirname, '../../public/demos/alive.strata'), 'utf8'))).doc

@@ -1,6 +1,12 @@
 /**
- * ExportDialog — save the Segments block as a figure (SVG, PNG for slides, or PDF
+ * ExportDialog — save the widgets as a figure (SVG, PNG for slides, or PDF
  * through the browser's print dialog).
+ *
+ * A checkbox per widget chooses what goes in; the chosen widgets stack in
+ * their on-screen order over one time axis (widgets/exportFigure.tsx). The
+ * Separate files switch saves one file per widget instead, each with the same
+ * range, width and margins, so they line up; the PDF is always the stacked
+ * figure.
  *
  * The range defaults to the selected spans when there are any, which is the
  * vision's "span as shortcut": click the Exposition, open Export, and the range
@@ -14,7 +20,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { Download, Printer } from 'lucide-react'
 import { useDocumentStore } from '@/store/documentStore'
 import { useUIStore } from '@/store/uiStore'
-import { exportSegmentsSvg, exportLayers } from '@/widgets/segmentation/exportSvg'
+import { exportLayers } from '@/widgets/segmentation/exportSvg'
+import { exportTempoLayers } from '@/widgets/tempo/exportSvg'
+import { exportFigureFiles, exportFigureSvg, exportWidgets } from '@/widgets/exportFigure'
 import { isStaleBuildError, STALE_BUILD_MESSAGE } from '@/lib/staleBuild'
 import { downloadBlob, fileBaseName } from '@/lib/fileIO'
 import { printFigure } from '@/lib/printFigure'
@@ -22,7 +30,11 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { TimeInput } from './TimeInput'
 import { allBlocks, commentarySectionsHtml, commentaryToHtml, commentaryToMarkdown } from '@/widgets/written-analysis/commentary'
-import type { StrataDocument } from '@/types/strata'
+import type { BlockType, StrataDocument } from '@/types/strata'
+
+/** A file name's ending for each widget saved alone. */
+const FILE_PART: Record<BlockType, string> = { segmentation: 'segmentation', tempo: 'tempo' }
+const WIDGET_LABEL: Record<BlockType, string> = { segmentation: 'Segments', tempo: 'Tempo' }
 
 type RangeMode = 'all' | 'selection' | 'custom'
 
@@ -77,9 +89,15 @@ export function ExportDialog() {
   // own HTML and Markdown exports.
   const [includeCommentary, setIncludeCommentary] = useState(false)
   const [svg, setSvg] = useState('')
+  // With Separate files on, one figure per widget; the stacked `svg` is still
+  // made, for the PDF.
+  const [files, setFiles] = useState<Array<{ type: BlockType; svg: string }>>([])
   // Which layers go in the figure: chosen here, apart from what the editor
   // shows. Starts from the visible ones each time the dialog opens.
   const [layerIds, setLayerIds] = useState<string[]>([])
+  // Which widgets go in: starts from the ones the editor shows.
+  const [widgets, setWidgets] = useState<BlockType[]>([])
+  const [separate, setSeparate] = useState(false)
 
   // Each time the dialog opens, start from the selection if there is one.
   // Only on open: later selection changes shouldn't reset a range being edited.
@@ -90,7 +108,8 @@ export function ExportDialog() {
     if (open && doc) {
       setMode(selRange ? 'selection' : 'all')
       setCustom(selRange ?? [0, doc.duration])
-      setLayerIds(exportLayers(doc).map((l) => l.id))
+      setLayerIds([...exportLayers(doc), ...exportTempoLayers(doc)].map((l) => l.id))
+      setWidgets(exportWidgets(doc).filter((w) => w.shown).map((w) => w.type))
     }
   }
 
@@ -106,11 +125,17 @@ export function ExportDialog() {
   useEffect(() => {
     if (!open || !doc || !range || range[1] <= range[0]) return
     let cancelled = false
-    exportSegmentsSvg(doc, { start: range[0], end: range[1], width, includeMarkers, includeAxis, layerIds, colorblindSafe: useUIStore.getState().colorblindSafe })
-      .then((s) => !cancelled && setSvg(s))
+    const opts = { start: range[0], end: range[1], width, includeMarkers, includeAxis, layerIds, widgets, colorblindSafe: useUIStore.getState().colorblindSafe }
+    Promise.all([exportFigureSvg(doc, opts), separate ? exportFigureFiles(doc, opts) : Promise.resolve([])])
+      .then(([s, f]) => {
+        if (cancelled) return
+        setSvg(s)
+        setFiles(f)
+      })
       .catch((e: unknown) => {
         if (cancelled) return
         setSvg('')
+        setFiles([])
         if (isStaleBuildError(e)) showAppMessage(STALE_BUILD_MESSAGE.title, STALE_BUILD_MESSAGE.lines)
         else console.error('Export preview failed:', e)
       })
@@ -119,20 +144,36 @@ export function ExportDialog() {
     }
     // range is derived from the values listed here.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, doc, mode, custom[0], custom[1], selRange?.[0], selRange?.[1], width, includeMarkers, includeAxis, layerIds])
+  }, [open, doc, mode, custom[0], custom[1], selRange?.[0], selRange?.[1], width, includeMarkers, includeAxis, layerIds, widgets, separate])
 
   if (!doc) return null
-  const allLayers = exportLayers(doc, doc.layers.map((l) => l.id))
-  const noLayers = layerIds.length === 0
+  const available = exportWidgets(doc)
+  const everyId = doc.layers.map((l) => l.id)
+  // The layers of the chosen widgets, in on-screen order.
+  const allLayers = available
+    .filter((w) => widgets.includes(w.type))
+    .flatMap((w) => (w.type === 'segmentation' ? exportLayers(doc, everyId) : exportTempoLayers(doc, everyId)))
+  const noLayers = !allLayers.some((l) => layerIds.includes(l.id))
+  const hasSegments = widgets.includes('segmentation')
+  // Separate files only means something with two widgets or more.
+  const splitting = separate && widgets.length > 1
   const hasCommentary = allBlocks(doc).length > 0
   const base = fileBaseName(doc)
   // The document as it is now, for the PDF's commentary (a function declared
   // below doesn't keep the null check above).
   const current = doc
 
+  // One widget alone keeps its own file name; a stacked figure is "-figure".
+  const stackedName = widgets.length === 1 ? `${base}-${FILE_PART[widgets[0]]}` : `${base}-figure`
+  const saved = splitting ? files.map((f) => ({ svg: f.svg, name: `${base}-${FILE_PART[f.type]}` })) : [{ svg, name: stackedName }]
+
+  function saveSvg() {
+    for (const f of saved) downloadBlob(new Blob([f.svg], { type: 'image/svg+xml' }), `${f.name}.svg`)
+  }
+
   async function savePng() {
     try {
-      downloadBlob(await svgToPng(svg, 2), `${base}-segmentation.png`)
+      for (const f of saved) downloadBlob(await svgToPng(f.svg, 2), `${f.name}.png`)
     } catch (e) {
       showAppMessage("Couldn't make the PNG", [e instanceof Error ? e.message : String(e), 'You can still download the SVG.'])
     }
@@ -142,7 +183,7 @@ export function ExportDialog() {
     try {
       // Empty when no commentary falls in the range: then the figure prints alone.
       const commentary = includeCommentary && hasCommentary && range ? await commentarySectionsHtml(current, range) : ''
-      await printFigure(svg, `${base}-segmentation`, commentary || undefined)
+      await printFigure(svg, stackedName, commentary || undefined)
     } catch (e) {
       showAppMessage("Couldn't open the print page", [e instanceof Error ? e.message : String(e), 'You can still download the SVG.'])
     }
@@ -166,8 +207,8 @@ export function ExportDialog() {
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent className="max-w-3xl">
         <DialogHeader>
-          <DialogTitle>Export the segments</DialogTitle>
-          <DialogDescription>Choose the layers and the time range.</DialogDescription>
+          <DialogTitle>Export a figure</DialogTitle>
+          <DialogDescription>Choose the widgets, their layers and the time range.</DialogDescription>
         </DialogHeader>
 
         <div className="flex flex-col gap-4">
@@ -184,6 +225,32 @@ export function ExportDialog() {
               </span>
             )}
           </div>
+
+          {available.length > 1 && (
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2" role="group" aria-label="Widgets">
+              <span className="text-xs font-medium text-foreground">Widgets</span>
+              {available.map((w) => (
+                <label key={w.type} className="flex items-center gap-1.5 text-xs">
+                  <input
+                    type="checkbox"
+                    checked={widgets.includes(w.type)}
+                    onChange={(e) => setWidgets(e.target.checked ? [...widgets, w.type] : widgets.filter((t) => t !== w.type))}
+                  />
+                  {WIDGET_LABEL[w.type]}
+                </label>
+              ))}
+              {widgets.length > 1 && (
+                <label
+                  className="flex items-center gap-1.5 text-xs"
+                  htmlFor="export-separate"
+                  title="One SVG or PNG per widget, with the same range, width and margins, so they line up. The PDF stays one figure."
+                >
+                  <input id="export-separate" type="checkbox" checked={separate} onChange={(e) => setSeparate(e.target.checked)} />
+                  Separate files
+                </label>
+              )}
+            </div>
+          )}
 
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2" role="group" aria-label="Layers">
             <span className="text-xs font-medium text-foreground">Layers</span>
@@ -214,10 +281,12 @@ export function ExportDialog() {
               />
               px
             </label>
-            <label className="flex items-center gap-1.5 text-xs" htmlFor="export-markers">
-              <input id="export-markers" type="checkbox" checked={includeMarkers} onChange={(e) => setIncludeMarkers(e.target.checked)} />
-              Point markers
-            </label>
+            {hasSegments && (
+              <label className="flex items-center gap-1.5 text-xs" htmlFor="export-markers">
+                <input id="export-markers" type="checkbox" checked={includeMarkers} onChange={(e) => setIncludeMarkers(e.target.checked)} />
+                Point markers
+              </label>
+            )}
             <label className="flex items-center gap-1.5 text-xs" htmlFor="export-axis">
               <input id="export-axis" type="checkbox" checked={includeAxis} onChange={(e) => setIncludeAxis(e.target.checked)} />
               Time axis
@@ -243,8 +312,12 @@ export function ExportDialog() {
             {noLayers ? (
               <p className="p-6 text-center text-xs text-muted-foreground">Choose at least one layer to export.</p>
             ) : (
-              // The exported SVG itself, scaled to fit: the preview is the file.
-              <div className="[&>svg]:h-auto [&>svg]:max-w-full" dangerouslySetInnerHTML={{ __html: svg }} />
+              // The exported SVGs themselves, scaled to fit: the preview is the file.
+              <div className="flex flex-col gap-3">
+                {saved.map((f) => (
+                  <div key={f.name} className="[&>svg]:h-auto [&>svg]:max-w-full" dangerouslySetInnerHTML={{ __html: f.svg }} />
+                ))}
+              </div>
             )}
           </div>
 
@@ -287,7 +360,7 @@ export function ExportDialog() {
             <Button
               size="sm"
               disabled={!svg || noLayers}
-              onClick={() => downloadBlob(new Blob([svg], { type: 'image/svg+xml' }), `${base}-segmentation.svg`)}
+              onClick={saveSvg}
             >
               <Download size={13} aria-hidden /> SVG
             </Button>

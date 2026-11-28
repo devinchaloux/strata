@@ -254,7 +254,8 @@ Each widget declares what file types it can export and provides a function that 
  * Each widget declares its supported formats and provides an async export
  * function. The function receives the full document for context (vocabulary,
  * other layers, metadata) but is responsible only for exporting the given layer.
- * Multi-widget combined export is v2.
+ * As built (2026-11-28), each block draws its part of a figure and
+ * src/widgets/exportFigure.tsx stacks the chosen parts over one axis.
  */
 export interface WidgetExporter<TData> {
   formats: ExportFormat[];

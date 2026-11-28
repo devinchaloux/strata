@@ -62,7 +62,7 @@ You get bar numbers from the beat grid. There is no score view: Strata works wit
 
 **How do I share or publish an analysis?**
 
-Put the `.strata` file online (Dropbox, OneDrive, Google Drive, GitHub, or your own site). Then use **Share…** for a link that opens it in Strata's reading view. You can also embed it in a web page, focused on one section. For a paper or slides, export the diagram as an SVG, PNG, or PDF figure.
+Put the `.strata` file online (Dropbox, OneDrive, Google Drive, GitHub, or your own site). Then use **Share…** for a link that opens it in Strata's reading view. You can also embed it in a web page, focused on one section. For a paper or slides, export the diagram as an SVG, PNG, or PDF figure, with the tempo stacked under it or saved as its own file.
 
 **Which file hosts work?**
 

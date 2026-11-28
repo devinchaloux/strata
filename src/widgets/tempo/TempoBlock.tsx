@@ -20,7 +20,9 @@ import { MoreHorizontal } from 'lucide-react'
 import { useDocumentStore } from '@/store/documentStore'
 import { useUIStore } from '@/store/uiStore'
 import { computePps, scrollableWidth } from '@/lib/timeline'
-import { TEMPO_LANE_HEIGHT, deviationRange, tempoView, tempoY, type TempoView } from '@/lib/tempoLane'
+import { deviationRange, tempoView, tempoY, type TempoView } from '@/lib/tempoLane'
+import { DeviationLines, TempoLines } from './figure'
+import { EDITOR_TEMPO_THEME, bandTops, tempoRowHeight, viewHasLines } from './theme'
 import { segmentSpans } from '@/lib/layers'
 import { Playhead } from '@/components/Playhead'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -28,23 +30,8 @@ import { TempoScaleMenu, TempoViewMenu } from './TempoMenus'
 import type { StrataDocument, TempoLayer } from '@/types/strata'
 
 const TOP_BAR_HEIGHT = 24
-/** Height of the deviation band, under the tempo, when it is shown. */
-const DEVIATION_HEIGHT = 40
-const SMOOTH_COLOR = '#2563eb'
-const MAP_COLOR = '#b45309'
 const ROW_GAP = 3
-
-/** Whether a row draws the tempo band: unless deviation is all it shows. */
-function showsTempo(layer: TempoLayer): boolean {
-  const show = layer.data?.display?.show ?? ['marked']
-  return !(show.length === 1 && show[0] === 'deviation')
-}
-
-/** A tempo row's height: the tempo band, the deviation band, or both. */
-function tempoRowHeight(layer: TempoLayer): number {
-  const dev = (layer.data?.display?.show ?? []).includes('deviation')
-  return (showsTempo(layer) ? TEMPO_LANE_HEIGHT : 0) + (dev ? DEVIATION_HEIGHT : 0)
-}
+const pickBar = (id: string) => useUIStore.getState().selectSpan(id)
 
 export function TempoBlock({
   headerWidth,
@@ -90,9 +77,7 @@ function TempoRow({ doc, layer, headerWidth, reading }: { doc: StrataDocument; l
   const pps = computePps(zoom)
   const height = tempoRowHeight(layer)
   const width = Math.max(scrollableWidth(doc.duration, zoom), viewportWidth)
-  const show = layer.data.display?.show ?? ['marked']
-  const tempoTop = showsTempo(layer) ? 0 : null
-  const devTop = show.includes('deviation') ? (tempoTop === null ? 0 : TEMPO_LANE_HEIGHT) : null
+  const { tempoTop, devTop } = bandTops(layer)
 
   return (
     <div className="flex w-full" style={{ height: height + ROW_GAP }}>
@@ -107,15 +92,15 @@ function TempoRow({ doc, layer, headerWidth, reading }: { doc: StrataDocument; l
           <p className="px-2 pt-2 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
             The layer this tempo reads is gone. Choose another in its settings (⋯).
           </p>
-        ) : view.marked.length + view.smoothed.length + view.deviations.length + view.map.length === 0 ? (
+        ) : !viewHasLines(view) ? (
           <p className="px-2 pt-2 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
             {segmentSpans(view.source).length < 2 ? `Mark two bars or more on ${view.source.label} to see their tempo.` : reading ? 'Nothing is chosen to show.' : 'Choose what to show in View.'}
           </p>
         ) : (
           <>
             <svg style={{ position: 'absolute', top: 0, left: -scrollOffset, width, height, display: 'block' }}>
-              {tempoTop !== null && <TempoLines view={view} top={tempoTop} pps={pps} width={width} />}
-              {devTop !== null && <DeviationLines view={view} top={devTop} pps={pps} width={width} />}
+              {tempoTop !== null && <TempoLines view={view} top={tempoTop} pps={pps} width={width} theme={EDITOR_TEMPO_THEME} onPickBar={pickBar} />}
+              {devTop !== null && <DeviationLines view={view} top={devTop} pps={pps} width={width} theme={EDITOR_TEMPO_THEME} />}
             </svg>
             <ScaleLabels view={view} tempoTop={tempoTop} devTop={devTop} />
             <Playhead height={height} opacity={0.5} />
@@ -123,113 +108,6 @@ function TempoRow({ doc, layer, headerWidth, reading }: { doc: StrataDocument; l
         )}
       </div>
     </div>
-  )
-}
-
-/** The tempo band: guides, the marked step line, the smoothed line, a hover title and click per bar. */
-function TempoLines({ view, top, pps, width }: { view: TempoView; top: number; pps: number; width: number }) {
-  const y = (bpm: number) => tempoY(bpm, view.scale, top)
-  const step = (steps: TempoView['marked']) => {
-    let d = ''
-    steps.forEach((s, k) => {
-      const prev = steps[k - 1]
-      d += prev && Math.abs(prev.end - s.start) < 1e-6 ? ` L${s.start * pps},${y(s.bpm)}` : ` M${s.start * pps},${y(s.bpm)}`
-      d += ` L${s.end * pps},${y(s.bpm)}`
-    })
-    return d.trim()
-  }
-  // The smoothed tempo as a line through the middle of each bar.
-  const through = (steps: TempoView['smoothed']) => {
-    let d = ''
-    steps.forEach((s, k) => {
-      const prev = steps[k - 1]
-      const x = ((s.start + s.end) / 2) * pps
-      d += prev && Math.abs(prev.end - s.start) < 1e-6 ? ` L${x},${y(s.bpm)}` : ` M${x},${y(s.bpm)}`
-    })
-    return d.trim()
-  }
-  const hits = view.marked.length ? view.marked : view.smoothed.length ? view.smoothed : view.map
-  // The map piece a bar is in, for its hover title.
-  const pieceAt = (t: number) => view.mapLabels.find((l) => t >= l.start - 1e-6 && t < l.end - 1e-6)?.text
-  return (
-    <g>
-      {view.scale.ticks.map((t) => (
-        <line key={t} x1={0} x2={width} y1={y(t)} y2={y(t)} stroke="var(--ink-faint)" strokeOpacity={0.5} strokeWidth={0.75} strokeDasharray="2 3" />
-      ))}
-      {view.marked.length > 0 && (
-        <path
-          d={step(view.marked)}
-          fill="none"
-          stroke="var(--ink-primary)"
-          strokeOpacity={view.smoothed.length || view.map.length ? 0.45 : 1}
-          strokeWidth={1.5}
-          strokeLinejoin="round"
-        />
-      )}
-      {view.smoothed.length > 0 && <path d={through(view.smoothed)} fill="none" stroke={SMOOTH_COLOR} strokeWidth={1.75} strokeLinejoin="round" />}
-      {view.map.length > 0 && (
-        <g>
-          <path d={through(view.map)} fill="none" stroke={MAP_COLOR} strokeWidth={2} strokeLinejoin="round" />
-          {view.mapCorners.map((t, k) => (
-            <line key={k} x1={t * pps} x2={t * pps} y1={top + 2} y2={top + TEMPO_LANE_HEIGHT} stroke={MAP_COLOR} strokeOpacity={0.6} strokeWidth={1} strokeDasharray="2 2" />
-          ))}
-          {view.mapLabels.map((l, k) => {
-            const w = (l.end - l.start) * pps
-            // A label only where it fits; the rest show on hover.
-            if (w < l.text.length * 6 + 8) return null
-            return (
-              <text key={k} x={((l.start + l.end) / 2) * pps} y={top + 10} textAnchor="middle" fontSize={10} fill={MAP_COLOR} style={{ fontVariantNumeric: 'tabular-nums' }}>
-                {l.text}
-              </text>
-            )
-          })}
-        </g>
-      )}
-      {hits.map((s, k) => (
-        <rect
-          key={k}
-          x={s.start * pps}
-          y={top}
-          width={Math.max(0, (s.end - s.start) * pps)}
-          height={TEMPO_LANE_HEIGHT}
-          fill="transparent"
-          style={{ cursor: s.id ? 'pointer' : undefined }}
-          onClick={() => s.id && useUIStore.getState().selectSpan(s.id)}
-        >
-          <title>{`${s.bar ? `Bar ${s.bar}: ` : ''}${Math.round(s.bpm * 10) / 10} BPM${view.mapLabels.length && pieceAt((s.start + s.end) / 2) ? ` · map: ${pieceAt((s.start + s.end) / 2)}` : ''}`}</title>
-        </rect>
-      ))}
-    </g>
-  )
-}
-
-/** The deviation band: each boundary's distance from the smoothed curve, the tapping scatter shaded. */
-function DeviationLines({ view, top, pps, width }: { view: TempoView; top: number; pps: number; width: number }) {
-  const range = deviationRange(view)
-  const mid = top + DEVIATION_HEIGHT / 2
-  const scaleY = (DEVIATION_HEIGHT / 2 - 4) / range
-  const band = view.scatterMs * scaleY
-  return (
-    <g>
-      <line x1={0} x2={width} y1={top + 0.5} y2={top + 0.5} stroke="var(--ink-faint)" strokeOpacity={0.5} />
-      <rect x={0} y={mid - band} width={width} height={band * 2} fill="var(--ink-faint)" fillOpacity={0.15} />
-      <line x1={0} x2={width} y1={mid} y2={mid} stroke="var(--ink-faint)" strokeWidth={0.75} />
-      {view.deviations.map((d, k) => {
-        const outside = Math.abs(d.ms) > view.scatterMs
-        // Beyond the band's range, drawn to its edge with a cap.
-        const clipped = Math.abs(d.ms) > range
-        const y2 = mid - Math.max(-range, Math.min(range, d.ms)) * scaleY
-        const x = d.time * pps
-        return (
-          <g key={k}>
-            <line x1={x} x2={x} y1={mid} y2={y2} stroke={outside ? 'var(--ink-primary)' : 'var(--ink-faint)'} strokeWidth={2}>
-              <title>{`${d.ms > 0 ? '+' : ''}${Math.round(d.ms)} ms`}</title>
-            </line>
-            {clipped && <line x1={x - 3} x2={x + 3} y1={y2} y2={y2} stroke="var(--ink-primary)" strokeWidth={1.5} />}
-          </g>
-        )
-      })}
-    </g>
   )
 }
 
