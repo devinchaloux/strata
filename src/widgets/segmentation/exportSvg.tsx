@@ -7,8 +7,9 @@
  * in the range is left out rather than drawn as an empty row. Each layer is cut
  * to the range before it is drawn, so a span that runs past an edge is labelled
  * at the centre of the part that shows (docs/decisions.md, "Export: Choose
- * Layers, Cut Spans at the Range"). The result is a standalone SVG string: it
- * opens in a browser, Illustrator or Inkscape, and drops into a paper or slide.
+ * Layers, Cut Spans at the Range"). ../exportFigure.tsx puts the parts of a
+ * figure together into a standalone SVG string: it opens in a browser,
+ * Illustrator or Inkscape, and drops into a paper or slide.
  *
  * `react-dom/server` is imported on demand, so the editor's bundle only pays
  * for it when someone actually exports.
@@ -18,7 +19,6 @@ import { PRINT_THEME } from './theme'
 import { safeFill } from '@/lib/palette'
 import { stackHeight } from '@/lib/segmentShape'
 import { layoutMarkerBand } from '@/lib/markerBand'
-import { getTickInterval } from '@/lib/timeline'
 import type { StrataDocument, Layer, SegmentationData, Span } from '@/types/strata'
 
 export interface SvgExportOptions {
@@ -36,11 +36,6 @@ export interface SvgExportOptions {
   /** Draw quick fills in their colour-blind safe counterparts, as the editor shows them. */
   colorblindSafe?: boolean
 }
-
-/** White margin on each side of the figure (the drawing itself is clipped to the range). */
-const SIDE_PAD = 16
-const AXIS_HEIGHT = 22
-const FONT_STACK = "Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif"
 
 /** The layers an export can draw: the chosen segmentation layers (by default
  *  the visible ones), macro on top. */
@@ -80,26 +75,29 @@ export function cutLayerToRange(layer: Layer, start: number, end: number, pps: n
   return { ...layer, visibility: true, data: { ...(layer.data as SegmentationData), spans } } as Layer
 }
 
-/** m:ss for axis labels (the export's audience reads minutes, not milliseconds). */
-function axisLabel(t: number): string {
-  const m = Math.floor(t / 60)
-  const s = Math.round(t - m * 60)
-  return `${m}:${String(s).padStart(2, '0')}`
+/** One widget's drawing for a figure, in range coordinates (the range starts at x = 0). */
+export interface FigurePart {
+  markup: string
+  height: number
 }
 
-const escapeXml = (s: string) =>
-  s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
-
-export async function exportSegmentsSvg(doc: StrataDocument, opts: SvgExportOptions): Promise<string> {
+/**
+ * The Segments block's part of a figure: the chosen layers cut to the range,
+ * and the point-marker band under them when asked for. Null when no chosen
+ * layer has anything in the range. The figure around it (margins, clip, axis)
+ * is ../exportFigure.tsx's.
+ */
+export async function segmentsFigurePart(
+  doc: StrataDocument,
+  opts: Pick<SvgExportOptions, 'start' | 'end' | 'width' | 'includeMarkers' | 'layerIds' | 'colorblindSafe'>,
+): Promise<FigurePart | null> {
   const { renderToStaticMarkup } = await import('react-dom/server')
-
-  const start = Math.max(0, Math.min(opts.start, doc.duration))
-  const end = Math.max(start + 0.001, Math.min(opts.end, doc.duration))
+  const { start, end } = opts
   const pps = opts.width / (end - start)
-  // Everything is drawn in range coordinates: the range starts at x = 0.
   const layers = exportLayers(doc, opts.layerIds)
     .map((l) => cutLayerToRange(l, start, end, pps))
     .filter((l): l is Layer => l !== null)
+  if (!layers.length) return null
 
   const markers = doc.pointMarkers
     .filter((m) => m.timestamp >= start && m.timestamp <= end)
@@ -107,53 +105,16 @@ export async function exportSegmentsSvg(doc: StrataDocument, opts: SvgExportOpti
   const band = opts.includeMarkers && markers.length
     ? layoutMarkerBand(markers, doc.vocabulary.pointMarkerTypes, pps)
     : { placements: [], height: 0 }
-  const placements = band.placements
-  const bandHeight = band.height
 
-  const stackH = stackHeight(layers)
-  const axisTop = stackH + bandHeight
-  const height = Math.ceil(axisTop + (opts.includeAxis ? AXIS_HEIGHT : 0))
-  const width = Math.ceil(opts.width + SIDE_PAD * 2)
-
-  const figure = renderToStaticMarkup(
+  const markup = renderToStaticMarkup(
     <SegmentationFigure
       layers={layers}
-      placements={placements}
+      placements={band.placements}
       pps={pps}
       totalWidth={opts.width}
       showCaptions={doc.showCadenceCaptions ?? true}
       theme={opts.colorblindSafe ? { ...PRINT_THEME, mapFill: safeFill } : PRINT_THEME}
     />,
   )
-
-  // Axis: ticks at a round interval, at least ~60px apart at this scale.
-  let axis = ''
-  if (opts.includeAxis) {
-    const interval = getTickInterval(pps)
-    const parts: string[] = [
-      `<line x1="${SIDE_PAD}" x2="${SIDE_PAD + opts.width}" y1="${axisTop + 0.5}" y2="${axisTop + 0.5}" stroke="${PRINT_THEME.inkFaint}" stroke-width="1"/>`,
-    ]
-    for (let t = Math.ceil(start / interval) * interval; t <= end + 1e-6; t += interval) {
-      const x = SIDE_PAD + (t - start) * pps
-      parts.push(
-        `<line x1="${x}" x2="${x}" y1="${axisTop}" y2="${axisTop + 5}" stroke="${PRINT_THEME.inkFaint}" stroke-width="1"/>`,
-        `<text x="${x}" y="${axisTop + 16}" text-anchor="middle" font-size="10" fill="${PRINT_THEME.caption}">${axisLabel(t)}</text>`,
-      )
-    }
-    axis = `<g>${parts.join('')}</g>`
-  }
-
-  const title = [doc.title, doc.artist.join(', ')].filter(Boolean).join(' — ')
-  return [
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" font-family="${FONT_STACK}">`,
-    `<title>${escapeXml(title)}</title>`,
-    `<desc>${escapeXml(`Segments, ${axisLabel(start)}–${axisLabel(end)}. Made with Strata.`)}</desc>`,
-    // Clip to exactly the chosen range, so no sliver of a neighbouring span
-    // shows in the side margins; the margins stay as white space.
-    `<defs><clipPath id="range"><rect x="${SIDE_PAD}" y="0" width="${opts.width}" height="${axisTop}"/></clipPath></defs>`,
-    `<rect width="100%" height="100%" fill="${PRINT_THEME.canvas}"/>`,
-    `<g clip-path="url(#range)"><g transform="translate(${SIDE_PAD}, 0)">${figure}</g></g>`,
-    axis,
-    '</svg>',
-  ].join('')
+  return { markup, height: stackHeight(layers) + band.height }
 }

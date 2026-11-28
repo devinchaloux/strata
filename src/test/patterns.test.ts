@@ -5,7 +5,7 @@
  */
 import { describe, it, expect } from 'vitest'
 import { FILL_PATTERNS, patternInk, patternMarks } from '@/lib/patterns'
-import { exportSegmentsSvg } from '@/widgets/segmentation/exportSvg'
+import { exportSegmentsSvg } from '@/widgets/exportFigure'
 import { safeFill, QUICK_FILLS } from '@/lib/palette'
 import { makeDoc, makeLayer, makeSpan } from './fixtures'
 

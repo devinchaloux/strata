@@ -6,8 +6,10 @@
 > bar, the smoothed curve, the deviations, the scatter), `lib/normalize.ts`
 > (the smoother), `lib/widgets.ts` (blocks). `docs/decisions.md`, "Tempo
 > Becomes Its Own Widget", "The Tempo Widget, Settled" and "Widgets as
-> Blocks". Not yet: SVG export of the tempo block, a beat source in the app,
-> and comparing recordings.
+> Blocks". Export (2026-11-28): `exportSvg.tsx` draws the block's rows
+> through the same figure (`figure.tsx`, colours in `theme.ts`), alone or
+> stacked with Segments (§3c). Not yet: a beat source in the app, and
+> comparing recordings.
 
 A widget that shows tempo over time, drawn as its own block on the shared
 timeline, above or below the Segments block. It reads a layer of marked bars (the bar
@@ -115,6 +117,18 @@ deviation beyond it is drawn clipped, with a cap.
 ## 3b. Offering Tempo
 
 Turning on Bar layer, or giving an empty bar layer its first bars with Split into bars or Fill from grid, doesn't add Tempo. A note above the blocks says what the bars' tempo does, in a few words: "Tempo varies, 40–127 BPM" with **Show Tempo** and ×, or "Steady tempo, 120 BPM" with **Show** and ×. "Moves" means the smoothed tempo ranges more than 4 BPM (`TEMPO_MOVES_BPM`): each run of bars goes through Normalize's smoother at Auto so tapping scatter doesn't count, bars more than 25% off the running median of their neighbours are set aside first, and the range is the 5th to 95th percentile with 20 bars or more (`tempoSummary`). Add widget offers Tempo at any time.
+
+## 3c. Export
+
+The Export dialog has a checkbox per widget. Tempo exports as SVG, PNG and
+PDF like Segments: each chosen tempo layer is one row, drawn with what its
+View menu shows (marked, smoothed, deviation, map), cut to the export's range
+at its width, with the scale labels written at the left edge as the editor
+shows them. Chosen with Segments, the two stack in their on-screen order over
+one time axis; the **Separate files** switch saves one file per widget instead,
+each with the same range, width and margins, so they line up. The PDF is
+always the stacked figure. A tempo row with nothing to show is left out.
+`docs/decisions.md`, "Several Widgets in One Figure".
 
 ## 4. Normalize and display smoothing
 

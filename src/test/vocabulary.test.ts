@@ -3,7 +3,10 @@ import {
   BUILT_IN_SPAN_TERMS,
   BUILT_IN_POINT_MARKER_TERMS,
   LIBRARIES,
+  OFFERED_LIBRARIES,
   ancestorsOf,
+  isOffered,
+  libraryChoices,
   builtInTerm,
   findTerm,
   letterTerm,
@@ -15,7 +18,8 @@ import {
   likelyLibrary,
 } from '@/lib/vocabulary'
 import { useDocumentStore } from '@/store/documentStore'
-import { makeDoc } from './fixtures'
+import { makeDoc, makeLayer, makeSpan } from './fixtures'
+import { typeSuggestions } from '@/lib/typeSuggestions'
 
 const ALL = [...BUILT_IN_SPAN_TERMS, ...BUILT_IN_POINT_MARKER_TERMS]
 
@@ -81,11 +85,21 @@ describe('letters', () => {
 })
 
 describe('search', () => {
-  it('puts exact and prefix matches first, and reaches packs', () => {
-    const hits = searchTerms('transition', 'span', [])
-    expect(hits[0].term.id).toBe('transition')
-    expect(hits.map((h) => h.term.id)).toContain('caplin-transition')
-    expect(searchTerms('caplin', 'span', []).every((h) => h.term.id.startsWith('caplin-') || /caplin/i.test(h.term.definition ?? ''))).toBe(true)
+  it('puts exact and prefix matches first', () => {
+    const hits = searchTerms('chorus', 'span', [])
+    expect(hits[0].term.id).toBe('chorus')
+    expect(hits.map((h) => h.term.id)).toContain('prechorus')
+  })
+
+  it('leaves out terms of libraries not yet released', () => {
+    expect(searchTerms('transition', 'span', []).map((h) => h.term.id)).not.toContain('caplin-transition')
+    expect(searchTerms('caplin', 'span', [])).toEqual([])
+    expect(searchTerms('cadence', 'point-marker', []).map((h) => h.term.id)).not.toContain('perfect-authentic-cadence')
+  })
+
+  it('still finds the file’s own terms whatever their library', () => {
+    const custom = [{ id: 'noise-riser', label: 'Noise riser' }]
+    expect(searchTerms('noise', 'span', custom).map((h) => h.term.id)).toEqual(['noise-riser'])
   })
 
   it('includes the file’s own terms', () => {
@@ -132,8 +146,40 @@ describe('picker ordering and suggestions', () => {
   })
   it('guesses the library a layer is drawing on', () => {
     expect(likelyLibrary(['intro', 'verse', 'chorus'], 'span')?.id).toBe('pop-rock')
-    expect(likelyLibrary(['caplin-transition', 'caplin-main-theme'], 'span')?.id).toBe('caplin')
+    expect(likelyLibrary(['caplin-transition', 'caplin-main-theme'], 'span')).toBeNull() // Caplin is not released yet
     expect(likelyLibrary(['drop', 'buildup', 'intro'], 'span')?.id).toBe('edm')
     expect(likelyLibrary(['a-section'], 'span')).toBeNull()
+  })
+})
+
+describe('the first release', () => {
+  it('offers General, Pop/Rock, EDM and Form letters, and nothing else', () => {
+    expect(OFFERED_LIBRARIES.map((l) => l.id)).toEqual(['general', 'pop-rock', 'edm', 'letters'])
+    const terms = new Set(OFFERED_LIBRARIES.flatMap((l) => [...l.spanTypes, ...l.pointMarkerTypes]))
+    expect(terms.size).toBeLessThanOrEqual(40)
+    expect(isOffered('drop')).toBe(true)
+    expect(isOffered('caplin-transition')).toBe(false)
+  })
+
+  it('still names a hidden term a file already uses', () => {
+    expect(findTerm('caplin-transition', 'span', [])?.label).toBe('TR')
+    expect(findTerm('perfect-authentic-cadence', 'point-marker', [])?.label).toBe('PAC')
+  })
+
+  it('lists a hidden term a file uses among its types, but suggests nothing hidden', () => {
+    const layer = { ...makeLayer('L', [makeSpan('s1', 0, 10, { type: 'caplin-transition' })]), library: 'caplin' }
+    const s = typeSuggestions(makeDoc([layer]), 'span', 'L')
+    expect(s.inLayer.map((t) => t.id)).toEqual(['caplin-transition'])
+    expect(s.suggested).toBeNull()
+  })
+
+  it('keeps a hidden library an older file chose in that layer’s menu, and only there', () => {
+    expect(libraryChoices(null).map((l) => l.id)).toEqual(OFFERED_LIBRARIES.map((l) => l.id))
+    expect(libraryChoices('caplin').map((l) => l.id)).toContain('caplin')
+    expect(libraryChoices('edm').map((l) => l.id)).toEqual(OFFERED_LIBRARIES.map((l) => l.id))
+  })
+
+  it('keeps every library in code, released or not', () => {
+    expect(LIBRARIES.length).toBeGreaterThan(OFFERED_LIBRARIES.length)
   })
 })

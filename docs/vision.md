@@ -278,7 +278,7 @@ Point-marker types draw from the same vocabulary system as span types (§3.5). A
 
 A span's or marker's `type` draws from a controlled vocabulary. A file stores only term ids. A query therefore never depends on which list the analyst picked a term from. The vocabulary has three levels:
 
-- **Built-in terms** ship with the app, grouped into libraries (General, Pop/Rock, Song form, EDM, Common practice, Jazz, and Form letters) and optional packs you switch on, such as Caplin formal functions or Sonata Theory. A term has one id and one meaning wherever it is listed. Its `broader` terms let a query roll it up: a search for all transitions also finds a Caplin transition.
+- **Built-in terms** ship with the app, grouped into libraries and optional packs you switch on. The beta releases General, Pop/Rock, EDM and Form letters; Song form, Common practice, Jazz and packs such as Caplin formal functions or Sonata Theory follow as their definitions are checked. A term has one id and one meaning wherever it is listed. Its `broader` terms let a query roll it up: a search for all transitions also finds a Caplin transition.
 - **A file's own terms** are defined by the analyst and stored in the file's `vocabulary`, as span types, point-marker types, or modes. Form letters are made on demand (`a-section`, `a-prime`, `a-double-prime`), not listed.
 - **Shared vocabularies** are named, versioned packs anyone can adopt: "Common Practice Sonata Form v1", "EDM Club Track v1". When you adopt one, your corpus becomes comparable with anyone else's who uses it. Packs are `.vocab.json` files, imported and exported with no central server. Imported terms are copied into the file with their `source`, so the file never depends on the pack to open.
 
@@ -483,6 +483,8 @@ The energy contour tracks function. The instrumentation widget tracks mechanism.
 
 ### 6.3 v2/v3: Instrumentation / Layer Widget
 
+> **2026-11-28:** this widget is called **Streams** (`docs/decisions.md`, "The Texture Widget Is Called Streams"). The section below is the original plan.
+
 A DAW-style view showing which instruments, voices, or elements are present at any given point. Each "track" in the layer is a named element with presence blocks on the timeline. Integrated into the same file and timeline as all other widgets.
 
 > **Relationship to the energy contour:** the instrumentation widget is the natural home for mechanism-level detail. Where the energy contour records that energy increased gradually over sixteen bars, the instrumentation widget can show which elements were added, which automation curves were running, and what production techniques produced that increase. Smith's (2021) continuous process framework — tracking filter sweeps, pitch slides, and snare rolls as formal mechanisms — is most naturally captured at this layer. The two widgets answer different questions and are designed to coexist in the same analysis file.
@@ -563,7 +565,9 @@ This handles formal ambiguity at boundaries elegantly without requiring a separa
 
 Producing a single document from multiple widgets (e.g., form diagram SVG with written analysis text below it) is a v2 consideration. v1 encourages separate exports — each widget exports independently, and the analyst assembles in another tool if needed.
 
-> **As built (2026-11-23):** the PDF can carry the form diagram's commentary for the export's range after the figure (`docs/decisions.md`, "Commentary in the PDF"). Other combinations stay v2.
+> **As built (2026-11-23):** the PDF can carry the form diagram's commentary for the export's range after the figure (`docs/decisions.md`, "Commentary in the PDF").
+>
+> **As built (2026-11-28):** Tempo moved this into the beta. Export has a checkbox per widget: the chosen ones stack in their on-screen order over one time axis, or, with **Separate files**, save one file each with the same range, width and margins. The PDF follows the stacked figure (`docs/decisions.md`, "Several Widgets in One Figure"). Other combinations stay v2.
 
 ---
 

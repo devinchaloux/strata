@@ -7,7 +7,7 @@
 import type { StrataDocument } from '@/types/strata'
 import { segmentSpans } from '@/lib/layers'
 import {
-  LIBRARIES,
+  OFFERED_LIBRARIES,
   findTerm,
   isLetterId,
   letterTerm,
@@ -42,7 +42,8 @@ export function typeSuggestions(doc: StrataDocument, kind: TermKind, layerId?: s
   const ownLetters = custom.filter((t) => isLetterId(t.id) && !fileIds.includes(t.id)).map((t) => t.id)
   const elsewhereIds = [...fileIds.filter((id) => !layerIds.includes(id)), ...ownLetters, ...unusedOwn]
   // The layer's chosen library (Layer.library), else a guess from its types.
-  const chosen = layer?.library ? LIBRARIES.find((l) => l.id === layer.library) : undefined
+  // A hidden library is never suggested from, even if an older file chose it.
+  const chosen = layer?.library ? OFFERED_LIBRARIES.find((l) => l.id === layer.library) : undefined
   const lib = chosen ?? likelyLibrary(layerIds.length ? layerIds : fileIds, kind)
   const key = kind === 'span' ? 'spanTypes' : 'pointMarkerTypes'
   const letters = [...fileIds, ...ownLetters].filter(isLetterId).map((id) => id.charCodeAt(0) - 97)

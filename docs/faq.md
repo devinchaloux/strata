@@ -26,7 +26,7 @@ No. You build every analysis from points and spans of time, and you see them thr
 
 **Is it only for popular music?**
 
-No. EDM was the first test case, but the vocabulary also covers common practice, Caplin's formal functions, Sonata Theory, jazz, and song form. You can stop the beat grid for rubato or unmetered passages. For a live performance, you can record the composer and the work.
+No. EDM was the first test case. The beta's vocabulary covers general terms, pop and rock, EDM, and form letters, and you can add your own terms for anything else. Common practice, jazz, song form, Caplin's formal functions, and Sonata Theory follow as their definitions are checked. You can stop the beat grid for rubato or unmetered passages. For a live performance, you can record the composer and the work.
 
 ## Analysis
 
@@ -40,7 +40,7 @@ Yes. You can give each layer its own focus, framework, or vocabulary. You keep t
 
 **Can I use my own terminology?**
 
-Yes. Add your own types alongside the built-in ones. Make form letters (A, A′, B) as you go. Share a set of terms with others as a vocabulary pack. You can point a term to a broader one, so a search for transitions still finds a Caplin transition.
+Yes. Add your own types alongside the built-in ones. Make form letters (A, A′, B) as you go. Share a set of terms with others as a vocabulary pack. You can point a term to a broader one, so a search for buildups also finds your own term for a riser.
 
 **What is the difference between a label and a type?**
 
@@ -62,7 +62,7 @@ You get bar numbers from the beat grid. There is no score view: Strata works wit
 
 **How do I share or publish an analysis?**
 
-Put the `.strata` file online (Dropbox, OneDrive, Google Drive, GitHub, or your own site). Then use **Share…** for a link that opens it in Strata's reading view. You can also embed it in a web page, focused on one section. For a paper or slides, export the diagram as an SVG, PNG, or PDF figure.
+Put the `.strata` file online (Dropbox, OneDrive, Google Drive, GitHub, or your own site). Then use **Share…** for a link that opens it in Strata's reading view. You can also embed it in a web page, focused on one section. For a paper or slides, export the diagram as an SVG, PNG, or PDF figure, with the tempo stacked under it or saved as its own file.
 
 **Which file hosts work?**
 
