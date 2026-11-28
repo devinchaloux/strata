@@ -207,7 +207,7 @@ A term's id never changes meaning inside a file, because a corpus query looks fo
 | --- | --- | --- |
 | Id | The permanent name a span or marker uses as its type: lowercase letters, numbers, and hyphens. If you change it, you break queries against existing files | `id` |
 | Name | What the Type picker shows | `label` |
-| Explanation | The tooltip you see while choosing a type | `description` |
+| Explanation | What the term means, in one line. Strata asks for it when you add a type of your own, and shows it as the tooltip while you choose a type. Two files can use the same name for different things; the explanation tells them apart | `description` |
 | Color | An optional default color. Strata keeps it but doesn't draw with it yet | `color` |
 | List | `span`, `point-marker`, or `mode`: which list the term goes in when you import a pack | `kind` |
 | Pack | The pack it came from, such as `My Pack v1.0.0`. Terms you made in this file have none | `source` |

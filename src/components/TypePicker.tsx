@@ -8,7 +8,10 @@
  * Typing searches every offered library, packs included whether or not
  * they're on, so a term is never out of reach (a library not yet released is
  * hidden everywhere, lib/vocabulary.ts); a typed letter ("B′") offers that letter, and
- * any other text can become a type of this file's own. Arrow keys and Enter
+ * any other text can become a type of this file's own, with a one-line
+ * definition the analyst can leave empty, so a corpus can later tell two
+ * terms of the same name apart (docs/decisions.md, "A Definition for Your
+ * Own Types"). Arrow keys and Enter
  * work through the list. lib/vocabulary.ts holds the terms; docs/decisions.md,
  * "Vocabulary Libraries", the reasons.
  */
@@ -105,6 +108,9 @@ export function TypePicker({
   const [query, setQuery] = useState('')
   const [expanded, setExpanded] = useState<string[]>([])
   const [active, setActive] = useState(0)
+  // A new type of the file's own, waiting for its definition before it is added.
+  const [pendingAdd, setPendingAdd] = useState<Row | null>(null)
+  const [definition, setDefinition] = useState('')
   // Quick pick's "/" (and its More… button) open the span picker: a pending
   // request is taken up when noticed (during render, react-hooks/set-state-in-effect)
   // and then cleared, so it opens the picker once and never again on a remount.
@@ -227,14 +233,31 @@ export function TypePicker({
       setExpanded((x) => (x.includes(suggested.lib.id) ? x : [...x, suggested.lib.id]))
       return
     }
+    // A new term of the file's own asks for its definition first; letters
+    // need none, since they mean the same in every file.
+    if (row.key === 'add' && !pendingAdd) {
+      setPendingAdd(row)
+      setDefinition('')
+      return
+    }
     withHistoryGroup(newGestureKey('type-pick'), () => {
       if (row.add) addVocabTerm(list, row.add)
       onPick(row.id, row.term)
     })
     setOpen(false)
+    setPendingAdd(null)
+  }
+
+  /** Add the pending type, with its definition when one was written. */
+  function addPending() {
+    if (!pendingAdd?.add) return
+    const text = definition.trim()
+    const add: VocabTerm = text ? { ...pendingAdd.add, description: text } : pendingAdd.add
+    pick({ ...pendingAdd, add, term: { ...(pendingAdd.term ?? { id: add.id, label: add.label, kind }), definition: text || undefined } })
   }
 
   function onKeyDown(e: React.KeyboardEvent) {
+    if (pendingAdd) return // the definition form handles its own keys
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault()
       const n = flat.length
@@ -257,6 +280,7 @@ export function TypePicker({
           setQuery('')
           setActive(0)
         }
+        setPendingAdd(null)
       }}
     >
       <PopoverTrigger asChild>
@@ -278,88 +302,121 @@ export function TypePicker({
         style={{ maxHeight: 'min(36rem, var(--radix-popover-content-available-height))' }}
         onKeyDown={onKeyDown}
       >
-        <div className="border-b border-border p-2">
-          <input
-            autoFocus
-            aria-label="Search the vocabulary"
-            className={inputClass}
-            placeholder={kind === 'span' ? 'Search every library, or type a letter (B′)' : 'Search every library'}
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value)
-              setActive(0)
+        {pendingAdd ? (
+          <form
+            className="flex flex-col gap-2 p-2"
+            onSubmit={(e) => {
+              e.preventDefault()
+              addPending()
             }}
-          />
-        </div>
+          >
+            <label htmlFor="new-type-definition" className="text-[13px] font-medium text-foreground">
+              What does “{pendingAdd.add?.label}” mean?
+            </label>
+            <input
+              id="new-type-definition"
+              autoFocus
+              className={inputClass}
+              placeholder="One line, optional"
+              value={definition}
+              onChange={(e) => setDefinition(e.target.value)}
+            />
+            <p className="text-[11px] text-muted-foreground">Saved with the type, so files that use the same name can be told apart.</p>
+            <div className="flex items-center justify-end gap-2">
+              <button type="button" className="rounded px-2 py-1 text-xs text-muted-foreground hover:text-foreground" onClick={() => setPendingAdd(null)}>
+                Back
+              </button>
+              <button type="submit" className="rounded border border-border px-2.5 py-1 text-xs font-medium hover:bg-accent">
+                Add type
+              </button>
+            </div>
+          </form>
+        ) : (
+          <>
+            <div className="border-b border-border p-2">
+              <input
+                autoFocus
+                aria-label="Search the vocabulary"
+                className={inputClass}
+                placeholder={kind === 'span' ? 'Search every library, or type a letter (B′)' : 'Search every library'}
+                value={query}
+                onChange={(e) => {
+                  setQuery(e.target.value)
+                  setActive(0)
+                }}
+              />
+            </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto p-1" role="listbox" aria-label={kind === 'span' ? 'Span types' : 'Marker types'}>
-          {sections.map((s, si) => (
-            <div key={s.lib ?? `s${si}`}>
-              {s.lib ? (
+            <div className="min-h-0 flex-1 overflow-y-auto p-1" role="listbox" aria-label={kind === 'span' ? 'Span types' : 'Marker types'}>
+              {sections.map((s, si) => (
+                <div key={s.lib ?? `s${si}`}>
+                  {s.lib ? (
+                    <button
+                      type="button"
+                      className="flex w-full items-center gap-1 px-2 pb-0.5 pt-2 text-left text-[11px] font-medium uppercase tracking-wide text-muted-foreground hover:text-foreground"
+                      onClick={() => setExpanded((x) => (x.includes(s.lib!) ? x.filter((l) => l !== s.lib) : [...x, s.lib!]))}
+                      title={OFFERED_LIBRARIES.find((l) => l.id === s.lib)?.description}
+                    >
+                      {s.rows.length ? <ChevronDown size={10} /> : <ChevronRight size={10} />}
+                      {s.title}
+                    </button>
+                  ) : (
+                    s.title && (
+                      <div className="px-2 pb-0.5 pt-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{s.title}</div>
+                    )
+                  )}
+                  {s.rows.some((r) => r.chip) && (
+                    <div className="flex flex-wrap gap-1 px-2 py-1">
+                      {s.rows.filter((r) => r.chip).map((row) => {
+                        const i = index++
+                        return (
+                          <button
+                            key={row.key}
+                            type="button"
+                            role="option"
+                            aria-selected={i === active}
+                            onMouseEnter={() => setActive(i)}
+                            onClick={() => pick(row)}
+                            title={row.muted ? 'The next letter' : row.term?.label}
+                            className={`h-6 min-w-7 rounded border px-1.5 text-xs ${row.muted ? 'border-dashed border-muted-foreground text-muted-foreground' : row.id === value ? 'border-2 border-foreground font-medium text-foreground' : 'border-border text-foreground'} ${i === active ? 'bg-accent' : ''}`}
+                          >
+                            {row.muted ? `+ ${row.term?.label}` : row.term?.label}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  )}
+                  {s.rows.filter((r) => !r.chip).map((row) => {
+                    const i = index++
+                    return <TermRow key={row.key} row={row} active={i === active} current={!!row.id && row.id === value} onPick={() => pick(row)} onHover={() => setActive(i)} />
+                  })}
+                  {/* Letters are made, not listed: any letter A–Z with up to three
+                      primes, typed in the search box. */}
+                  {!q && (s.title === 'In this file' || s.lettered) && kind === 'span' && (
+                    <p className="px-2 pb-1 text-xs text-muted-foreground">
+                      Any letter: type it and press Enter (K, or B&apos; for B′, C&apos;&apos; for C″).
+                    </p>
+                  )}
+                </div>
+              ))}
+              {q && !flat.length && <p className="px-2 py-2 text-muted-foreground">Nothing matches.</p>}
+            </div>
+
+            {!q && (
+              <div className="border-t border-border px-2 py-1.5">
                 <button
                   type="button"
-                  className="flex w-full items-center gap-1 px-2 pb-0.5 pt-2 text-left text-[11px] font-medium uppercase tracking-wide text-muted-foreground hover:text-foreground"
-                  onClick={() => setExpanded((x) => (x.includes(s.lib!) ? x.filter((l) => l !== s.lib) : [...x, s.lib!]))}
-                  title={OFFERED_LIBRARIES.find((l) => l.id === s.lib)?.description}
+                  className="text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+                  onClick={() => {
+                    setOpen(false)
+                    setLibrariesOpen(true)
+                  }}
                 >
-                  {s.rows.length ? <ChevronDown size={10} /> : <ChevronRight size={10} />}
-                  {s.title}
+                  More libraries
                 </button>
-              ) : (
-                s.title && (
-                  <div className="px-2 pb-0.5 pt-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{s.title}</div>
-                )
-              )}
-              {s.rows.some((r) => r.chip) && (
-                <div className="flex flex-wrap gap-1 px-2 py-1">
-                  {s.rows.filter((r) => r.chip).map((row) => {
-                    const i = index++
-                    return (
-                      <button
-                        key={row.key}
-                        type="button"
-                        role="option"
-                        aria-selected={i === active}
-                        onMouseEnter={() => setActive(i)}
-                        onClick={() => pick(row)}
-                        title={row.muted ? 'The next letter' : row.term?.label}
-                        className={`h-6 min-w-7 rounded border px-1.5 text-xs ${row.muted ? 'border-dashed border-muted-foreground text-muted-foreground' : row.id === value ? 'border-2 border-foreground font-medium text-foreground' : 'border-border text-foreground'} ${i === active ? 'bg-accent' : ''}`}
-                      >
-                        {row.muted ? `+ ${row.term?.label}` : row.term?.label}
-                      </button>
-                    )
-                  })}
-                </div>
-              )}
-              {s.rows.filter((r) => !r.chip).map((row) => {
-                const i = index++
-                return <TermRow key={row.key} row={row} active={i === active} current={!!row.id && row.id === value} onPick={() => pick(row)} onHover={() => setActive(i)} />
-              })}
-              {/* Letters are made, not listed: any letter A–Z with up to three
-                  primes, typed in the search box. */}
-              {!q && (s.title === 'In this file' || s.lettered) && kind === 'span' && (
-                <p className="px-2 pb-1 text-xs text-muted-foreground">
-                  Any letter: type it and press Enter (K, or B&apos; for B′, C&apos;&apos; for C″).
-                </p>
-              )}
-            </div>
-          ))}
-          {q && !flat.length && <p className="px-2 py-2 text-muted-foreground">Nothing matches.</p>}
-        </div>
-
-        {!q && (
-          <div className="border-t border-border px-2 py-1.5">
-            <button
-              type="button"
-              className="text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
-              onClick={() => {
-                setOpen(false)
-                setLibrariesOpen(true)
-              }}
-            >
-              More libraries
-            </button>
-          </div>
+              </div>
+            )}
+          </>
         )}
       </PopoverContent>
     </Popover>

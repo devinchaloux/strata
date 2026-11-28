@@ -170,6 +170,7 @@ aren't part of this repository.
 - [The Type picker leads with the layer's types in order of first appearance, then suggests from its library.](#the-type-picker-follows-the-layer-2026-10-01)
 - [A layer can name its library (`Layer.library`).](#quick-entry-2026-10-02)
 - [Packs switch on in the Libraries dialog.](#the-libraries-dialog-2026-10-01)
+- [Adding a type of your own asks for a one-line definition, kept in its `description`; it can stay empty.](#a-definition-for-your-own-types-2026-11-28)
 - [Only released libraries are offered: the beta releases General, Pop/Rock, EDM and Form letters; a file's hidden terms still show.](#a-smaller-first-vocabulary-2026-11-28)
 
 **Commentary and lyrics**
@@ -276,7 +277,7 @@ By area, in the order the entries were made:
 
 **Point markers:** [Point Markers](#point-markers) · [Point Markers — Implementation (2026-07-03)](#point-markers--implementation-2026-07-03) · [Point Markers — Redesign (2026-07-04)](#point-markers--redesign-2026-07-04) · [Marker Band, Absent Events, and the Diagram Control Bar (2026-07-24, cont.)](#marker-band-absent-events-and-the-diagram-control-bar-2026-07-24-cont)
 
-**Vocabulary and types:** [Vocabulary](#vocabulary) · [UI Copy Pass & Point Marker Vocabulary (2026-07-24)](#ui-copy-pass--point-marker-vocabulary-2026-07-24) · [Vocabulary Libraries (2026-10-01)](#vocabulary-libraries-2026-10-01) · [A Span's Label Follows Its Type (2026-10-01)](#a-spans-label-follows-its-type-2026-10-01) · [Vocabulary Packs (2026-10-01)](#vocabulary-packs-2026-10-01) · [The Libraries Dialog (2026-10-01)](#the-libraries-dialog-2026-10-01) · [The Type Picker Follows the Layer (2026-10-01)](#the-type-picker-follows-the-layer-2026-10-01) · [Sound Layers Come From a Shared List (2026-10-01)](#sound-layers-come-from-a-shared-list-2026-10-01) · [A Smaller First Vocabulary (2026-11-28)](#a-smaller-first-vocabulary-2026-11-28)
+**Vocabulary and types:** [Vocabulary](#vocabulary) · [UI Copy Pass & Point Marker Vocabulary (2026-07-24)](#ui-copy-pass--point-marker-vocabulary-2026-07-24) · [Vocabulary Libraries (2026-10-01)](#vocabulary-libraries-2026-10-01) · [A Span's Label Follows Its Type (2026-10-01)](#a-spans-label-follows-its-type-2026-10-01) · [Vocabulary Packs (2026-10-01)](#vocabulary-packs-2026-10-01) · [The Libraries Dialog (2026-10-01)](#the-libraries-dialog-2026-10-01) · [The Type Picker Follows the Layer (2026-10-01)](#the-type-picker-follows-the-layer-2026-10-01) · [Sound Layers Come From a Shared List (2026-10-01)](#sound-layers-come-from-a-shared-list-2026-10-01) · [A Smaller First Vocabulary (2026-11-28)](#a-smaller-first-vocabulary-2026-11-28) · [A Definition for Your Own Types (2026-11-28)](#a-definition-for-your-own-types-2026-11-28)
 
 **Commentary and lyrics:** [Written Analysis Widget (2026-09-27)](#written-analysis-widget-2026-09-27) · [Commentary Links to Point Markers (2026-09-27)](#commentary-links-to-point-markers-2026-09-27) · [Commentary on a Stretch of Time (2026-09-27)](#commentary-on-a-stretch-of-time-2026-09-27) · [Hiding Commentary (2026-09-27)](#hiding-commentary-2026-09-27) · [The Commentary Stack (2026-10-01)](#the-commentary-stack-2026-10-01) · [Lyrics Stay in the File; Shared Views Leave Them Out by Default (2026-10-01)](#lyrics-stay-in-the-file-shared-views-leave-them-out-by-default-2026-10-01) · [Shared Links Treat Lyrics Like Any Other View (2026-10-03)](#shared-links-treat-lyrics-like-any-other-view-2026-10-03) · [Lyrics Show in the Editor (2026-10-24)](#lyrics-show-in-the-editor-2026-10-24) · [Fixes From a Real Analysis: Stray Type List, Bar Over the Inspector, Untitled Spans (2026-10-24)](#fixes-from-a-real-analysis-stray-type-list-bar-over-the-inspector-untitled-spans-2026-10-24) · [Commentary in Markdown, Edited in Place (2026-10-24)](#commentary-in-markdown-edited-in-place-2026-10-24) · [One Commentary Editor (2026-11-05)](#one-commentary-editor-2026-11-05)
 
@@ -6755,4 +6756,28 @@ the whole widget, not a row. "Instrumentation" leaves out effects and melodies,
 which aren't instruments.
 **Options turned down.** Texture, Instrumentation, Arrangement, Parts.
 docs/roadmap.md; vision §6.3.
+
+---
+
+## A Definition for Your Own Types (2026-11-28)
+
+*Approved by the maintainer: "yes, go ahead with the definition line."*
+
+**Decision.** When you add a type of your own in the Type picker, Strata asks
+"What does it mean?" in one line before adding it. The answer goes in the
+term's `description`, which the format already has; you can leave it empty
+and add the type without one. Letters (A, B′) ask for nothing: they mean the
+same in every file. The definition shows as the term's tooltip in the picker.
+**Why.** Two analysts can each make a "riser" and mean different things, and
+both files would store the same id and label. A corpus that gathers their
+files needs something to tell the two apart, and a definition is the
+cheapest thing that does. It can only be asked for when the term is made:
+asked later, nobody goes back to fill in fifty terms. It comes before the
+beta because files made then keep whatever they were made with.
+**Who made a term** needs nothing new: a file's own terms share the file's
+optional `analysisAuthor`, and an imported pack's terms record their
+`source`. A field per term was considered and turned down as redundant.
+**No format change.** `description` was already optional on every term.
+TypePicker; `src/test/typePickerDefinition.test.tsx`;
+schema/strata-schema-reference.md.
 
