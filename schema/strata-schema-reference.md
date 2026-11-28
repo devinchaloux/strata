@@ -194,7 +194,7 @@ You can use one structure for two purposes. For a quick flag, you usually leave 
 
 Your types come from a vocabulary: a list of terms, each with a permanent id, a readable name, and a short explanation. When analysts use the same terms, you can compare their analyses.
 
-- Strata ships its built-in libraries with the app rather than in the file: General, Pop/Rock, Song form, EDM, Common practice, Jazz, and Form letters, plus optional packs such as Caplin's formal functions and Sonata Theory. A file refers to a built-in term by its id alone.
+- Strata ships its built-in libraries with the app rather than in the file. The beta offers General, Pop/Rock, EDM, and Form letters; more libraries and packs, such as Caplin's formal functions and Sonata Theory, follow as their definitions are checked. A file refers to a built-in term by its id alone, so a file that uses a term from a library not yet offered still opens and names it.
 - You save your own terms in the file (`vocabulary`), in three lists: span types (`spanTypes`), point marker types (`pointMarkerTypes`), and modes (`modes`, for home keys beyond major, minor, and the church modes). Strata saves the form letters you make (A, A′, B″) there too.
 - You share a set of terms with other analysts as a pack (a `.vocab.json` file). When you import one, Strata copies its terms into the file and marks them with the pack's name and version. The analysis still opens for someone who doesn't have the pack.
 - You can link a specific term to a general one as a **broader** term. A Caplin transition counts as a transition, so when you search for all transitions, you find it alongside Sonata Theory's TR zone.

@@ -40,7 +40,7 @@ import { segmentSpans } from '@/lib/layers'
 import { capFromBoundaryType, shapeTopY, layerBodyHeight, stripHeight } from '@/lib/segmentShape'
 import { quickTypes } from '@/lib/typeSuggestions'
 import { hypermeterText } from '@/lib/hypermeter'
-import { LIBRARIES, letterFamily, familyLabels } from '@/lib/vocabulary'
+import { libraryChoices, letterFamily, familyLabels } from '@/lib/vocabulary'
 import { isInputFocused } from '@/lib/youtube'
 import type { Layer, Span } from '@/types/strata'
 import { CAP_ICONS, WHOLE_ICONS } from '@/lib/capIcons'
@@ -341,7 +341,7 @@ export function QuickEntryBar({
           }}
         >
           <option value="">{options.length ? 'Guessed' : 'Library'}</option>
-          {LIBRARIES.map((l) => (
+          {libraryChoices(target.layer.library).map((l) => (
             <option key={l.id} value={l.id}>
               {l.label}
             </option>

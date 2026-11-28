@@ -278,7 +278,7 @@ Point-marker types draw from the same vocabulary system as span types (§3.5). A
 
 A span's or marker's `type` draws from a controlled vocabulary. A file stores only term ids. A query therefore never depends on which list the analyst picked a term from. The vocabulary has three levels:
 
-- **Built-in terms** ship with the app, grouped into libraries (General, Pop/Rock, Song form, EDM, Common practice, Jazz, and Form letters) and optional packs you switch on, such as Caplin formal functions or Sonata Theory. A term has one id and one meaning wherever it is listed. Its `broader` terms let a query roll it up: a search for all transitions also finds a Caplin transition.
+- **Built-in terms** ship with the app, grouped into libraries and optional packs you switch on. The beta releases General, Pop/Rock, EDM and Form letters; Song form, Common practice, Jazz and packs such as Caplin formal functions or Sonata Theory follow as their definitions are checked. A term has one id and one meaning wherever it is listed. Its `broader` terms let a query roll it up: a search for all transitions also finds a Caplin transition.
 - **A file's own terms** are defined by the analyst and stored in the file's `vocabulary`, as span types, point-marker types, or modes. Form letters are made on demand (`a-section`, `a-prime`, `a-double-prime`), not listed.
 - **Shared vocabularies** are named, versioned packs anyone can adopt: "Common Practice Sonata Form v1", "EDM Club Track v1". When you adopt one, your corpus becomes comparable with anyone else's who uses it. Packs are `.vocab.json` files, imported and exported with no central server. Imported terms are copied into the file with their `source`, so the file never depends on the pack to open.
 

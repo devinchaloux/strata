@@ -5,8 +5,9 @@
  * file already uses (its letters as chips, with the next letter offered), then
  * each library as a collapsed group, with the packs the analyst has switched
  * on after the built-in libraries.
- * Typing searches every library, packs included whether or not they're on, so
- * a term is never out of reach; a typed letter ("B′") offers that letter, and
+ * Typing searches every offered library, packs included whether or not
+ * they're on, so a term is never out of reach (a library not yet released is
+ * hidden everywhere, lib/vocabulary.ts); a typed letter ("B′") offers that letter, and
  * any other text can become a type of this file's own. Arrow keys and Enter
  * work through the list. lib/vocabulary.ts holds the terms; docs/decisions.md,
  * "Vocabulary Libraries", the reasons.
@@ -21,7 +22,7 @@ import { newGestureKey, withHistoryGroup } from '@/store/history'
 import { slugify } from '@/lib/slug'
 import { typeSuggestions } from '@/lib/typeSuggestions'
 import {
-  LIBRARIES,
+  OFFERED_LIBRARIES,
   builtInTerm,
   findTerm,
   isLetterId,
@@ -133,7 +134,7 @@ export function TypePicker({
   )
   const inFile = [...inLayer, ...elsewhere]
 
-  const libraries = LIBRARIES.filter(
+  const libraries = OFFERED_LIBRARIES.filter(
     (l) => l[libKey].length > 0 && (l.tier === 'built-in' || enabledPacks.includes(l.id)),
   )
   // Imported packs, by the source each term records.
@@ -299,7 +300,7 @@ export function TypePicker({
                   type="button"
                   className="flex w-full items-center gap-1 px-2 pb-0.5 pt-2 text-left text-[11px] font-medium uppercase tracking-wide text-muted-foreground hover:text-foreground"
                   onClick={() => setExpanded((x) => (x.includes(s.lib!) ? x.filter((l) => l !== s.lib) : [...x, s.lib!]))}
-                  title={LIBRARIES.find((l) => l.id === s.lib)?.description}
+                  title={OFFERED_LIBRARIES.find((l) => l.id === s.lib)?.description}
                 >
                   {s.rows.length ? <ChevronDown size={10} /> : <ChevronRight size={10} />}
                   {s.title}

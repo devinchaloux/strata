@@ -13,6 +13,14 @@
  * Built-in libraries are always offered; packs (Caplin, Sonata Theory …) are
  * switched on by the analyst, and search reaches them either way.
  *
+ * Only a **released** library is offered at all. The beta ships the few whose
+ * definitions Devin has read (General, Pop/Rock, EDM, Form letters); the rest
+ * stay in code but out of the picker, the Libraries dialog and search until
+ * each is read. A term can be added later at no cost, but a term taken away
+ * breaks the files that use it, so the list starts small. A file that already
+ * uses a hidden term still shows its name and definition (`findTerm` resolves
+ * every built-in). See docs/decisions.md, "A Smaller First Vocabulary".
+ *
  * `broader` links a framework's term to a general one (`caplin-transition` →
  * `transition`), as SKOS does, so a query for all transitions can include
  * Caplin's and Hepokoski and Darcy's. Which links hold is a music-theory call;
@@ -42,6 +50,8 @@ export interface Library {
   label: string
   /** Built-in libraries are always in the picker; packs only when switched on. */
   tier: 'built-in' | 'pack'
+  /** Offered in the app. An unreleased library waits for its definitions to be read. */
+  released: boolean
   description: string
   spanTypes: string[]
   pointMarkerTypes: string[]
@@ -262,6 +272,7 @@ export const LIBRARIES: Library[] = [
     id: 'general',
     label: 'General',
     tier: 'built-in',
+    released: true,
     description: 'Section names shared across traditions.',
     spanTypes: ['intro', 'outro', 'interlude', 'bridge', 'coda', 'tag', 'vamp'],
     pointMarkerTypes: ['downbeat', 'key-change', 'tempo-change', 'note'],
@@ -270,6 +281,7 @@ export const LIBRARIES: Library[] = [
     id: 'pop-rock',
     label: 'Pop/Rock',
     tier: 'built-in',
+    released: true,
     description: 'Section functions of popular song.',
     spanTypes: ['intro', 'verse', 'prechorus', 'chorus', 'postchorus', 'refrain', 'bridge', 'instrumental', 'interlude', 'outro', 'solo', 'tag', 'coda', 'breakdown', 'buildup'],
     pointMarkerTypes: ['truck-driver-modulation', 'fade-out', 'stop', 'key-change'],
@@ -278,6 +290,7 @@ export const LIBRARIES: Library[] = [
     id: 'song-form',
     label: 'Song form',
     tier: 'built-in',
+    released: false,
     description: 'Whole-song form types, as a span over the song or part of it.',
     spanTypes: ['verse-chorus-form', 'aaba-form', 'strophic-form', 'twelve-bar-blues-form'],
     pointMarkerTypes: [],
@@ -286,6 +299,7 @@ export const LIBRARIES: Library[] = [
     id: 'edm',
     label: 'EDM',
     tier: 'built-in',
+    released: true,
     description: 'Sections and moments of electronic dance music.',
     spanTypes: ['beat-match-intro', 'beat-match-outro', 'breakdown', 'buildup', 'drop', 'core', 'pre-drop', 'intro', 'outro', 'bridge'],
     pointMarkerTypes: ['drop-hit', 'cutoff', 'downbeat'],
@@ -294,6 +308,7 @@ export const LIBRARIES: Library[] = [
     id: 'common-practice',
     label: 'Common practice',
     tier: 'built-in',
+    released: false,
     description: 'Large forms, themes, phrase functions and fugue; cadences and Sonata Theory closure points.',
     spanTypes: ['slow-introduction', 'exposition', 'development', 'recapitulation', 'coda', 'retransition', 'false-recapitulation', 'rondo-refrain', 'rondo-episode', 'variations-theme', 'variation', 'minuet', 'trio', 'ritornello', 'solo-section', 'cadenza', 'lead-in', 'first-theme', 'transition', 'second-theme', 'closing-section', 'codetta', 'pedal-point', 'phrase', 'sentence', 'period', 'basic-idea', 'contrasting-idea', 'presentation', 'continuation', 'cadential', 'antecedent', 'consequent', 'fugal-exposition', 'fugue-subject', 'fugue-answer', 'countersubject', 'fugal-episode', 'middle-entry', 'stretto', 'fugal-codetta', 'sonata-form', 'rondo-form', 'sonata-rondo', 'binary-form', 'rounded-binary', 'ternary-form', 'theme-and-variations', 'fugue'],
     pointMarkerTypes: ['perfect-authentic-cadence', 'imperfect-authentic-cadence', 'half-cadence', 'deceptive-cadence', 'evaded-cadence', 'abandoned-cadence', 'phrygian-half-cadence', 'plagal-cadence', 'medial-caesura', 'essential-expositional-closure', 'essential-structural-closure', 'double-return'],
@@ -302,6 +317,7 @@ export const LIBRARIES: Library[] = [
     id: 'jazz',
     label: 'Jazz',
     tier: 'built-in',
+    released: false,
     description: 'The performance, chorus and tune-form levels of a jazz recording.',
     spanTypes: ['head-in', 'head-out', 'solo', 'trading', 'shout-chorus', 'break', 'stop-time', 'intro-verse', 'form-chorus', 'turnaround', 'intro', 'interlude', 'tag', 'coda', 'vamp', 'bridge'],
     pointMarkerTypes: ['quote'],
@@ -310,6 +326,7 @@ export const LIBRARIES: Library[] = [
     id: 'letters',
     label: 'Form letters',
     tier: 'built-in',
+    released: true,
     description: 'Rotations, and letters (A, B, A′ …) made on demand.',
     spanTypes: ['rotation'],
     pointMarkerTypes: [],
@@ -318,6 +335,7 @@ export const LIBRARIES: Library[] = [
     id: 'caplin',
     label: 'Caplin formal functions',
     tier: 'pack',
+    released: false,
     description: 'William Caplin, Classical Form (1998).',
     spanTypes: ['caplin-main-theme', 'caplin-transition', 'caplin-subordinate-theme', 'caplin-closing-section', 'caplin-thematic-introduction', 'caplin-standing-on-the-dominant', 'caplin-pre-core', 'caplin-core', 'caplin-model', 'caplin-sequence', 'caplin-compound-basic-idea', 'caplin-hybrid-theme', 'caplin-compound-sentence', 'caplin-compound-period', 'caplin-continuation-cadential', 'caplin-expanded-cadential-progression', 'caplin-contrasting-middle', 'caplin-interior-theme'],
     pointMarkerTypes: ['caplin-dominant-arrival'],
@@ -326,6 +344,7 @@ export const LIBRARIES: Library[] = [
     id: 'sonata-theory',
     label: 'Sonata Theory',
     tier: 'pack',
+    released: false,
     description: 'Hepokoski and Darcy, Elements of Sonata Theory (2006).',
     spanTypes: ['hd-p-zone', 'hd-p0', 'hd-tr-zone', 'hd-caesura-fill', 'hd-s-zone', 'hd-c-zone', 'hd-dominant-lock', 'hd-trimodular-block', 'hd-expansion-section', 'hd-rotation', 'hd-display-episode'],
     pointMarkerTypes: ['hd-crux', 'hd-declined-mc'],
@@ -334,6 +353,7 @@ export const LIBRARIES: Library[] = [
     id: 'schmalfeldt',
     label: 'Schmalfeldt',
     tier: 'pack',
+    released: false,
     description: 'Janet Schmalfeldt, In the Process of Becoming (2011).',
     spanTypes: ['schmalfeldt-one-more-time'],
     pointMarkerTypes: [],
@@ -342,6 +362,7 @@ export const LIBRARIES: Library[] = [
     id: 'schenker',
     label: 'Schenkerian',
     tier: 'pack',
+    released: false,
     description: 'Events of the fundamental structure that can be placed on a timeline.',
     spanTypes: ['schenker-initial-ascent', 'schenker-linear-progression'],
     pointMarkerTypes: ['schenker-kopfton', 'schenker-interruption', 'schenker-structural-close'],
@@ -350,6 +371,7 @@ export const LIBRARIES: Library[] = [
     id: 'pop-extended',
     label: 'Pop/Rock extended',
     tier: 'pack',
+    released: false,
     description: 'Song-form subtypes and terms specific to an era or scholar.',
     spanTypes: ['introductory-verse', 'vamp', 'turnaround', 'stop-time', 'terminal-climax', 'dance-chorus', 'simple-verse-chorus-form', 'contrasting-verse-chorus-form', 'compound-aaba-form', 'through-composed-form', 'terminally-climactic-form'],
     pointMarkerTypes: ['hook-entry', 'false-ending'],
@@ -358,6 +380,7 @@ export const LIBRARIES: Library[] = [
     id: 'srdc',
     label: 'SRDC phrase functions',
     tier: 'pack',
+    released: false,
     description: 'Statement, restatement, departure, conclusion.',
     spanTypes: ['srdc-statement', 'srdc-restatement', 'srdc-departure', 'srdc-conclusion'],
     pointMarkerTypes: [],
@@ -366,6 +389,7 @@ export const LIBRARIES: Library[] = [
     id: 'rock-harmony',
     label: 'Rock harmony',
     tier: 'pack',
+    released: false,
     description: 'Closes and arrivals particular to rock harmony.',
     spanTypes: [],
     pointMarkerTypes: ['structural-dominant', 'double-plagal-cadence', 'aeolian-cadence'],
@@ -374,6 +398,7 @@ export const LIBRARIES: Library[] = [
     id: 'hip-hop',
     label: 'Hip-hop',
     tier: 'pack',
+    released: false,
     description: 'Album conventions of hip-hop.',
     spanTypes: ['skit'],
     pointMarkerTypes: [],
@@ -382,6 +407,7 @@ export const LIBRARIES: Library[] = [
     id: 'peres',
     label: 'Peres sonic functions',
     tier: 'pack',
+    released: false,
     description: 'Asaf Peres\'s sonic cycle (2016).',
     spanTypes: ['setup', 'peak'],
     pointMarkerTypes: [],
@@ -390,6 +416,7 @@ export const LIBRARIES: Library[] = [
     id: 'trance',
     label: 'Trance',
     tier: 'pack',
+    released: false,
     description: 'Trance-specific sections.',
     spanTypes: ['anthem'],
     pointMarkerTypes: [],
@@ -398,6 +425,7 @@ export const LIBRARIES: Library[] = [
     id: 'edm-pop',
     label: 'EDM-pop',
     tier: 'pack',
+    released: false,
     description: 'Top-40 EDM and pop–EDM collaborations.',
     spanTypes: ['riser', 'riserchorus', 'dance-chorus', 'anthem-postchorus', 'anti-drop'],
     pointMarkerTypes: ['fake-drop'],
@@ -406,6 +434,7 @@ export const LIBRARIES: Library[] = [
     id: 'dj-set',
     label: 'DJ set',
     tier: 'pack',
+    released: false,
     description: 'Recorded DJ sets and phrasing.',
     spanTypes: ['mix-blend'],
     pointMarkerTypes: ['phrase-start'],
@@ -414,6 +443,7 @@ export const LIBRARIES: Library[] = [
     id: 'mechanisms',
     label: 'Production mechanisms',
     tier: 'pack',
+    released: false,
     description: 'Production events that mark arrivals.',
     spanTypes: [],
     pointMarkerTypes: ['snare-roll-onset', 'filter-release', 'riser-apex', 'impact', 'fill'],
@@ -422,6 +452,7 @@ export const LIBRARIES: Library[] = [
     id: 'jazz-arranging',
     label: 'Jazz: arranging & feel',
     tier: 'pack',
+    released: false,
     description: 'Big-band arranging, rhythm-section feel and open forms.',
     spanTypes: ['trade', 'soli', 'backgrounds', 'send-off', 'out-chorus', 'collective-improvisation', 'time-no-changes', 'open-section', 'pedal', 'two-feel', 'four-feel', 'double-time-feel', 'half-time-feel', 'rubato', 'cadenza'],
     pointMarkerTypes: [],
@@ -430,6 +461,7 @@ export const LIBRARIES: Library[] = [
     id: 'jazz-interaction',
     label: 'Jazz: interaction & events',
     tier: 'pack',
+    released: false,
     description: 'Moments of interaction in a jazz performance.',
     spanTypes: [],
     pointMarkerTypes: ['solo-entry', 'hit', 'set-up', 'fill', 'cue', 'form-slip', 'call-response'],
@@ -437,6 +469,28 @@ export const LIBRARIES: Library[] = [
 ]
 
 const BUILT_IN = new Map<string, BuiltInTerm>([...SPAN_TERMS, ...POINT_MARKER_TERMS].map((t) => [t.id, t]))
+
+/** The libraries the app offers: every menu, list and search reads these, never LIBRARIES. */
+export const OFFERED_LIBRARIES: readonly Library[] = LIBRARIES.filter((l) => l.released)
+
+/**
+ * The libraries a layer's Library menu lists: the offered ones, plus the
+ * layer's own choice when an older file chose one that is now hidden, so the
+ * menu still shows what the file says.
+ */
+export function libraryChoices(current: string | null | undefined): Library[] {
+  const hidden = current ? LIBRARIES.find((l) => l.id === current && !l.released) : undefined
+  return hidden ? [...OFFERED_LIBRARIES, hidden] : [...OFFERED_LIBRARIES]
+}
+
+// A term is offered when a released library lists it; `breakdown` is offered
+// through EDM even though Pop/Rock extended (a pack) also lists it.
+const OFFERED_TERMS = new Set(OFFERED_LIBRARIES.flatMap((l) => [...l.spanTypes, ...l.pointMarkerTypes]))
+
+/** Whether a built-in term is offered (listed in a released library). */
+export function isOffered(id: string): boolean {
+  return OFFERED_TERMS.has(id)
+}
 
 export const BUILT_IN_SPAN_TERMS: readonly BuiltInTerm[] = SPAN_TERMS
 export const BUILT_IN_POINT_MARKER_TERMS: readonly BuiltInTerm[] = POINT_MARKER_TERMS
@@ -475,9 +529,9 @@ export function termTitle(t: Pick<PickerTerm, 'label' | 'name'>): string {
   return t.name && t.name !== t.label ? `${t.name} (${t.label})` : t.label
 }
 
-/** The libraries a term is listed in. */
+/** The offered libraries a term is listed in; empty for a hidden term. */
 export function librariesOf(id: string): Library[] {
-  return LIBRARIES.filter((l) => l.spanTypes.includes(id) || l.pointMarkerTypes.includes(id))
+  return OFFERED_LIBRARIES.filter((l) => l.spanTypes.includes(id) || l.pointMarkerTypes.includes(id))
 }
 
 // ── Roll-up across frameworks ──
@@ -569,15 +623,16 @@ export interface SearchHit {
 }
 
 /**
- * Terms matching `query`, across every library (packs included, switched on
- * or not) and the file's own terms. Exact and prefix matches on the label or
+ * Terms matching `query`, across every offered library (packs included,
+ * switched on or not) and the file's own terms. A hidden term is found only
+ * when the file defines it itself. Exact and prefix matches on the label or
  * name come first, then matches inside the name, id or definition.
  */
 export function searchTerms(query: string, kind: TermKind, custom: VocabTerm[]): SearchHit[] {
   const q = query.trim().toLowerCase()
   if (!q) return []
   const pool: PickerTerm[] = [
-    ...(kind === 'span' ? SPAN_TERMS : POINT_MARKER_TERMS),
+    ...(kind === 'span' ? SPAN_TERMS : POINT_MARKER_TERMS).filter((t) => OFFERED_TERMS.has(t.id)),
     ...custom.filter((c) => !BUILT_IN.has(c.id)).map((c) => fromCustom(c, kind)),
   ]
   const score = (t: PickerTerm): number => {
@@ -632,12 +687,13 @@ export function typesInOrder(items: { type?: string | null; time: number }[]): s
  * The library the given types mostly come from, as a guess at the framework a
  * layer is being analysed in: most of the types listed in it, then the
  * smaller (more specific) library on a tie. Packs count whether or not they
- * are switched on. Null when none of the types is in a library.
+ * are switched on; unreleased libraries don't. Null when none of the types is
+ * in an offered library.
  */
 export function likelyLibrary(typeIds: string[], kind: TermKind): Library | null {
   const key = kind === 'span' ? 'spanTypes' : 'pointMarkerTypes'
   let best: { lib: Library; hits: number } | null = null
-  for (const lib of LIBRARIES) {
+  for (const lib of OFFERED_LIBRARIES) {
     if (lib.id === 'letters' || !lib[key].length) continue
     const hits = typeIds.filter((id) => lib[key].includes(id)).length
     if (!hits) continue

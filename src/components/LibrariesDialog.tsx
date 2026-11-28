@@ -5,7 +5,9 @@
  * Opened from the foot of the Type picker. Each pack is one row: a switch,
  * what it's for, how many types it has and a few of them, with the full list
  * a click away, so turning one on never adds an unknown. Packs only change
- * what the list shows; search reaches every type either way. Importing a
+ * what the list shows; search reaches every type either way. Only released
+ * libraries appear (lib/vocabulary.ts); until a pack is released, the list
+ * says more are coming. Importing a
  * `.vocab.json` copies its types into this analysis (lib/vocabPack.ts).
  * Suggestions for the built-in vocabulary open a GitHub issue form.
  */
@@ -14,7 +16,7 @@ import { useDocumentStore } from '@/store/documentStore'
 import { useUIStore } from '@/store/uiStore'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Switch } from '@/components/ui/switch'
-import { LIBRARIES, builtInTerm, type Library } from '@/lib/vocabulary'
+import { OFFERED_LIBRARIES, builtInTerm, type Library } from '@/lib/vocabulary'
 import { exportVocabPack, exportableCount, packSource, readVocabPack } from '@/lib/vocabPack'
 import { downloadBlob, fileBaseName, pickTextFile } from '@/lib/fileIO'
 import { suggestVocabularyUrl } from '@/lib/issues'
@@ -83,8 +85,8 @@ export function LibrariesDialog() {
   const [notice, setNotice] = useState<string[] | null>(null)
   if (!doc) return null
 
-  const packs = LIBRARIES.filter((l) => l.tier === 'pack')
-  const builtIns = LIBRARIES.filter((l) => l.tier === 'built-in').map((l) => l.label)
+  const packs = OFFERED_LIBRARIES.filter((l) => l.tier === 'pack')
+  const builtIns = OFFERED_LIBRARIES.filter((l) => l.tier === 'built-in').map((l) => l.label)
   const all = [...doc.vocabulary.spanTypes, ...doc.vocabulary.pointMarkerTypes, ...doc.vocabulary.modes]
   const imported = [...new Set(all.map((t) => t.source).filter((s): s is string => !!s))].map((src) => ({
     src,
@@ -127,11 +129,17 @@ export function LibrariesDialog() {
           </DialogDescription>
         </DialogHeader>
 
-        <ul className="-my-1 max-h-[45vh] divide-y divide-border overflow-y-auto pr-1">
-          {packs.map((lib) => (
-            <PackRow key={lib.id} lib={lib} />
-          ))}
-        </ul>
+        {packs.length > 0 ? (
+          <ul className="-my-1 max-h-[45vh] divide-y divide-border overflow-y-auto pr-1">
+            {packs.map((lib) => (
+              <PackRow key={lib.id} lib={lib} />
+            ))}
+          </ul>
+        ) : (
+          <p className="text-xs text-muted-foreground">
+            More libraries (common practice, jazz, and theory packs such as Caplin and Sonata Theory) arrive once their definitions are checked.
+          </p>
+        )}
 
         <section className="border-t border-border pt-3">
           <h3 className="text-sm font-medium text-foreground">Packs from a file</h3>

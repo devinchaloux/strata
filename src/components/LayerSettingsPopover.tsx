@@ -33,7 +33,7 @@ import { Switch } from '@/components/ui/switch'
 import { BarLayerSettings } from '@/components/BarLayerSettings'
 import { ColorPicker } from '@/components/ui/color-picker'
 import { cn } from '@/lib/utils'
-import { LIBRARIES } from '@/lib/vocabulary'
+import { libraryChoices } from '@/lib/vocabulary'
 import { segmentSpans } from '@/lib/layers'
 import type { Layer } from '@/types/strata'
 
@@ -122,7 +122,7 @@ export function LayerSettingsPopover({
               style={fieldStyle}
             >
               <option value="">Guess from its types</option>
-              {LIBRARIES.map((l) => (
+              {libraryChoices(layer.library).map((l) => (
                 <option key={l.id} value={l.id}>
                   {l.label}
                 </option>
