@@ -18,4 +18,4 @@ Strata is in beta. You can use the form diagram, point markers, the beat grid, c
 
 ## How to influence it
 
-To suggest a feature or a vocabulary pack, click **Report an issue** in the app or open an issue on GitHub. Say what your research or teaching needs, so it can shape what comes next.
+To suggest a feature or a vocabulary pack, click **Send feedback** in the app's Help menu, or **Report an issue** if you use GitHub. Say what your research or teaching needs, so it can shape what comes next.
