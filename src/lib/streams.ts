@@ -433,3 +433,58 @@ export function removeGroup(doc: StrataDocument, groupId: string): StrataDocumen
   const next = setStreamsBlock(doc, { groups: streamGroups(doc).filter((g) => g.id !== groupId) })
   return { ...next, layers: next.layers.map((l) => (l.type === 'streams' && l.data.group === groupId ? { ...l, data: { ...l.data, group: null } } : l)) }
 }
+
+// ── Attached ends follow their moment ──
+
+/**
+ * The document after an edit, with each stream end that sat on a Segments
+ * boundary moved where that boundary went (widgets/streams.md §5.2). A
+ * boundary "went" when a span that kept its id has a new start or end; the
+ * end follows only if no Segments boundary is left at the old time. Keyframes
+ * stretch with the span. An end whose move would make its span too short or
+ * overlap its neighbour stays, and so does one left short on purpose (it was
+ * never on the moment). Returns `next` itself when nothing follows.
+ */
+export function followMoments(prev: StrataDocument, next: StrataDocument): StrataDocument {
+  const prevForms = new Map(prev.layers.filter((l) => l.type === 'segmentation').map((l) => [l.id, l]))
+  const changed = next.layers.filter((l) => l.type === 'segmentation' && prevForms.get(l.id) !== l)
+  if (!changed.length || !next.layers.some((l) => l.type === 'streams' && l.data.spans.length)) return next
+
+  const before = new Map<string, { startTime: number; endTime: number }>()
+  for (const l of changed) for (const s of segmentSpans(prevForms.get(l.id) ?? l)) before.set(s.id, s)
+  const moves = new Map<number, number>()
+  for (const l of changed)
+    for (const s of segmentSpans(l)) {
+      const was = before.get(s.id)
+      if (!was) continue
+      if (Math.abs(was.startTime - s.startTime) > ON_EPS && !moves.has(was.startTime)) moves.set(was.startTime, s.startTime)
+      if (Math.abs(was.endTime - s.endTime) > ON_EPS && !moves.has(was.endTime)) moves.set(was.endTime, s.endTime)
+    }
+  if (!moves.size) return next
+  const remaining = next.layers.flatMap((l) => segmentSpans(l).flatMap((s) => [s.startTime, s.endTime]))
+  const target = (t: number): number | null => {
+    for (const [from, to] of moves) if (Math.abs(from - t) < ON_EPS) return remaining.some((r) => Math.abs(r - t) < ON_EPS) ? null : to
+    return null
+  }
+
+  let any = false
+  const layers = next.layers.map((l) => {
+    if (l.type !== 'streams') return l
+    let touched = false
+    const spans = l.data.spans.map((s) => {
+      const start = s.startApart ? null : target(s.startTime)
+      const end = s.endApart ? null : target(s.endTime)
+      if (start === null && end === null) return s
+      const a = start ?? s.startTime
+      const b = end ?? s.endTime
+      if (b - a < 0.1 || overlapsAny(l.data.spans, a, b, s.id)) return s
+      const k = (b - a) / (s.endTime - s.startTime)
+      touched = true
+      return { ...s, startTime: a, endTime: b, keyframes: s.keyframes.map((x) => ({ ...x, time: a + (x.time - s.startTime) * k })) }
+    })
+    if (!touched) return l
+    any = true
+    return { ...l, data: { ...l.data, spans } }
+  })
+  return any ? { ...next, layers } : next
+}

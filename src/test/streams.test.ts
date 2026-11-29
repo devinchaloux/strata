@@ -10,6 +10,8 @@ import {
   addStreamSpan,
   defaultGuideLayer,
   findStreamSpan,
+  followMoments,
+  updateStreamSpan,
   fromStep,
   isAttached,
   labelStreamSpan,
@@ -287,5 +289,53 @@ describe('the widget being edited', () => {
     expect(useUIStore.getState()).toMatchObject({ activeWidget: 'segmentation', streamSpanId: null, selectedSpanIds: ['p1'] })
     useUIStore.getState().selectStream('row', 'span')
     expect(useUIStore.getState().selectedSpanIds).toEqual([])
+  })
+})
+
+describe('attached ends follow their moment', () => {
+  // Phrases 0–20–40–60; a riser 10–20 ending on the 20 s boundary, a pad 40–60 on two.
+  function withPad() {
+    const { doc, layerId, spanId } = base()
+    const pad = addStream(doc, { type: 'pad', label: 'Pad' })
+    const placed = addStreamSpan(pad.doc, pad.layerId, 40, 60)!
+    return { doc: placed.doc, riser: spanId, pad: placed.spanId, riserLayer: layerId }
+  }
+
+  it('moves an end on a moved boundary, and stretches its keyframes', () => {
+    const { doc, riser } = withPad()
+    const keyed = { ...doc, layers: doc.layers.map((l) => (l.type === 'streams' ? { ...l, data: { ...l.data, spans: l.data.spans.map((s) => (s.id === riser ? setValueAt(s, 15, { prominence: 1 }) : s)) } } : l)) }
+    const moved = { ...keyed, layers: keyed.layers.map((l) => (l.type === 'segmentation' ? { ...l, data: { spans: l.data.spans.map((s) => (s.id === 'p1' ? { ...s, endTime: 22 } : s.id === 'p2' ? { ...s, startTime: 22 } : s)) } } : l)) }
+    const after = followMoments(keyed, moved)
+    const s = span(after, riser)
+    expect([s.startTime, s.endTime]).toEqual([10, 22])
+    expect(s.keyframes.map((k) => k.time)).toEqual([10, 16])
+  })
+
+  it('leaves an end alone when another boundary still sits at the old time, or it was left short', () => {
+    const { doc, riser } = withPad()
+    const second = makeLayer('Q', [makeSpan('q1', 0, 20), makeSpan('q2', 20, 60)])
+    const both = { ...doc, layers: [...doc.layers, second] }
+    const moved = { ...both, layers: both.layers.map((l) => (l.id === 'P' && l.type === 'segmentation' ? { ...l, data: { spans: l.data.spans.map((s) => (s.id === 'p1' ? { ...s, endTime: 22 } : s.id === 'p2' ? { ...s, startTime: 22 } : s)) } } : l)) }
+    expect(span(followMoments(both, moved), riser).endTime).toBe(20)
+    const short = updateStreamSpan(doc, riser, (s) => ({ ...s, endApart: true }))
+    const movedShort = { ...short, layers: short.layers.map((l) => (l.type === 'segmentation' ? { ...l, data: { spans: l.data.spans.map((s) => (s.id === 'p1' ? { ...s, endTime: 22 } : s.id === 'p2' ? { ...s, startTime: 22 } : s)) } } : l)) }
+    expect(span(followMoments(short, movedShort), riser).endTime).toBe(20)
+  })
+
+  it('returns the same document when no Segments layer changed', () => {
+    const { doc } = withPad()
+    const renamed = { ...doc, title: 'Other' }
+    expect(followMoments(doc, renamed)).toBe(renamed)
+  })
+
+  it('happens on a real edit in the store, as one undo step with it', () => {
+    const { doc, pad } = withPad()
+    const store = useDocumentStore.getState()
+    store.loadDocument(doc)
+    useDocumentStore.temporal.getState().clear()
+    useDocumentStore.getState().setAdjacentBoundary('P', 'p2', 'p3', 45)
+    expect(span(useDocumentStore.getState().document!, pad).startTime).toBe(45)
+    useDocumentStore.temporal.getState().undo()
+    expect(span(useDocumentStore.getState().document!, pad).startTime).toBe(40)
   })
 })

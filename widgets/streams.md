@@ -183,6 +183,13 @@ is **free**. **Alt-drag** moves an attached end alone.
 Order doesn't matter. Starting with Streams and adding Segments later, the
 new layer's boundaries snap to the moments the streams already make.
 
+**As built.** After every edit, a stream end that sat on a Segments boundary
+moves where that boundary went, and its keyframes stretch with the span
+(`followMoments` in `lib/streams.ts`), in the same undo step. It stays when
+another Segments boundary is still at the old time, when it was left short on
+purpose, or when the move would overlap its neighbour or leave the span under
+0.1 s. Streams follow Segments; one stream's end doesn't yet carry another's.
+
 ### 5.3 Near misses, and ending short on purpose
 
 An end within half a second of a moment, and not on it, gets the amber mark
@@ -254,15 +261,12 @@ code (AGPL v3) is used.
 
 ## 8. Not in the first version
 
-Built 2026-11-29: the format, Add stream (built-in names or the file's own,
+Built 2026-11-29: attached ends following a moved Segments boundary (§5.2), the format, Add stream (built-in names or the file's own,
 with a definition), drawing and keys, overlaps opening a new row, ends that
 snap to moments and the guides, near misses with **Leave it short**, groups
 with colour families, the step count, the Inspector's keyframes, commentary,
 and export. Left for later:
 
-- **Attached ends following a moved moment.** An end snaps onto a moment and
-  shows as attached, but moving the Segments boundary under it doesn't yet
-  carry the stream's end along (§5.2).
 - **Moving a whole span** by dragging its body; only its ends move.
 - **Changing a stream's type** after it is made, and reordering streams or
   groups by dragging.
