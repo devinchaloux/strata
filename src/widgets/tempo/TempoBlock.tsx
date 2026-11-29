@@ -27,6 +27,7 @@ import { segmentSpans } from '@/lib/layers'
 import { Playhead } from '@/components/Playhead'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { TempoScaleMenu, TempoViewMenu } from './TempoMenus'
+import { EditingTag } from '@/components/EditingTag'
 import type { StrataDocument, TempoLayer } from '@/types/strata'
 
 const TOP_BAR_HEIGHT = 24
@@ -37,10 +38,13 @@ export function TempoBlock({
   headerWidth,
   reading,
   controls,
+  editing = false,
 }: {
   headerWidth: number
   reading: boolean
   controls?: ReactNode
+  /** Tempo is the widget being edited: its tool row shows, and its frame and tag say so. */
+  editing?: boolean
 }) {
   const doc = useDocumentStore((s) => s.document)
   const layers = (doc?.layers ?? []).filter((l): l is TempoLayer => l.type === 'tempo').sort((a, b) => b.displayOrder - a.displayOrder)
@@ -51,10 +55,11 @@ export function TempoBlock({
         <span className="text-[12px] font-medium" style={{ color: 'var(--ink-primary)' }}>
           Tempo
         </span>
+        {editing && !reading && <EditingTag />}
         <div className="ml-auto flex items-center gap-0.5">{controls}</div>
       </div>
       {/* The tool row, while editing (docs/decisions.md, "Tempo Gets a Tool Row"). */}
-      {!reading && (
+      {!reading && editing && (
         <div className="flex flex-wrap items-center gap-1.5 border-b px-2 py-1" style={{ borderColor: 'var(--hairline)', background: 'var(--guide-faint)' }}>
           <TempoViewMenu layers={layers} />
           <TempoScaleMenu layers={layers} />
@@ -63,7 +68,7 @@ export function TempoBlock({
       {layers.map((layer) => (
         <TempoRow key={layer.id} doc={doc} layer={layer} headerWidth={headerWidth} reading={reading} />
       ))}
-      <div aria-hidden className="pointer-events-none absolute inset-0 rounded-md" style={{ border: '1px solid var(--ruler)' }} />
+      <div aria-hidden className="pointer-events-none absolute inset-0 rounded-md" style={{ border: editing && !reading ? '2px solid var(--ink-primary)' : '1px solid var(--ruler)' }} />
     </div>
   )
 }

@@ -183,6 +183,13 @@ is **free**. **Alt-drag** moves an attached end alone.
 Order doesn't matter. Starting with Streams and adding Segments later, the
 new layer's boundaries snap to the moments the streams already make.
 
+**As built.** After every edit, a stream end that sat on a Segments boundary
+moves where that boundary went, and its keyframes stretch with the span
+(`followMoments` in `lib/streams.ts`), in the same undo step. It stays when
+another Segments boundary is still at the old time, when it was left short on
+purpose, or when the move would overlap its neighbour or leave the span under
+0.1 s. Streams follow Segments; one stream's end doesn't yet carry another's.
+
 ### 5.3 Near misses, and ending short on purpose
 
 An end within half a second of a moment, and not on it, gets the amber mark
@@ -198,12 +205,16 @@ Segments uses. Its menu offers:
 Select a span, place the playhead, and use the block's tool row or its keys
 (§5.6): each sets the value at the playhead, adding a keyframe there if there
 is none. **Ramp** turns on a ramp from the keyframe before the playhead to
-the next. The Inspector lists the keyframes (time, prominence, depth, ramp).
+the next. The tool row shows Prominence, Depth and Ramp only while a span is
+selected; otherwise it shows how to make one. The Inspector lists the
+keyframes (time, prominence, depth) as a list, with only Ramp and Remove to
+change there, so a value is always set at the playhead.
 
-**Steps:** the tool row sets the steps for prominence and depth together:
-**3** (background, middle, foreground; back, middle, front), **5**, or a
-custom count. Changing the count moves no value: each keyframe keeps its 0–1
-value and shows at the nearest step.
+**How finely:** the block's ⋯ sets it, as **Mark prominence and depth in**
+3 steps (background, middle, foreground; back, middle, front), 5 steps, or
+Other, a number from 2 to 11. Changing it moves no value: each keyframe keeps
+its 0–1 value and shows at the nearest step. The same ⋯ picks the layer the
+guides come from; the tool row keeps only the Guides switch.
 
 ### 5.5 Groups
 
@@ -254,19 +265,12 @@ code (AGPL v3) is used.
 
 ## 8. Not in the first version
 
-Built 2026-11-29: the format, Add stream (built-in names or the file's own,
+Built 2026-11-29: moving a whole span by dragging it (its length and keyframes kept, either end snapping to a moment), changing a stream's type from its ⋯ (its name follows unless the analyst named it), dragging names to reorder streams or join a group and headings to reorder groups, a warning naming what goes before a stream or the widget is removed (its commentary staying on its time), attached ends following a moved Segments boundary (§5.2), the format, Add stream (built-in names or the file's own,
 with a definition), drawing and keys, overlaps opening a new row, ends that
 snap to moments and the guides, near misses with **Leave it short**, groups
 with colour families, the step count, the Inspector's keyframes, commentary,
 and export. Left for later:
 
-- **Attached ends following a moved moment.** An end snaps onto a moment and
-  shows as attached, but moving the Segments boundary under it doesn't yet
-  carry the stream's end along (§5.2).
-- **Moving a whole span** by dragging its body; only its ends move.
-- **Changing a stream's type** after it is made, and reordering streams or
-  groups by dragging.
-- **A custom step count** asks for its number in a plain prompt.
 - A second parameter for rhythm or activity (8ths becoming 16ths). Held until
   analyses show what it should measure; keyframes have room for it.
 - Functional layers (Moore's explicit beat, functional bass and so on) as a

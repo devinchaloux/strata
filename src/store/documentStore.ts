@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { temporal } from 'zundo'
 import type { StrataDocument, Layer, LayerBase, Span, PointMarker, GridSegment, Hypermeter, VocabTerm, BlockType, TempoData, TempoLayer } from '@/types/strata'
 import { moveBlock, setBlockHidden, widgetBlocks } from '@/lib/widgets'
+import { followMoments } from '@/lib/streams'
 import { segmentSpans, newSegmentLayer } from '@/lib/layers'
 import { groupUpTarget, placeSpan, copyOfSpan, layerAbove, DEFAULT_COPY_FIELDS, type CopyField } from '@/lib/groupSpans'
 import { applyMoves, boundaryMoves, followLinks, repairParentLinks, splitTimeNearChildren, relinkToPieces, type Move } from '@/lib/linkedBoundaries'
@@ -531,7 +532,17 @@ function afterRemoval(prev: StrataDocument, next: StrataDocument): StrataDocumen
 
 const useDocumentStore = create<DocumentState>()(
   temporal(
-    (set, get) => ({
+    (rawSet, get) => {
+      // Every edit passes through here: a stream end on a Segments boundary
+      // moves where the boundary went (lib/streams.ts followMoments). Loading a
+      // document (which bumps loadId) is not an edit, and undo bypasses this.
+      const set: typeof rawSet = ((partial: unknown, replace?: boolean) =>
+        rawSet((s: DocumentState) => {
+          const p = (typeof partial === 'function' ? (partial as (st: DocumentState) => Partial<DocumentState>)(s) : partial) as Partial<DocumentState>
+          if (p && p.document && s.document && !('loadId' in p)) return { ...p, document: followMoments(s.document, p.document) }
+          return p
+        }, replace as false)) as typeof rawSet
+      return {
       document: null,
       savedSnapshot: null,
       loadId: 0,
@@ -1119,7 +1130,8 @@ const useDocumentStore = create<DocumentState>()(
         const doc = get().document
         if (!doc || type === 'segmentation') return
         const layers = doc.layers.filter((l) => l.type !== type)
-        set({ document: { ...doc, layers, widgets: widgetBlocks(doc).filter((w) => w.type !== type), updatedAt: now() } })
+        // Commentary on the removed spans stays, on their stretch of time.
+        set({ document: { ...afterRemoval(doc, { ...doc, layers, widgets: widgetBlocks(doc).filter((w) => w.type !== type) }), updatedAt: now() } })
       },
 
       setWidgetHidden: (type, hidden) => {
@@ -1155,7 +1167,8 @@ const useDocumentStore = create<DocumentState>()(
         const doc = get().document
         if (!doc) return
         const next = fn(doc)
-        if (next && next !== doc) set({ document: { ...next, updatedAt: now() } })
+        // A deleted stream or span leaves its commentary on its stretch of time.
+        if (next && next !== doc) set({ document: { ...afterRemoval(doc, next), updatedAt: now() } })
       },
 
       setTempoDisplay: (layerId, display) => {
@@ -1554,7 +1567,7 @@ const useDocumentStore = create<DocumentState>()(
           },
         })
       },
-    }),
+    }},
     {
       // Only document changes go into the undo/redo history.
       // savedSnapshot is excluded — it tracks save state, not edit history.

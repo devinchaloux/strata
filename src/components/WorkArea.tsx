@@ -26,12 +26,16 @@ import {
   Eye,
   EyeOff,
   GripVertical,
+  MoreHorizontal,
   Navigation,
   Plus,
   Trash2,
 } from 'lucide-react'
 import { TempoBlock } from '@/widgets/tempo/TempoBlock'
-import { EditingTag, StreamsBlock } from '@/widgets/streams/StreamsBlock'
+import { StreamsBlock, StreamsSettings } from '@/widgets/streams/StreamsBlock'
+import { RemoveWarning } from '@/components/RemoveWarning'
+import { losesData, removalCost } from '@/lib/streams'
+import { EditingTag } from '@/components/EditingTag'
 import { BarsMenu } from '@/components/BarsMenu'
 import { NormalizeMode } from '@/components/NormalizePanel'
 import { MENU_TRIGGER } from '@/lib/toolRow'
@@ -518,20 +522,17 @@ function ZoomControls({
 // ---------------------------------------------------------------------------
 
 function WidgetTopBar({
-  collapsed,
-  onToggleCollapsed,
   hidden,
-  zoom,
   blockControls,
   editing,
+  showTools,
 }: {
-  collapsed: boolean
-  onToggleCollapsed: () => void
   hidden: Layer[]
-  zoom: ZoomControlProps
   blockControls?: ReactNode
   /** Segments is the widget being edited, with another block on screen to tell it from. */
   editing?: boolean
+  /** The tool row shows only on the block being edited (docs/decisions.md, "UI Pass After Streams"). */
+  showTools: boolean
 }) {
   const updateLayer = useDocumentStore((s) => s.updateLayer)
   // Two rows (docs/decisions.md, "Where Controls Live"): the block's name and
@@ -539,16 +540,7 @@ function WidgetTopBar({
   // own one-row bar.
   return (
     <div className="flex flex-col">
-    <div className="flex items-center gap-1 pl-1.5 pr-2" style={{ height: TOP_BAR_HEIGHT }}>
-      <button
-        onClick={onToggleCollapsed}
-        className="rounded p-0.5 hover:bg-accent"
-        style={{ color: 'var(--ink-muted)' }}
-        title={collapsed ? 'Expand layer names' : 'Collapse layer names'}
-        aria-label={collapsed ? 'Expand layer names' : 'Collapse layer names'}
-      >
-        {collapsed ? <ChevronsRight size={15} /> : <ChevronsLeft size={15} />}
-      </button>
+    <div className="flex items-center gap-1 pl-2 pr-2" style={{ height: TOP_BAR_HEIGHT }}>
       <span className="mr-1 text-[12px] font-medium" style={{ color: 'var(--ink-primary)' }}>
         Segments
       </span>
@@ -574,73 +566,92 @@ function WidgetTopBar({
         </div>
       )}
 
-      <div className="ml-auto flex items-center gap-1">
-        <ZoomControls {...zoom} />
-        {blockControls}
-      </div>
+      <div className="ml-auto flex items-center gap-1">{blockControls}</div>
     </div>
     {/* The tool row: about six things (docs/decisions.md, "Where Controls Live"). */}
-    <div
-      className="flex flex-wrap items-center gap-1.5 border-t px-2 py-1"
-      style={{ borderColor: 'var(--hairline)', background: 'var(--guide-faint)' }}
-    >
-      <DiagramControlBar />
-      <span aria-hidden style={{ width: 1, height: 14, background: 'var(--hairline)', margin: '0 2px' }} />
-      <AddLayerPopover />
-      <GridPopover />
-      <BarsMenu />
-      <QuickEntrySwitch />
-    </div>
-    <NormalizeMode />
+    {showTools && (
+      <>
+        <div
+          className="flex flex-wrap items-center gap-1.5 border-t px-2 py-1"
+          style={{ borderColor: 'var(--hairline)', background: 'var(--guide-faint)' }}
+        >
+          <DiagramControlBar />
+          <span aria-hidden style={{ width: 1, height: 14, background: 'var(--hairline)', margin: '0 2px' }} />
+          <AddLayerPopover />
+          <GridPopover />
+          <BarsMenu />
+          <QuickEntrySwitch />
+        </div>
+        <NormalizeMode />
+      </>
+    )}
     </div>
   )
 }
 
 /**
- * A block's own controls, at the right of its top bar (lib/widgets.ts): move
- * it up or down, hide it, and, for any block but the Segments block, remove it.
- * Moving shows only when there is another block to move past.
+ * A block's own controls, at the right of its top bar (lib/widgets.ts): Hide,
+ * the one used often, as an icon, and a ⋯ holding the block's settings (when
+ * it has any), Move up, Move down and, for any block but Segments, Remove
+ * (docs/decisions.md, "UI Pass After Streams").
  */
-function BlockControls({ type, index, count }: { type: BlockType; index: number; count: number }) {
+export function BlockControls({ type, index, count, settings }: { type: BlockType; index: number; count: number; settings?: ReactNode }) {
   const moveWidget = useDocumentStore((s) => s.moveWidget)
   const setWidgetHidden = useDocumentStore((s) => s.setWidgetHidden)
   const removeWidget = useDocumentStore((s) => s.removeWidget)
+  const doc = useDocumentStore((s) => s.document)
   const [confirming, setConfirming] = useState(false)
   const name = WIDGET_NAMES[type]
-  const icon = 'flex h-5 w-5 items-center justify-center rounded hover:bg-accent disabled:opacity-30 disabled:hover:bg-transparent'
+  const cost = doc ? removalCost(doc, doc.layers.filter((l) => l.type === type).map((l) => l.id)) : { layers: 0, spans: 0, commentary: 0 }
+  const icon = 'flex h-5 w-5 items-center justify-center rounded hover:bg-accent'
   const style = { color: 'var(--ink-muted)' }
+  const item = 'flex w-full items-center gap-2 rounded px-2 py-1 text-left hover:bg-accent disabled:opacity-40 disabled:hover:bg-transparent'
   return (
     <span className="flex items-center gap-0.5">
-      {count > 1 && (
-        <>
-          <span aria-hidden style={{ width: 1, height: 12, background: 'var(--hairline)', margin: '0 3px' }} />
-          <button className={icon} style={style} disabled={index === 0} onClick={() => moveWidget(type, -1)} title={`Move ${name} up`} aria-label={`Move ${name} up`}>
-            <ArrowUp size={13} />
-          </button>
-          <button className={icon} style={style} disabled={index === count - 1} onClick={() => moveWidget(type, 1)} title={`Move ${name} down`} aria-label={`Move ${name} down`}>
-            <ArrowDown size={13} />
-          </button>
-        </>
-      )}
       <button className={icon} style={style} onClick={() => setWidgetHidden(type, true)} title={`Hide ${name}`} aria-label={`Hide ${name}`}>
         <EyeOff size={13} />
       </button>
-      {type !== 'segmentation' &&
-        (confirming ? (
-          <span className="flex items-center gap-1 text-[11px]" style={style}>
-            Remove {name}?
-            <button className="rounded px-1 hover:bg-accent" style={{ color: 'hsl(var(--destructive))' }} onClick={() => removeWidget(type)}>
-              Remove
-            </button>
-            <button className="rounded px-1 hover:bg-accent" onClick={() => setConfirming(false)}>
-              Keep
-            </button>
-          </span>
-        ) : (
-          <button className={icon} style={style} onClick={() => setConfirming(true)} title={`Remove ${name}`} aria-label={`Remove ${name}`}>
-            <Trash2 size={13} />
+      <Popover>
+        <PopoverTrigger asChild>
+          <button className={icon} style={style} title={`${name} settings`} aria-label={`${name} settings`}>
+            <MoreHorizontal size={13} />
           </button>
-        ))}
+        </PopoverTrigger>
+        <PopoverContent align="end" className="flex w-64 flex-col gap-0.5 p-1.5 text-[12px]">
+          {settings && <div className="flex flex-col gap-2 border-b border-border px-1 pb-2 pt-1">{settings}</div>}
+          {count > 1 && (
+            <>
+              <button className={item} disabled={index === 0} onClick={() => moveWidget(type, -1)}>
+                <ArrowUp size={12} /> Move {name} up
+              </button>
+              <button className={item} disabled={index === count - 1} onClick={() => moveWidget(type, 1)}>
+                <ArrowDown size={12} /> Move {name} down
+              </button>
+            </>
+          )}
+          {type !== 'segmentation' && (
+            <button
+              className={item}
+              style={{ color: 'hsl(var(--destructive))' }}
+              onClick={() => {
+                // Nothing an analyst made goes: remove at once. Otherwise, the warning.
+                if (losesData(cost)) setConfirming(true)
+                else removeWidget(type)
+              }}
+            >
+              <Trash2 size={12} /> Remove {name}
+            </button>
+          )}
+        </PopoverContent>
+      </Popover>
+      <RemoveWarning
+        open={confirming}
+        onOpenChange={setConfirming}
+        what={name}
+        layerWord={type === 'streams' ? 'stream' : type === 'tempo' ? 'tempo layer' : 'layer'}
+        cost={cost}
+        onRemove={() => removeWidget(type)}
+      />
     </span>
   )
 }
@@ -878,6 +889,7 @@ export function WorkArea() {
         <TempoBlock
           headerWidth={headerWidth}
           reading={reading}
+          editing={activeWidget === 'tempo'}
           controls={reading ? undefined : <BlockControls type="tempo" index={i} count={blocks.length} />}
         />
       </div>
@@ -886,7 +898,7 @@ export function WorkArea() {
         key="streams"
         headerWidth={headerWidth}
         reading={reading}
-        controls={reading ? undefined : <BlockControls type="streams" index={i} count={blocks.length} />}
+        controls={reading ? undefined : <BlockControls type="streams" index={i} count={blocks.length} settings={<StreamsSettings />} />}
       />
     ) : null
 
@@ -956,7 +968,7 @@ export function WorkArea() {
       {/* data-touch-pan: a finger drags the diagram sideways here, and only
           here (hooks/useTouchPan). */}
       <div className={showDiagram ? 'contents' : 'hidden'} data-touch-pan>
-      {!reading && <WidgetStrip blocks={blocks} zoom={segmentsHidden ? zoomProps : null} />}
+      {!reading && <WidgetStrip blocks={blocks} zoom={null} />}
       {blocks.slice(0, segmentsAt).map((w, i) => renderBlock(w, i))}
       <div
         data-keeps-selection
@@ -969,48 +981,34 @@ export function WorkArea() {
             track again; so does an embed (decisions.md, "Embed Zoom"). */}
         {!reading && (
           <WidgetTopBar
-            collapsed={collapsed}
-            onToggleCollapsed={toggleCollapsed}
             hidden={hidden}
-            zoom={zoomProps}
             blockControls={<BlockControls type="segmentation" index={segmentsAt} count={blocks.length} />}
             editing={segmentsEditing}
+            showTools={activeWidget === 'segmentation' || shownBlocks.length === 1}
           />
         )}
         {/* Reading (and an embed) keeps two controls: the layer names'
             collapse, so a reader can give the diagram the room, and zoom. */}
-        {reading && (
+        {/* Reading keeps one thing here: the chips for layers the reader hid.
+            Collapse and zoom are shared, on the ruler below every block. */}
+        {reading && readerHid.length > 0 && (
           <div className="flex shrink-0 items-center border-b px-2" style={{ height: 26, borderColor: 'var(--hairline)' }}>
-            <button
-              onClick={toggleCollapsed}
-              className="rounded p-0.5 hover:bg-accent"
-              style={{ color: 'var(--ink-muted)' }}
-              title={collapsed ? 'Show layer names' : 'Hide layer names'}
-              aria-label={collapsed ? 'Show layer names' : 'Hide layer names'}
-            >
-              {collapsed ? <ChevronsRight size={15} /> : <ChevronsLeft size={15} />}
-            </button>
-            {readerHid.length > 0 && (
-              <div className="flex min-w-0 items-center gap-1 overflow-x-auto">
-                <span className="shrink-0 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
-                  Hidden:
-                </span>
-                {readerHid.map((l) => (
-                  <button
-                    key={l.id}
-                    onClick={() => useUIStore.getState().setReadingLayerHidden(l.id, false)}
-                    className="flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[11px] hover:bg-accent"
-                    style={{ color: 'var(--ink-muted)' }}
-                    title={`Show ${l.label}`}
-                  >
-                    <EyeOff size={11} />
-                    <span className="max-w-[88px] truncate">{l.label}</span>
-                  </button>
-                ))}
-              </div>
-            )}
-            <div className="ml-auto shrink-0">
-              <ZoomControls {...zoomProps} />
+            <div className="flex min-w-0 items-center gap-1 overflow-x-auto">
+              <span className="shrink-0 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+                Hidden:
+              </span>
+              {readerHid.map((l) => (
+                <button
+                  key={l.id}
+                  onClick={() => useUIStore.getState().setReadingLayerHidden(l.id, false)}
+                  className="flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[11px] hover:bg-accent"
+                  style={{ color: 'var(--ink-muted)' }}
+                  title={`Show ${l.label}`}
+                >
+                  <EyeOff size={11} />
+                  <span className="max-w-[88px] truncate">{l.label}</span>
+                </button>
+              ))}
             </div>
           </div>
         )}
@@ -1031,12 +1029,26 @@ export function WorkArea() {
       {blocks.slice(segmentsAt + 1).map((w, k) => renderBlock(w, segmentsAt + 1 + k))}
 
       {/* Ruler row — offset cell matches header width so zero aligns with spans */}
+      {/* The shared controls sit here, under every block (docs/decisions.md,
+          "UI Pass After Streams"): collapsing the names in the offset cell, the
+          names' own column; zoom pinned to the ruler's right end, over the axis,
+          so the ruler stays exactly as wide as the blocks. */}
       <div className="flex shrink-0 border-t" style={{ borderColor: 'var(--hairline)' }}>
         <div
-          className="shrink-0 border-r"
+          className="flex shrink-0 items-center border-r pl-1"
           style={{ width: headerWidth, borderColor: 'var(--hairline)' }}
-        />
-        <div className="min-w-0 flex-1">
+        >
+          <button
+            onClick={toggleCollapsed}
+            className="rounded p-0.5 hover:bg-accent"
+            style={{ color: 'var(--ink-muted)' }}
+            title={collapsed ? 'Show the names in every block' : 'Hide the names in every block'}
+            aria-label={collapsed ? 'Show the names in every block' : 'Hide the names in every block'}
+          >
+            {collapsed ? <ChevronsRight size={15} /> : <ChevronsLeft size={15} />}
+          </button>
+        </div>
+        <div className="relative min-w-0 flex-1">
           <TimelineAxis
             containerRef={timeline.containerRef}
             pps={timeline.pps}
@@ -1047,6 +1059,12 @@ export function WorkArea() {
             setScrollOffset={timeline.setScrollOffset}
             grid={doc.beatGrid}
           />
+          <div
+            className="absolute inset-y-0 right-0 flex items-center pl-2 pr-1"
+            style={{ background: 'linear-gradient(to right, transparent, var(--canvas) 12px)' }}
+          >
+            <ZoomControls {...zoomProps} />
+          </div>
         </div>
       </div>
       </div>

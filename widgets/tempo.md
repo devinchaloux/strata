@@ -96,13 +96,13 @@ deviation beyond it is drawn clipped, with a cap.
   bar layer. It makes a tempo layer, "<bar layer> tempo", reading it, and a
   tempo block just below the Segments block. Adding it while it is hidden shows
   it.
-- **The top bar:** "Tempo", then ↑ ↓ to move the block past another (shown
-  when there is more than one block), hide, and remove (with a confirm; it
-  removes the tempo layers). The Segments block's top bar has the same move and
-  hide, but no remove: its layers are the analysis.
-- **Hidden blocks** come back from chips beside Add widget. With the form
-  diagram hidden, its zoom controls move there too.
-- **The tool row,** while editing, under the top bar (docs/decisions.md,
+- **The top bar:** "Tempo", an **Editing** tag while it is the widget being
+  edited, then a hide icon and a ⋯ with Move up, Move down and Remove (with a
+  confirm; it removes the tempo layers). The Segments block's top bar has the
+  same, but no Remove: its layers are the analysis.
+- **Hidden blocks** come back from chips beside Add widget. Zoom and the
+  names' collapse are shared, on the ruler under every block.
+- **The tool row,** while Tempo is the widget being edited, under the top bar (docs/decisions.md,
   "Tempo Gets a Tool Row"): **View ▾** (As marked, Smoothed, Deviation, Tempo map, each
   a check; Smoothing, from Auto, active when Smoothed or Deviation is shown)
   and **Scale ▾** (From the data, or Fixed, a range in BPM). Each names the
