@@ -21,6 +21,7 @@ import { MetronomePopover } from './MetronomePopover'
 import { newGestureKey, withHistoryGroup } from '@/store/history'
 import { SeekBar } from './SeekBar'
 import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip'
+import { isTypingTarget } from '@/lib/typing'
 
 // ---------------------------------------------------------------------------
 // Icons (inline SVG — no dependency on lucide-react)
@@ -347,11 +348,7 @@ export function PlayerDock() {
     function onKeyDown(e: KeyboardEvent) {
       if (e.code !== 'Space') return
       if (e.metaKey || e.ctrlKey || e.altKey) return
-      const el = e.target as HTMLElement | null
-      const tag = el?.tagName
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el?.isContentEditable) {
-        return
-      }
+      if (isTypingTarget(e.target)) return
       e.preventDefault()
       const ui = useUIStore.getState()
       if (ui.playerStatus !== 'ready') return

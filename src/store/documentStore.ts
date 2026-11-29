@@ -1,8 +1,15 @@
+/**
+ * The document store: the open analysis, every action that edits it, and the
+ * undo history (zundo). Actions build a new document and write it with `set`.
+ * One rule runs on every write, so look for it before chasing a stream end
+ * that moved on its own: store/followMoments.ts. Pure helpers the actions use
+ * live in store/documentOps.ts; the rules themselves in src/lib/.
+ */
 import { create } from 'zustand'
 import { temporal } from 'zundo'
 import type { StrataDocument, Layer, LayerBase, Span, PointMarker, GridSegment, Hypermeter, VocabTerm, BlockType, TempoData, TempoLayer } from '@/types/strata'
 import { moveBlock, setBlockHidden, widgetBlocks } from '@/lib/widgets'
-import { followMoments } from '@/lib/streams'
+import { withFollowingMoments } from './followMoments'
 import { segmentSpans, newSegmentLayer } from '@/lib/layers'
 import { groupUpTarget, placeSpan, copyOfSpan, layerAbove, DEFAULT_COPY_FIELDS, type CopyField } from '@/lib/groupSpans'
 import { applyMoves, boundaryMoves, followLinks, repairParentLinks, splitTimeNearChildren, relinkToPieces, type Move } from '@/lib/linkedBoundaries'
@@ -533,15 +540,9 @@ function afterRemoval(prev: StrataDocument, next: StrataDocument): StrataDocumen
 const useDocumentStore = create<DocumentState>()(
   temporal(
     (rawSet, get) => {
-      // Every edit passes through here: a stream end on a Segments boundary
-      // moves where the boundary went (lib/streams.ts followMoments). Loading a
-      // document (which bumps loadId) is not an edit, and undo bypasses this.
-      const set: typeof rawSet = ((partial: unknown, replace?: boolean) =>
-        rawSet((s: DocumentState) => {
-          const p = (typeof partial === 'function' ? (partial as (st: DocumentState) => Partial<DocumentState>)(s) : partial) as Partial<DocumentState>
-          if (p && p.document && s.document && !('loadId' in p)) return { ...p, document: followMoments(s.document, p.document) }
-          return p
-        }, replace as false)) as typeof rawSet
+      // Every write runs the store's one standing rule: attached stream ends
+      // follow their boundary (store/followMoments.ts).
+      const set = withFollowingMoments<DocumentState, typeof rawSet>(rawSet)
       return {
       document: null,
       savedSnapshot: null,
