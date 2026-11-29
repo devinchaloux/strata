@@ -24,6 +24,7 @@ import { Playhead } from '@/components/Playhead'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { inputClass } from '@/components/Field'
 import { EditingTag } from '@/components/EditingTag'
+import { RemoveWarning } from '@/components/RemoveWarning'
 import {
   STREAM_LIBRARY,
   addGroup,
@@ -40,6 +41,13 @@ import {
   nearMoment,
   removeGroup,
   removeStream,
+  removalCost,
+  losesData,
+  setStreamType,
+  moveStreamSpan,
+  moveStreamBefore,
+  moveStreamToGroup,
+  moveGroupBefore,
   searchStreamTerms,
   setStreamsBlock,
   setValueAt,
@@ -340,15 +348,51 @@ function AddStreamMenu({ doc }: { doc: StrataDocument }) {
 
 // ── The header column ──
 
+const STREAM_MIME = 'application/x-strata-stream'
+const GROUP_MIME = 'application/x-strata-group'
+
 function RowHeaders({ doc, rows, height, width, reading, onFold }: { doc: StrataDocument; rows: StreamsRow[]; height: number; width: number; reading: boolean; onFold: (id: string) => void }) {
   const selected = useUIStore((s) => s.streamLayerId)
   const selectStream = useUIStore((s) => s.selectStream)
+  const applyStreams = useDocumentStore((s) => s.applyStreams)
+  const [over, setOver] = useState<string | null>(null)
   const narrow = width <= 60
+  // Drag a stream's name onto another stream (to go just above it, in its
+  // group) or onto a group's heading (to join it); drag a group's heading onto
+  // another to reorder groups.
+  const dragProps = (kind: 'stream' | 'group', id: string) =>
+    reading
+      ? {}
+      : {
+          draggable: true,
+          onDragStart: (e: React.DragEvent) => {
+            e.dataTransfer.setData(kind === 'stream' ? STREAM_MIME : GROUP_MIME, id)
+            e.dataTransfer.effectAllowed = 'move'
+          },
+          onDragOver: (e: React.DragEvent) => {
+            const types = e.dataTransfer.types
+            if (types.includes(STREAM_MIME) || (kind === 'group' && types.includes(GROUP_MIME))) {
+              e.preventDefault()
+              setOver(id)
+            }
+          },
+          onDragLeave: () => setOver((o) => (o === id ? null : o)),
+          onDrop: (e: React.DragEvent) => {
+            e.preventDefault()
+            setOver(null)
+            const stream = e.dataTransfer.getData(STREAM_MIME)
+            const group = e.dataTransfer.getData(GROUP_MIME)
+            if (stream && kind === 'stream') applyStreams((d) => moveStreamBefore(d, stream, id))
+            else if (stream && kind === 'group') applyStreams((d) => moveStreamToGroup(d, stream, id))
+            else if (group && kind === 'group') applyStreams((d) => moveGroupBefore(d, group, id))
+          },
+        }
+  const dropLine = (id: string) => (over === id ? { boxShadow: 'inset 0 2px 0 var(--ink-primary)' } : {})
   return (
     <div className="relative shrink-0 border-r" style={{ width, height, borderColor: 'var(--hairline)' }}>
       {rows.map((row) =>
         row.kind === 'group' ? (
-          <div key={row.group.id} className="absolute left-0 right-0 flex items-center gap-1 pl-1 pr-1" style={{ top: row.y, height: STREAM_GROUP_H }}>
+          <div key={row.group.id} {...dragProps('group', row.group.id)} className="absolute left-0 right-0 flex items-center gap-1 pl-1 pr-1" style={{ top: row.y, height: STREAM_GROUP_H, ...dropLine(row.group.id) }}>
             <span aria-hidden className="absolute left-0 rounded-sm" style={{ top: 4, width: 3, height: STREAM_GROUP_H - 4 + (row.folded ? 0 : row.count * (STREAM_ROW_H + STREAM_ROW_GAP)), background: row.group.color }} />
             <button type="button" className="ml-1 flex min-w-0 items-center gap-0.5 text-[10px] font-semibold uppercase tracking-wide" style={{ color: 'var(--ink-muted)' }} onClick={() => onFold(row.group.id)} aria-expanded={!row.folded} title={row.folded ? `Show ${row.group.label}` : `Fold ${row.group.label}`}>
               {row.folded ? <ChevronRight size={11} /> : <ChevronDown size={11} />}
@@ -359,8 +403,10 @@ function RowHeaders({ doc, rows, height, width, reading, onFold }: { doc: Strata
         ) : (
           <div
             key={row.layer.id}
+            {...dragProps('stream', row.layer.id)}
+            title={reading ? undefined : 'Drag to reorder, or onto a group to join it'}
             className="absolute left-0 right-0 flex items-center justify-between gap-1 pr-1"
-            style={{ top: row.y, height: STREAM_ROW_H, paddingLeft: row.indent ? 14 : 8, background: !reading && selected === row.layer.id ? 'var(--guide-faint)' : undefined }}
+            style={{ top: row.y, height: STREAM_ROW_H, paddingLeft: row.indent ? 14 : 8, background: !reading && selected === row.layer.id ? 'var(--guide-faint)' : undefined, ...dropLine(row.layer.id) }}
           >
             <button type="button" className="min-w-0 truncate text-left text-[12px]" style={{ color: 'var(--ink-primary)', fontWeight: !reading && selected === row.layer.id ? 600 : 400 }} title={row.layer.label} onClick={() => !reading && selectStream(row.layer.id, null)}>
               {narrow ? '' : row.layer.label}
@@ -380,6 +426,7 @@ function StreamMenu({ doc, layer }: { doc: StrataDocument; layer: StreamsLayer }
   const [confirming, setConfirming] = useState(false)
   const groups = streamGroups(doc)
   const term = streamTerm(layer.data.type, doc.vocabulary.streamTypes)
+  const cost = removalCost(doc, [layer.id])
   return (
     <Popover>
       <PopoverTrigger asChild>
@@ -392,9 +439,36 @@ function StreamMenu({ doc, layer }: { doc: StrataDocument; layer: StreamsLayer }
           <span className="text-muted-foreground">Name</span>
           <input id={`stream-name-${layer.id}`} className={inputClass} defaultValue={layer.label} onBlur={(e) => e.target.value.trim() && e.target.value !== layer.label && applyStreams((d) => updateStream(d, layer.id, { label: e.target.value.trim() }))} />
         </label>
-        <p className="text-muted-foreground">
-          {term ? `A ${term.label.toLowerCase()} stream${term.definition ? `: ${term.definition}` : ''}.` : 'No stream type: add one from + Stream to compare it across files.'}
-        </p>
+        <label className="flex flex-col gap-0.5" htmlFor={`stream-type-${layer.id}`}>
+          <span className="text-muted-foreground">What it is</span>
+          <select
+            id={`stream-type-${layer.id}`}
+            className={inputClass}
+            value={layer.data.type ?? ''}
+            onChange={(e) => applyStreams((d) => setStreamType(d, layer.id, e.target.value || null))}
+          >
+            <option value="">Not named</option>
+            {STREAM_LIBRARY.map((g) => (
+              <optgroup key={g.group} label={g.group}>
+                {g.terms.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.label}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+            {(doc.vocabulary.streamTypes ?? []).length > 0 && (
+              <optgroup label="This file">
+                {(doc.vocabulary.streamTypes ?? []).map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.label}
+                  </option>
+                ))}
+              </optgroup>
+            )}
+          </select>
+          {term?.definition && <span className="text-muted-foreground">{term.definition}</span>}
+        </label>
         <label className="flex flex-col gap-0.5" htmlFor={`stream-group-${layer.id}`}>
           <span className="text-muted-foreground">Group</span>
           <select id={`stream-group-${layer.id}`} className={inputClass} value={layer.data.group ?? ''} onChange={(e) => applyStreams((d) => updateStream(d, layer.id, { group: e.target.value || null }))}>
@@ -425,22 +499,27 @@ function StreamMenu({ doc, layer }: { doc: StrataDocument; layer: StreamsLayer }
             Add
           </button>
         </form>
-        {confirming ? (
-          <span className="flex items-center gap-1">
-            Remove {layer.label} and its spans?
-            <button type="button" className="rounded px-1 hover:bg-accent" style={{ color: 'hsl(var(--destructive))' }} onClick={() => applyStreams((d) => removeStream(d, layer.id))}>
-              Remove
-            </button>
-            <button type="button" className="rounded px-1 hover:bg-accent" onClick={() => setConfirming(false)}>
-              Keep
-            </button>
-          </span>
-        ) : (
-          <button type="button" className="self-start rounded px-1 hover:bg-accent" style={{ color: 'hsl(var(--destructive))' }} onClick={() => setConfirming(true)}>
-            Remove stream
-          </button>
-        )}
+        <button
+          type="button"
+          className="self-start rounded px-1 hover:bg-accent"
+          style={{ color: 'hsl(var(--destructive))' }}
+          onClick={() => {
+            // An empty stream goes at once; one with spans gets the warning.
+            if (losesData(cost)) setConfirming(true)
+            else applyStreams((d) => removeStream(d, layer.id))
+          }}
+        >
+          Remove stream
+        </button>
       </PopoverContent>
+      <RemoveWarning
+        open={confirming}
+        onOpenChange={setConfirming}
+        what={layer.label}
+        layerWord="stream"
+        cost={cost}
+        onRemove={() => applyStreams((d) => removeStream(d, layer.id))}
+      />
     </Popover>
   )
 }
@@ -479,6 +558,8 @@ function GroupMenu({ doc, groupId }: { doc: StrataDocument; groupId: string }) {
 type Drag =
   | { kind: 'end'; spanId: string; end: 'start' | 'end'; t: number }
   | { kind: 'draw'; layerId: string; from: number; t: number }
+  // The whole span: `grab` is where in it the pointer took hold; `start` is where it would begin.
+  | { kind: 'move'; spanId: string; grab: number; start: number; from: number }
 
 function StreamsCanvas({ doc, rows, height, reading }: { doc: StrataDocument; rows: StreamsRow[]; height: number; reading: boolean }) {
   const zoom = useUIStore((s) => s.zoom)
@@ -508,6 +589,7 @@ function StreamsCanvas({ doc, rows, height, reading }: { doc: StrataDocument; ro
     if (!drag) return { doc, rows }
     let d = doc
     if (drag.kind === 'end') d = moveStreamEnd(doc, drag.spanId, drag.end, drag.t)
+    else if (drag.kind === 'move') d = moveStreamSpan(doc, drag.spanId, drag.start)
     else {
       const made = addStreamSpan(doc, drag.layerId, drag.from, drag.t)
       if (made) d = made.doc
@@ -551,8 +633,12 @@ function StreamsCanvas({ doc, rows, height, reading }: { doc: StrataDocument; ro
     if (reading) return
     e.stopPropagation()
     selectStream(layerId, span.id)
-    if (part === 'body') return
     ;(e.target as Element).setPointerCapture?.(e.pointerId)
+    if (part === 'body') {
+      const t = timeAt(e.clientX)
+      setDrag({ kind: 'move', spanId: span.id, grab: t - span.startTime, start: span.startTime, from: span.startTime })
+      return
+    }
     setDrag({ kind: 'end', spanId: span.id, end: part, t: part === 'start' ? span.startTime : span.endTime })
   }
 
@@ -571,6 +657,20 @@ function StreamsCanvas({ doc, rows, height, reading }: { doc: StrataDocument; ro
 
   const onPointerMove = (e: React.PointerEvent) => {
     if (!drag) return
+    if (drag.kind === 'move') {
+      // The span keeps its length; whichever end lands nearer a moment snaps to it.
+      const hit = findStreamSpan(doc, drag.spanId)
+      if (!hit) return
+      const len = hit.span.endTime - hit.span.startTime
+      const raw = timeAt(e.clientX) - drag.grab
+      const byStart = snapped(raw, e.altKey, drag.spanId)
+      const byEnd = snapped(raw + len, e.altKey, drag.spanId) - len
+      // Of the ends that snapped, the one that moved least wins; neither, no snap.
+      const options = [byStart, byEnd].filter((x) => x !== raw)
+      const start = options.length ? options.reduce((a, c) => (Math.abs(c - raw) < Math.abs(a - raw) ? c : a)) : raw
+      setDrag({ ...drag, start })
+      return
+    }
     const t = snapped(timeAt(e.clientX), e.altKey, drag.kind === 'end' ? drag.spanId : undefined)
     setDrag({ ...drag, t })
   }
@@ -581,6 +681,11 @@ function StreamsCanvas({ doc, rows, height, reading }: { doc: StrataDocument; ro
     setDrag(null)
     if (d.kind === 'end') {
       applyStreams((doc0) => moveStreamEnd(doc0, d.spanId, d.end, d.t))
+      return
+    }
+    if (d.kind === 'move') {
+      // A click without a drag only selected it.
+      if (Math.abs(d.start - d.from) * pps >= 3) applyStreams((doc0) => moveStreamSpan(doc0, d.spanId, d.start))
       return
     }
     // A click without a drag only selects the stream.

@@ -488,3 +488,111 @@ export function followMoments(prev: StrataDocument, next: StrataDocument): Strat
   })
   return any ? { ...next, layers } : next
 }
+
+// ── Moving, renaming and reordering ──
+
+/**
+ * A whole span moved so it starts at `start`, keeping its length and its
+ * keyframes' places within it, kept inside the track and between its
+ * neighbours. Ends left short stay so only if they don't move.
+ */
+export function moveStreamSpan(doc: StrataDocument, spanId: string, start: number): StrataDocument {
+  const hit = findStreamSpan(doc, spanId)
+  if (!hit) return doc
+  const { span } = hit
+  const len = span.endTime - span.startTime
+  const others = hit.layer.data.spans.filter((s) => s.id !== spanId)
+  const before = others.filter((o) => o.endTime <= span.startTime + ON_EPS)
+  const after = others.filter((o) => o.startTime >= span.endTime - ON_EPS)
+  const floor = Math.max(0, ...before.map((o) => o.endTime))
+  const ceil = Math.min(doc.duration || Infinity, ...after.map((o) => o.startTime))
+  const a = Math.max(floor, Math.min(start, ceil - len))
+  const shift = a - span.startTime
+  if (Math.abs(shift) < 1e-6 || a < floor - ON_EPS) return doc
+  return updateStreamSpan(doc, spanId, (s) => ({
+    ...s,
+    startTime: s.startTime + shift,
+    endTime: s.endTime + shift,
+    keyframes: s.keyframes.map((k) => ({ ...k, time: k.time + shift })),
+    startApart: undefined,
+    endApart: undefined,
+  }))
+}
+
+/** A stream's type changed; its name follows when it was still the old type's name (or empty). */
+export function setStreamType(doc: StrataDocument, layerId: string, type: string | null): StrataDocument {
+  const layer = streamLayers(doc).find((l) => l.id === layerId)
+  if (!layer) return doc
+  const own = doc.vocabulary.streamTypes ?? []
+  const oldName = streamTerm(layer.data.type, own)?.label
+  const newName = streamTerm(type, own)?.label
+  const follows = !layer.label.trim() || layer.label === oldName || /^Stream( \d+)?$/.test(layer.label)
+  return updateStream(doc, layerId, { type, ...(follows && newName ? { label: newName } : {}) })
+}
+
+/**
+ * A stream moved to just above `targetId` in the drawing order, joining the
+ * target's group. Display orders are renumbered so the streams keep the
+ * order they show in.
+ */
+export function moveStreamBefore(doc: StrataDocument, layerId: string, targetId: string): StrataDocument {
+  if (layerId === targetId) return doc
+  const order = orderedStreams(doc)
+  const moving = order.find((l) => l.id === layerId)
+  const target = order.find((l) => l.id === targetId)
+  if (!moving || !target) return doc
+  const rest = order.filter((l) => l.id !== layerId)
+  rest.splice(rest.indexOf(target), 0, { ...moving, data: { ...moving.data, group: target.data.group } })
+  // Top of the drawing order has the highest displayOrder.
+  const placed = new Map(rest.map((l, i) => [l.id, { group: l.data.group, displayOrder: rest.length - i }]))
+  return {
+    ...doc,
+    layers: doc.layers.map((l) => {
+      const p = placed.get(l.id)
+      return p && l.type === 'streams' ? { ...l, displayOrder: p.displayOrder, data: { ...l.data, group: p.group } } : l
+    }),
+  }
+}
+
+/** A stream moved into a group (or out of all, with null), at the top of it. */
+export function moveStreamToGroup(doc: StrataDocument, layerId: string, groupId: string | null): StrataDocument {
+  const first = orderedStreams(doc).find((l) => l.id !== layerId && l.data.group === groupId)
+  const grouped = updateStream(doc, layerId, { group: groupId })
+  return first ? moveStreamBefore(grouped, layerId, first.id) : grouped
+}
+
+/** A group moved to just above another. */
+export function moveGroupBefore(doc: StrataDocument, groupId: string, targetId: string): StrataDocument {
+  if (groupId === targetId) return doc
+  const groups = streamGroups(doc)
+  const moving = groups.find((g) => g.id === groupId)
+  if (!moving || !groups.some((g) => g.id === targetId)) return doc
+  const rest = groups.filter((g) => g.id !== groupId)
+  rest.splice(rest.findIndex((g) => g.id === targetId), 0, moving)
+  return setStreamsBlock(doc, { groups: rest })
+}
+
+// ── What removing would lose ──
+
+export interface RemovalCost {
+  layers: number
+  spans: number
+  commentary: number
+}
+
+/** What removing these layers deletes: how many, their spans, and the commentary on those spans (which stays, on its time). */
+export function removalCost(doc: StrataDocument, layerIds: string[]): RemovalCost {
+  const ids = new Set(layerIds)
+  const layers = doc.layers.filter((l) => ids.has(l.id))
+  const spanIds = new Set(layers.flatMap((l) => (l.type === 'streams' ? l.data.spans : segmentSpans(l)).map((s) => s.id)))
+  const commentary = doc.layers
+    .filter((l) => l.type === 'written-analysis')
+    .flatMap((l) => (l.type === 'written-analysis' ? l.data.blocks : []))
+    .filter((b) => 'spanId' in b.anchor && spanIds.has(b.anchor.spanId)).length
+  return { layers: layers.length, spans: spanIds.size, commentary }
+}
+
+/** Whether removing would delete anything an analyst made: a span, or commentary on one. */
+export function losesData(cost: RemovalCost): boolean {
+  return cost.spans > 0 || cost.commentary > 0
+}

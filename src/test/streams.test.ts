@@ -11,6 +11,14 @@ import {
   defaultGuideLayer,
   findStreamSpan,
   followMoments,
+  moveStreamSpan,
+  setStreamType,
+  moveStreamBefore,
+  moveStreamToGroup,
+  moveGroupBefore,
+  streamGroups,
+  removalCost,
+  losesData,
   updateStreamSpan,
   fromStep,
   isAttached,
@@ -337,5 +345,55 @@ describe('attached ends follow their moment', () => {
     expect(span(useDocumentStore.getState().document!, pad).startTime).toBe(45)
     useDocumentStore.temporal.getState().undo()
     expect(span(useDocumentStore.getState().document!, pad).startTime).toBe(40)
+  })
+})
+
+describe('moving, renaming and reordering', () => {
+  it('moves a whole span within its neighbours, keyframes along', () => {
+    const { doc, layerId, spanId } = base()
+    const two = addStreamSpan(doc, layerId, 30, 40)!.doc
+    const keyed = updateStreamSpan(two, spanId, (s) => setValueAt(s, 15, { prominence: 1 }))
+    const moved = moveStreamSpan(keyed, spanId, 12)
+    expect([span(moved, spanId).startTime, span(moved, spanId).endTime]).toEqual([12, 22])
+    expect(span(moved, spanId).keyframes.map((k) => k.time)).toEqual([12, 17])
+    // Stopped by the next span (30–40): a 10 s span can start at 20 at the latest.
+    expect(span(moveStreamSpan(keyed, spanId, 25), spanId).startTime).toBe(20)
+  })
+
+  it('renames a stream with its type, unless the analyst named it', () => {
+    const { doc, layerId } = base()
+    expect(setStreamType(doc, layerId, 'sweep').layers.find((l) => l.id === layerId)?.label).toBe('Sweep')
+    const named = updateStream(doc, layerId, { label: 'The big one' })
+    expect(setStreamType(named, layerId, 'sweep').layers.find((l) => l.id === layerId)?.label).toBe('The big one')
+  })
+
+  it('reorders streams and groups, a dropped stream joining its target’s group', () => {
+    const { doc, layerId } = base()
+    const g = addGroup(doc, 'Drums', '#92400e')
+    const kick = addStream(g.doc, { type: 'kick', label: 'Kick', group: g.groupId })
+    const pad = addStream(kick.doc, { type: 'pad', label: 'Pad' })
+    const moved = moveStreamBefore(pad.doc, pad.layerId, kick.layerId)
+    expect(orderedStreams(moved).map((l) => [l.label, l.data.group])).toEqual([['Pad', g.groupId], ['Kick', g.groupId], ['Riser', null]])
+    const joined = moveStreamToGroup(pad.doc, layerId, g.groupId)
+    expect(orderedStreams(joined)[0].label).toBe('Riser')
+    const g2 = addGroup(pad.doc, 'Synths', '#0f766e')
+    expect(streamGroups(moveGroupBefore(g2.doc, g2.groupId, g.groupId)).map((x) => x.label)).toEqual(['Synths', 'Drums'])
+  })
+})
+
+describe('removing', () => {
+  it('counts what would go, and keeps commentary on its time', () => {
+    const { doc, layerId, spanId } = base()
+    const commented = setSpanCommentary(doc, spanId, 'The riser.', () => 'b1')
+    const cost = removalCost(commented, [layerId])
+    expect(cost).toEqual({ layers: 1, spans: 1, commentary: 1 })
+    expect(losesData(cost)).toBe(true)
+    expect(losesData(removalCost(commented, []))).toBe(false)
+    useDocumentStore.getState().loadDocument(commented)
+    useDocumentStore.getState().removeWidget('streams')
+    const after = useDocumentStore.getState().document!
+    expect(after.layers.some((l) => l.type === 'streams')).toBe(false)
+    const blocks = after.layers.flatMap((l) => (l.type === 'written-analysis' ? l.data.blocks : []))
+    expect(blocks.map((b) => [b.text, b.anchor])).toEqual([['The riser.', { start: 10, end: 20 }]])
   })
 })

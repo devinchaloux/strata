@@ -265,15 +265,12 @@ code (AGPL v3) is used.
 
 ## 8. Not in the first version
 
-Built 2026-11-29: attached ends following a moved Segments boundary (§5.2), the format, Add stream (built-in names or the file's own,
+Built 2026-11-29: moving a whole span by dragging it (its length and keyframes kept, either end snapping to a moment), changing a stream's type from its ⋯ (its name follows unless the analyst named it), dragging names to reorder streams or join a group and headings to reorder groups, a warning naming what goes before a stream or the widget is removed (its commentary staying on its time), attached ends following a moved Segments boundary (§5.2), the format, Add stream (built-in names or the file's own,
 with a definition), drawing and keys, overlaps opening a new row, ends that
 snap to moments and the guides, near misses with **Leave it short**, groups
 with colour families, the step count, the Inspector's keyframes, commentary,
 and export. Left for later:
 
-- **Moving a whole span** by dragging its body; only its ends move.
-- **Changing a stream's type** after it is made, and reordering streams or
-  groups by dragging.
 - A second parameter for rhythm or activity (8ths becoming 16ths). Held until
   analyses show what it should measure; keyframes have room for it.
 - Functional layers (Moore's explicit beat, functional bass and so on) as a

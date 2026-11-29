@@ -33,6 +33,8 @@ import {
 } from 'lucide-react'
 import { TempoBlock } from '@/widgets/tempo/TempoBlock'
 import { StreamsBlock, StreamsSettings } from '@/widgets/streams/StreamsBlock'
+import { RemoveWarning } from '@/components/RemoveWarning'
+import { losesData, removalCost } from '@/lib/streams'
 import { EditingTag } from '@/components/EditingTag'
 import { BarsMenu } from '@/components/BarsMenu'
 import { NormalizeMode } from '@/components/NormalizePanel'
@@ -597,8 +599,10 @@ export function BlockControls({ type, index, count, settings }: { type: BlockTyp
   const moveWidget = useDocumentStore((s) => s.moveWidget)
   const setWidgetHidden = useDocumentStore((s) => s.setWidgetHidden)
   const removeWidget = useDocumentStore((s) => s.removeWidget)
+  const doc = useDocumentStore((s) => s.document)
   const [confirming, setConfirming] = useState(false)
   const name = WIDGET_NAMES[type]
+  const cost = doc ? removalCost(doc, doc.layers.filter((l) => l.type === type).map((l) => l.id)) : { layers: 0, spans: 0, commentary: 0 }
   const icon = 'flex h-5 w-5 items-center justify-center rounded hover:bg-accent'
   const style = { color: 'var(--ink-muted)' }
   const item = 'flex w-full items-center gap-2 rounded px-2 py-1 text-left hover:bg-accent disabled:opacity-40 disabled:hover:bg-transparent'
@@ -607,7 +611,7 @@ export function BlockControls({ type, index, count, settings }: { type: BlockTyp
       <button className={icon} style={style} onClick={() => setWidgetHidden(type, true)} title={`Hide ${name}`} aria-label={`Hide ${name}`}>
         <EyeOff size={13} />
       </button>
-      <Popover onOpenChange={(o) => !o && setConfirming(false)}>
+      <Popover>
         <PopoverTrigger asChild>
           <button className={icon} style={style} title={`${name} settings`} aria-label={`${name} settings`}>
             <MoreHorizontal size={13} />
@@ -625,24 +629,29 @@ export function BlockControls({ type, index, count, settings }: { type: BlockTyp
               </button>
             </>
           )}
-          {type !== 'segmentation' &&
-            (confirming ? (
-              <span className="flex items-center gap-1 px-2 py-1">
-                Remove {name} and its layers?
-                <button className="rounded px-1 hover:bg-accent" style={{ color: 'hsl(var(--destructive))' }} onClick={() => removeWidget(type)}>
-                  Remove
-                </button>
-                <button className="rounded px-1 hover:bg-accent" onClick={() => setConfirming(false)}>
-                  Keep
-                </button>
-              </span>
-            ) : (
-              <button className={item} style={{ color: 'hsl(var(--destructive))' }} onClick={() => setConfirming(true)}>
-                <Trash2 size={12} /> Remove {name}
-              </button>
-            ))}
+          {type !== 'segmentation' && (
+            <button
+              className={item}
+              style={{ color: 'hsl(var(--destructive))' }}
+              onClick={() => {
+                // Nothing an analyst made goes: remove at once. Otherwise, the warning.
+                if (losesData(cost)) setConfirming(true)
+                else removeWidget(type)
+              }}
+            >
+              <Trash2 size={12} /> Remove {name}
+            </button>
+          )}
         </PopoverContent>
       </Popover>
+      <RemoveWarning
+        open={confirming}
+        onOpenChange={setConfirming}
+        what={name}
+        layerWord={type === 'streams' ? 'stream' : type === 'tempo' ? 'tempo layer' : 'layer'}
+        cost={cost}
+        onRemove={() => removeWidget(type)}
+      />
     </span>
   )
 }

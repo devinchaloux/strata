@@ -1130,7 +1130,8 @@ const useDocumentStore = create<DocumentState>()(
         const doc = get().document
         if (!doc || type === 'segmentation') return
         const layers = doc.layers.filter((l) => l.type !== type)
-        set({ document: { ...doc, layers, widgets: widgetBlocks(doc).filter((w) => w.type !== type), updatedAt: now() } })
+        // Commentary on the removed spans stays, on their stretch of time.
+        set({ document: { ...afterRemoval(doc, { ...doc, layers, widgets: widgetBlocks(doc).filter((w) => w.type !== type) }), updatedAt: now() } })
       },
 
       setWidgetHidden: (type, hidden) => {
@@ -1166,7 +1167,8 @@ const useDocumentStore = create<DocumentState>()(
         const doc = get().document
         if (!doc) return
         const next = fn(doc)
-        if (next && next !== doc) set({ document: { ...next, updatedAt: now() } })
+        // A deleted stream or span leaves its commentary on its stretch of time.
+        if (next && next !== doc) set({ document: { ...afterRemoval(doc, next), updatedAt: now() } })
       },
 
       setTempoDisplay: (layerId, display) => {
