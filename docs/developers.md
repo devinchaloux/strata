@@ -11,10 +11,13 @@ npm ci           # install exactly what package-lock.json pins
 npm run dev      # start the dev server at http://localhost:5173
 npm run lint     # ESLint
 npm run test:run # the Vitest suite, once
+npm run test:e2e # browser tests of the main gestures (local only)
 npm run build    # typecheck + production build
 ```
 
-**Tech stack:** React 18 · Vite · TypeScript · Zustand + zundo (undo/redo) · Tailwind CSS · Radix · react-markdown · lucide-react · dnd-kit · Vitest · Ajv (tests only) · File System Access API.
+**Tech stack:** React 18 · Vite · TypeScript · Zustand + zundo (undo/redo) · Tailwind CSS · Radix · react-markdown · lucide-react · dnd-kit · Vitest · Playwright (browser tests) · Ajv (tests only) · File System Access API.
+
+The browser tests use Playwright's Chromium. On a new machine, install it once with `npx playwright install chromium`.
 
 ## How changes get in
 
@@ -36,12 +39,12 @@ npm run build    # typecheck + production build
 | Share a link that opens a file in the reading view | Click **Share…** in the app | Put the file online first (Dropbox, OneDrive, Google Drive, GitHub, or any web address). Drive links go through `api/drive.ts`, which needs `GOOGLE_DRIVE_API_KEY` set on Vercel and doesn't run under `npm run dev`. |
 | Open your own file and take back the analyst's changes | `https://strata.devinchaloux.com/?src=<file address>&return=<your site's origin>&returnName=<your site's name>` | Open it with `window.open` from your page, so Strata can reach the tab that opened it. Strata adds **Save to** and your site's name to its File menu and sends the file's text to your tab by window message. Answer `strata:save-received` within 10 seconds, then `strata:saved`, `strata:save-refused` or `strata:save-cancelled`. |
 
-For the full details, see "Embedding an Analysis", "Starting an Analysis from a Link" and "Saving Back to the Page That Opened Strata" in [`docs/decisions.md`](decisions.md).
+For the full details, see "Embedding an Analysis", "Starting an Analysis from a Link" and "Saving Back to the Page That Opened Strata" in [`docs/decisions.md`](decisions.md) and [its archive](decisions-archive.md).
 
 ## Where things are documented
 
 - [`schema/`](../schema): the `.strata` JSON Schema, [the plain-language guide to the file](../schema/strata-schema-reference.md), and an example file.
 - [How the JSON is structured](json-structure.md): the shape of the data and the reasons behind it.
 - [`widgets/`](../widgets): the contract every kind of layer follows, and each widget's spec.
-- [`docs/decisions.md`](decisions.md): every design decision and its reason. It is binding: if another doc disagrees with it, follow the decisions log.
+- [`docs/decisions.md`](decisions.md): every design decision and its reason. It is binding: if another doc disagrees with it, follow the decisions log. Entries made before November 2026 are in [`docs/decisions-archive.md`](decisions-archive.md).
 - [`docs/vision.md`](vision.md): the original statement of intent, written before the code.

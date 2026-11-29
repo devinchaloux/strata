@@ -185,7 +185,8 @@ new layer's boundaries snap to the moments the streams already make.
 
 **As built.** After every edit, a stream end that sat on a Segments boundary
 moves where that boundary went, and its keyframes stretch with the span
-(`followMoments` in `lib/streams.ts`), in the same undo step. It stays when
+(`followMoments` in `lib/streams.ts`, applied to every store write by
+`store/followMoments.ts`), in the same undo step. It stays when
 another Segments boundary is still at the old time, when it was left short on
 purpose, or when the move would overlap its neighbour or leave the span under
 0.1 s. Streams follow Segments; one stream's end doesn't yet carry another's.

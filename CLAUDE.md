@@ -23,7 +23,8 @@ The core design bets:
 
 Read `docs/decisions.md` before changing anything architectural: it is binding.
 Its "Current rulings" say what holds today, one line each, and its "Find a
-decision" index leads to the area you're touching.
+decision" index leads to the area you're touching. Entries made before
+November 2026 are in `docs/decisions-archive.md`, and the rulings link to them.
 `docs/vision.md` is the original statement of intent, written before the code.
 The schema lives in `schema/` (`strata.schema.json`, with a plain-language
 guide in `schema/strata-schema-reference.md`); widget specs live in `widgets/`.
@@ -46,9 +47,14 @@ decisions. Raise them; don't settle them in code.
   `src/lib/embed.ts`).
 - Every document enters the app through `src/lib/documentLoad.ts`, which
   validates and normalizes it.
-- Document edits go through actions in `src/store/documentStore.ts`. The store
+- Document edits go through actions in `src/store/documentStore.ts` (its
+  types in `documentTypes.ts`, its pure helpers in `documentOps.ts`). The store
   enforces the format's invariants, for example that spans within one layer
-  never overlap.
+  never overlap; `src/store/followMoments.ts` wraps every write so attached
+  stream ends follow a moved Segments boundary.
+- Every keyboard shortcut registers with `src/store/keyRouter.ts`, scoped to
+  the app or to the block being edited. Don't add another window `keydown`
+  listener; only the Help page keeps its own, to stop every other key while open.
 - Pure logic lives in `src/lib/` and is unit-tested in `src/test/`.
 
 ---
@@ -87,6 +93,9 @@ pull request. Run the same locally before pushing:
 ```bash
 npm run lint && npm run test:run && npm run build
 ```
+
+After a change to a gesture, also run the browser tests (`npm run test:e2e`,
+in `e2e/`). They drive the editor in Chromium and run locally, not in CI.
 
 A comment marked `TEMPORARY` is a merge blocker; CI fails on one.
 
