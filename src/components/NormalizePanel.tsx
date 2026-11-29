@@ -16,12 +16,18 @@
  * panel says how far they move and how far the marks sit from the result: the
  * scatter, timing inside which can't be told from tapping. Apply moves the
  * bars, or copies them, normalized, to a layer below.
+ *
+ * Hold: when other layers have lines on some of the run's boundaries, each
+ * is offered as a chip. A held layer's lines stay where they are, and the
+ * bars between them are evened out (docs/decisions.md, "Normalize Holds
+ * Chosen Lines"). None is held until chosen.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { registerKeys } from '@/store/keyRouter'
 import { useDocumentStore } from '@/store/documentStore'
 import { useUIStore } from '@/store/uiStore'
-import { autoLogLambda, findFlats, normalizePlan, planFrom, rampsOffered, runTimes, LOG_LAMBDA_MAX, LOG_LAMBDA_MIN, type NormalizeMode } from '@/lib/normalize'
+import { autoLogLambda, findFlats, heldIndices, holdBoundaries, normalizePlan, planFrom, rampsOffered, runTimes, LOG_LAMBDA_MAX, LOG_LAMBDA_MIN, type NormalizeMode } from '@/lib/normalize'
+import { sharedLines } from '@/lib/linkedBoundaries'
 import { detectTempoMap, fitTempoMap, rateText, type MapPiece } from '@/lib/tempoMap'
 import { beatsPerBarAt, TEMPO_MOVES_BPM } from '@/lib/tempoLane'
 import { segmentSpans } from '@/lib/layers'
@@ -53,14 +59,22 @@ export function NormalizePanel({ spans, onClose }: { spans: Span[]; onClose: () 
   const [intoNew, setIntoNew] = useState(false)
   const g = logLambda ?? auto
   const map = useMemo(() => (times && mode === 'ramps' && pieces.length ? fitTempoMap(times, pieces, beats) : null), [times, mode, pieces, beats])
-  const plan = useMemo(
-    () => (!times ? null : mode === 'ramps' ? (map ? planFrom(times, map.times) : null) : normalizePlan(times, mode, g)),
-    [times, mode, g, map],
-  )
   const firstId = spans[0]?.id
   const layerId = useMemo(
     () => doc?.layers.find((l) => l.type === 'segmentation' && l.data.spans.some((s) => s.id === firstId))?.id ?? null,
     [doc, firstId],
+  )
+  // Layers sharing some of the run's lines, and the ones chosen to hold.
+  const shared = useMemo(() => (doc && layerId && times ? sharedLines(doc, layerId, times) : []), [doc, layerId, times])
+  const [holdIds, setHoldIds] = useState<string[]>([])
+  const held = useMemo(
+    () => (times ? heldIndices(times, shared.filter((h) => holdIds.includes(h.layerId)).map((h) => h.lines)) : new Set<number>()),
+    [times, shared, holdIds],
+  )
+  const plan = useMemo(
+    () =>
+      !times ? null : mode === 'ramps' ? (map ? planFrom(times, holdBoundaries(times, map.times, held)) : null) : normalizePlan(times, mode, g, held),
+    [times, mode, g, map, held],
   )
 
   useEffect(() => {
@@ -161,6 +175,27 @@ export function NormalizePanel({ spans, onClose }: { spans: Span[]; onClose: () 
         </label>
       )}
 
+      {shared.length > 0 && (
+        <div className="flex items-center gap-1" role="group" aria-label="Hold lines">
+          <span className="text-muted-foreground">Hold</span>
+          {shared.map((h) => {
+            const on = holdIds.includes(h.layerId)
+            return (
+              <button
+                key={h.layerId}
+                type="button"
+                aria-pressed={on}
+                onClick={() => setHoldIds(on ? holdIds.filter((id) => id !== h.layerId) : [...holdIds, h.layerId])}
+                className={`${box} ${on ? 'bg-foreground font-medium text-background' : 'bg-card text-muted-foreground hover:bg-accent'}`}
+                title={`Keep the ${h.count} ${h.count === 1 ? 'boundary' : 'boundaries'} on ${h.label || 'Untitled'} lines where ${h.count === 1 ? 'it is' : 'they are'}, and even out the bars between.`}
+              >
+                {h.label || 'Untitled'} ({h.count})
+              </button>
+            )
+          })}
+        </div>
+      )}
+
       {/* Figures, not a sentence ("Menus Are Names"); the scatter's meaning is on hover. */}
       <span className="min-w-0 text-[11.5px] tabular-nums text-muted-foreground" role="status">
         {short ? (
@@ -232,7 +267,7 @@ export function NormalizePanel({ spans, onClose }: { spans: Span[]; onClose: () 
           className={`${box} border-foreground bg-foreground text-background hover:opacity-90 disabled:opacity-50`}
           disabled={short || !plan.moved}
           onClick={() => {
-            normalizeBars(spans.map((s) => s.id), mode, g, intoNew, mode === 'ramps' ? pieces : undefined)
+            normalizeBars(spans.map((s) => s.id), mode, g, intoNew, mode === 'ramps' ? pieces : undefined, holdIds)
             showToast(`Normalized ${n} bars${intoNew ? ' into a new layer' : ''}`)
             onClose()
           }}

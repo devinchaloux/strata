@@ -12,12 +12,12 @@ import { moveBlock, setBlockHidden, widgetBlocks } from '@/lib/widgets'
 import { withFollowingMoments } from './followMoments'
 import { segmentSpans, newSegmentLayer } from '@/lib/layers'
 import { groupUpTarget, placeSpan, copyOfSpan, layerAbove, DEFAULT_COPY_FIELDS } from '@/lib/groupSpans'
-import { splitTimeNearChildren, relinkToPieces, type Move } from '@/lib/linkedBoundaries'
+import { sharedLines, splitTimeNearChildren, relinkToPieces, type Move } from '@/lib/linkedBoundaries'
 import { nearMissesBetween } from '@/lib/nearMisses'
 import { sortedSegments, segmentAt, segmentEnd, extendBack, snapToGrid, barTiling } from '@/lib/beatGrid'
 import { barNumberLabels, countRun, countsByGroups, elideCounts, numberedGridBars, parseHypermeter, phraseRuns, placeOf, splitEvenly } from '@/lib/hypermeter'
 import { roundTempo, segmentForAdjusting, tempoThroughDownbeat } from '@/lib/metronome'
-import { normalizePlan, runTimes } from '@/lib/normalize'
+import { heldIndices, holdBoundaries, normalizePlan, planFrom, runTimes } from '@/lib/normalize'
 import { detectTempoMap, rampsPlan } from '@/lib/tempoMap'
 import { gridFromBars as makeGridFromBars, spliceGrid } from '@/lib/gridFromBars'
 import { beatsPerBarAt } from '@/lib/tempoLane'
@@ -580,13 +580,18 @@ const useDocumentStore = create<DocumentState>()(
         return { made: fresh.length, layerId: targetId }
       },
 
-      normalizeBars: (spanIds, mode, logLambda, intoNewLayer, pieces) => {
+      normalizeBars: (spanIds, mode, logLambda, intoNewLayer, pieces, holdLayerIds = []) => {
         const doc = get().document
         const picked = pickedOnOneLayer(doc, spanIds)
         if (!doc || !picked || picked.spans.length < 2) return null
         const times = runTimes(picked.spans)
         if (!times) return null
-        const plan = mode === 'ramps' ? rampsPlan(times, pieces ?? detectTempoMap(times)) : normalizePlan(times, mode, logLambda)
+        const holding = sharedLines(doc, picked.layer.id, times).filter((h) => holdLayerIds.includes(h.layerId))
+        const held = heldIndices(times, holding.map((h) => h.lines))
+        const plan =
+          mode === 'ramps'
+            ? planFrom(times, holdBoundaries(times, rampsPlan(times, pieces ?? detectTempoMap(times)).times, held))
+            : normalizePlan(times, mode, logLambda, held)
         const run = picked.spans
         const placed = (s: Span, k: number): Span => ({ ...s, startTime: plan.times[k], endTime: plan.times[k + 1] })
         if (!intoNewLayer) {
@@ -855,6 +860,24 @@ const useDocumentStore = create<DocumentState>()(
         if (!doc) return 0
         const moves = nearMissesBetween(doc, layerId, ontoLayerId).map((m): Move => [m.time, m.ontoTime])
         const next = withBoundaryMoves(doc, layerId, moves)
+        if (!next) return 0
+        set({ document: next })
+        return moves.length
+      },
+
+      lineUpOnto: (layerId, ontoLayerId) => {
+        const doc = get().document
+        if (!doc) return 0
+        // The other way round: the finer layer's line moves onto each of this
+        // layer's near misses. Two near misses of one line can't both have it.
+        const seen = new Set<number>()
+        const moves: Move[] = []
+        for (const m of nearMissesBetween(doc, layerId, ontoLayerId)) {
+          if (seen.has(m.ontoTime)) continue
+          seen.add(m.ontoTime)
+          moves.push([m.ontoTime, m.time])
+        }
+        const next = withBoundaryMoves(doc, ontoLayerId, moves)
         if (!next) return 0
         set({ document: next })
         return moves.length

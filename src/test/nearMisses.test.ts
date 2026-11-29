@@ -63,3 +63,35 @@ describe('in the store', () => {
     expect(times('phrases')).toEqual([[0, 8.285], [8.285, 16]])
   })
 })
+
+// The other way round ("Lining Up Either Way"): phrases marked more carefully
+// than the bars under them, so the bar line moves onto the phrase boundary.
+describe('lining up the other way', () => {
+  beforeEach(() => store().loadDocument(doc()))
+
+  it('moves the finer layer’s line onto the boundary, and what shares that line', () => {
+    expect(store().moveBoundaryTo('bars', 8, 8.285)).toBe(1)
+    expect(times('bars')[3]).toEqual([6, 8.285])
+    expect(times('bars')[4]).toEqual([8.285, 10])
+    // The phrases didn't move, and now share the bar line.
+    expect(times('phrases')).toEqual([[0, 8.285], [8.285, 16]])
+    expect(nearMisses(store().document!)).toEqual([])
+  })
+
+  it('lines up a whole finer layer with a coarser one, in one step', () => {
+    expect(store().lineUpOnto('phrases', 'bars')).toBe(1)
+    expect(times('bars')[4]).toEqual([8.285, 10])
+    expect(times('phrases')).toEqual([[0, 8.285], [8.285, 16]])
+    expect(nearMisses(store().document!)).toEqual([])
+  })
+
+  it('moves a line once when two near misses are closest to it', () => {
+    // Sections' own boundary 0.2 s past the phrases', both near the bar line at 8.
+    const d = doc()
+    d.layers[2] = makeLayer('sections', [makeSpan('s1', 0, 8.2), makeSpan('s2', 8.2, 16)], 2)
+    d.layers[1] = makeLayer('phrases', [makeSpan('p1', 0, 8.285), makeSpan('p2', 8.285, 16)], 1)
+    store().loadDocument(d)
+    expect(store().lineUpOnto('phrases', 'bars')).toBe(1)
+    expect(times('bars')[4][0]).toBeCloseTo(8.285, 9)
+  })
+})

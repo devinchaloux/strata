@@ -109,6 +109,7 @@ aren't part of this repository.
 - [Group into… makes one span over the selection on another layer; Copy to layer… copies a span up or down.](decisions-archive.md#schema-review-three-fields-cut-2026-10-31)
 - [The span on the higher layer is the parent (`parentId`); parent links record the hierarchy.](decisions-archive.md#group-spans-into-another-layer-2026-10-24)
 - [Boundaries at the same moment in different layers move together, linked or not; Alt-drag moves one alone, and a locked layer stays put. An amber mark shows a boundary within half a second of a finer layer's line but not on it, and offers to move it there or line up the layer.](#shared-moments-move-together-2026-11-26)
+- [The amber mark also works the other way: it moves the finer layer's line onto the boundary, one at a time or the whole layer.](#lining-up-either-way-2026-11-29)
 - [The one-click actions never cut or replace a span.](decisions-archive.md#group-spans-into-another-layer-2026-10-24)
 - [When a parent goes, its children follow or unlink.](decisions-archive.md#schema-review-three-fields-cut-2026-10-31)
 - [Splitting a parent snaps to a child boundary within half a second, and each child joins the half holding most of it.](decisions-archive.md#splitting-a-parent-2026-10-31)
@@ -143,6 +144,7 @@ aren't part of this repository.
 - [A widget is a block: one kind of analysis with its own tools, drawn as a card on the shared timeline. The file lists the blocks top to bottom (`widgets`); the analyst moves them with ↑ ↓, hides and shows them, adds them, and removes any but Segments.](#widgets-as-blocks-2026-11-25)
 - [Tempo is a block of its own; its display choices are saved in the file; deviation is in milliseconds; the scale comes from the data unless fixed; it reads a source layer only.](#the-tempo-widget-settled-2026-11-25)
 - [Normalize evens out a run of selected bars, Steady or Smooth (or Steady between ramps, when offered), with a preview; the run's ends stay, and it can copy to a new layer instead.](#normalize-2026-11-25)
+- [Normalize can hold the lines other layers share with the run, chosen per layer; the bars between are evened out and the held boundaries stay.](#normalize-holds-chosen-lines-2026-11-29)
 - [The beat grid can be made from the bar layer, or from selected bars: a stretch per bar at its own tempo, equal tempos merged, replacing the grid only where the bars are.](#the-beat-grid-from-the-bars-2026-11-25)
 - [Fit boundaries to the grid moves a layer's boundaries to bars or beats.](decisions-archive.md#b-in-an-empty-stretch-shiftb-fit-to-the-grid-2026-10-02)
 - [Rewind goes to 0:00.](decisions-archive.md#player-chrome-phase-03)
@@ -288,9 +290,9 @@ By area, in the order the entries were made:
 
 **Drawing and editing segments:** [Merge UX (Phase 0.5)](decisions-archive.md#merge-ux-phase-05) · [Hierarchical Enforcement](decisions-archive.md#hierarchical-enforcement) · [Form Diagram Editor — Interaction Model](decisions-archive.md#form-diagram-editor--interaction-model) · [Merge](decisions-archive.md#merge) · [Form Diagram Editor (Phase 0.4)](decisions-archive.md#form-diagram-editor-phase-04) · [Phase 2 Implementation (Form Diagram — Milestone A)](decisions-archive.md#phase-2-implementation-form-diagram--milestone-a) · [Merge Implementation (Phase 2.5)](decisions-archive.md#merge-implementation-phase-25) · [Form Diagram Shape Model — Adjoin Rework (2026-06-27)](decisions-archive.md#form-diagram-shape-model--adjoin-rework-2026-06-27) · [Label Collision Strategy (2026-06-27)](decisions-archive.md#label-collision-strategy-2026-06-27) · [Phase 2.5 Merge — Interaction Completion (2026-06-30)](decisions-archive.md#phase-25-merge--interaction-completion-2026-06-30) · [Elision Rendering & Boundary-First Shape Control (2026-07-25)](decisions-archive.md#elision-rendering--boundary-first-shape-control-2026-07-25) · [Keyboard Navigation of Spans (2026-09-27)](decisions-archive.md#keyboard-navigation-of-spans-2026-09-27) · [Space Plays, B Marks a Boundary (2026-10-01)](decisions-archive.md#space-plays-b-marks-a-boundary-2026-10-01) · [Paused Clicks Stay Paused; Open Caps Fill and Join; Issue Links (2026-10-01)](decisions-archive.md#paused-clicks-stay-paused-open-caps-fill-and-join-issue-links-2026-10-01) · [Quick Type (2026-10-01)](decisions-archive.md#quick-type-2026-10-01) · [Quick Entry (2026-10-02)](decisions-archive.md#quick-entry-2026-10-02) · [B in an Empty Stretch; Shift+B; Fit to the Grid (2026-10-02)](decisions-archive.md#b-in-an-empty-stretch-shiftb-fit-to-the-grid-2026-10-02) · [Hidden Labels Show on Hover and Selection (2026-10-02)](decisions-archive.md#hidden-labels-show-on-hover-and-selection-2026-10-02) · [Inside Text Keeps Clear of Rounded and Angled Ends (2026-10-02)](decisions-archive.md#inside-text-keeps-clear-of-rounded-and-angled-ends-2026-10-02) · [Quick Setup From the Tempo; a Plainer Grid Menu and Quick Pick (2026-10-24)](decisions-archive.md#quick-setup-from-the-tempo-a-plainer-grid-menu-and-quick-pick-2026-10-24) · [Typed Phrase Lengths; Quick Pick Fixes and Drawn Shapes (2026-10-24)](decisions-archive.md#typed-phrase-lengths-quick-pick-fixes-and-drawn-shapes-2026-10-24) · [Muted Fills; Same Label, Same Fill; Legible Text on Any Fill (2026-10-24)](decisions-archive.md#muted-fills-same-label-same-fill-legible-text-on-any-fill-2026-10-24) · [To End (2026-10-24)](decisions-archive.md#to-end-2026-10-24) · [Quick Pick Colours, and a Colour-Blind Safe Switch (2026-10-24)](decisions-archive.md#quick-pick-colours-and-a-colour-blind-safe-switch-2026-10-24) · [Fill Patterns (2026-10-24)](decisions-archive.md#fill-patterns-2026-10-24) · [Backspace No Longer Deletes Spans (2026-10-24)](decisions-archive.md#backspace-no-longer-deletes-spans-2026-10-24) · [Copy and Paste Between Spans (2026-10-24)](decisions-archive.md#copy-and-paste-between-spans-2026-10-24) · [Copy and Paste Several Spans (2026-10-24)](decisions-archive.md#copy-and-paste-several-spans-2026-10-24) · [Splitting a Parent (2026-10-31)](decisions-archive.md#splitting-a-parent-2026-10-31) · [The Track's End Shows; Quick Pick Closes; Filling a Letter Family (2026-11-05)](#the-tracks-end-shows-quick-pick-closes-filling-a-letter-family-2026-11-05) · [The Timeline Stops at the Track's End (2026-11-25)](#the-timeline-stops-at-the-tracks-end-2026-11-25)
 
-**Layers:** [Phase 2 Implementation (Layer Management — 2.4 part 1)](decisions-archive.md#phase-2-implementation-layer-management--24-part-1) · [Phase 2 Implementation (Layer Management — 2.4 part 2)](decisions-archive.md#phase-2-implementation-layer-management--24-part-2) · [Color Picker & Layer Defaults (Phase 2.x, 2026-06-30)](decisions-archive.md#color-picker--layer-defaults-phase-2x-2026-06-30) · [Layer Text Size (2026-09-27)](decisions-archive.md#layer-text-size-2026-09-27) · [Levels, Not Layers, in the Interface (2026-10-01)](decisions-archive.md#levels-not-layers-in-the-interface-2026-10-01) · [Group Spans Into Another Layer (2026-10-24)](decisions-archive.md#group-spans-into-another-layer-2026-10-24) · [Schema Review: Three Fields Cut (2026-10-31)](decisions-archive.md#schema-review-three-fields-cut-2026-10-31) · [Choosing What Copy to Layer Takes (2026-10-31)](decisions-archive.md#choosing-what-copy-to-layer-takes-2026-10-31) · [Shared Moments Move Together (2026-11-26)](#shared-moments-move-together-2026-11-26)
+**Layers:** [Phase 2 Implementation (Layer Management — 2.4 part 1)](decisions-archive.md#phase-2-implementation-layer-management--24-part-1) · [Phase 2 Implementation (Layer Management — 2.4 part 2)](decisions-archive.md#phase-2-implementation-layer-management--24-part-2) · [Color Picker & Layer Defaults (Phase 2.x, 2026-06-30)](decisions-archive.md#color-picker--layer-defaults-phase-2x-2026-06-30) · [Layer Text Size (2026-09-27)](decisions-archive.md#layer-text-size-2026-09-27) · [Levels, Not Layers, in the Interface (2026-10-01)](decisions-archive.md#levels-not-layers-in-the-interface-2026-10-01) · [Group Spans Into Another Layer (2026-10-24)](decisions-archive.md#group-spans-into-another-layer-2026-10-24) · [Schema Review: Three Fields Cut (2026-10-31)](decisions-archive.md#schema-review-three-fields-cut-2026-10-31) · [Choosing What Copy to Layer Takes (2026-10-31)](decisions-archive.md#choosing-what-copy-to-layer-takes-2026-10-31) · [Shared Moments Move Together (2026-11-26)](#shared-moments-move-together-2026-11-26) · [Lining Up Either Way (2026-11-29)](#lining-up-either-way-2026-11-29)
 
-**Timeline and beat grid:** [Timeline](decisions-archive.md#timeline) · [Shared Timeline Axis (Phase 1.6)](decisions-archive.md#shared-timeline-axis-phase-16) · [Timeline Zoom & Scroll (Phase 2 polish)](decisions-archive.md#timeline-zoom--scroll-phase-2-polish) · [Beat Grid (2026-09-29)](decisions-archive.md#beat-grid-2026-09-29) · [Snapping Remembered as a Preference (2026-09-29)](decisions-archive.md#snapping-remembered-as-a-preference-2026-09-29) · [Getting Around the Timeline (2026-10-01)](decisions-archive.md#getting-around-the-timeline-2026-10-01) · [Beat Grid Input: Tap Along (2026-10-01)](decisions-archive.md#beat-grid-input-tap-along-2026-10-01) · [Tap-Along Refinements, Click to Seek, a Visible Pause (2026-10-01)](decisions-archive.md#tap-along-refinements-click-to-seek-a-visible-pause-2026-10-01) · [Click Track and Beat Matching (2026-10-24)](decisions-archive.md#click-track-and-beat-matching-2026-10-24) · [Numbering Hypermeter (2026-11-20)](#numbering-hypermeter-2026-11-20) · [The Bar Layer (2026-11-25)](#the-bar-layer-2026-11-25) · [Bars From Phrases, Phrases From Bars (2026-11-25)](#bars-from-phrases-phrases-from-bars-2026-11-25) · [The Tempo Lane (2026-11-25)](#the-tempo-lane-2026-11-25) · [Tempo Becomes Its Own Widget (2026-11-25)](#tempo-becomes-its-own-widget-2026-11-25) · [Normalize (2026-11-25)](#normalize-2026-11-25) · [The Tempo Widget, Settled (2026-11-25)](#the-tempo-widget-settled-2026-11-25) · [Widgets as Blocks (2026-11-25)](#widgets-as-blocks-2026-11-25) · [Segments, Not Form Diagram (2026-11-25)](#segments-not-form-diagram-2026-11-25) · [The Beat Grid From the Bars (2026-11-25)](#the-beat-grid-from-the-bars-2026-11-25) · [The Bars Menu Waits for the Bar Layer (2026-11-26)](#the-bars-menu-waits-for-the-bar-layer-2026-11-26) · [The Hypermeter Is Its Own Field (2026-11-26)](#the-hypermeter-is-its-own-field-2026-11-26) · [Tempo Gets a Tool Row (2026-11-26)](#tempo-gets-a-tool-row-2026-11-26) · [A Strip Under the Layer (2026-11-26)](#a-strip-under-the-layer-2026-11-26) · [Steady Between Ramps (2026-11-26)](#steady-between-ramps-2026-11-26) · [The Tempo Map (2026-11-26)](#the-tempo-map-2026-11-26) · [Re-Tapping Boundaries (2026-11-26)](#re-tapping-boundaries-2026-11-26) · [The Texture Widget Is Called Streams (2026-11-28)](#the-texture-widget-is-called-streams-2026-11-28) · [Streams, Designed (2026-11-29)](#streams-designed-2026-11-29) · [Streams, Built (2026-11-29)](#streams-built-2026-11-29) · [The Widget You're Editing (2026-11-29)](#the-widget-youre-editing-2026-11-29) · [Attached Stream Ends Follow (2026-11-29)](#attached-stream-ends-follow-2026-11-29) · [UI Pass After Streams (2026-11-29)](#ui-pass-after-streams-2026-11-29) · [A Warning Before Removing Analysis (2026-11-29)](#a-warning-before-removing-analysis-2026-11-29) · [Streams: Moving, Retyping and Reordering (2026-11-29)](#streams-moving-retyping-and-reordering-2026-11-29)
+**Timeline and beat grid:** [Timeline](decisions-archive.md#timeline) · [Shared Timeline Axis (Phase 1.6)](decisions-archive.md#shared-timeline-axis-phase-16) · [Timeline Zoom & Scroll (Phase 2 polish)](decisions-archive.md#timeline-zoom--scroll-phase-2-polish) · [Beat Grid (2026-09-29)](decisions-archive.md#beat-grid-2026-09-29) · [Snapping Remembered as a Preference (2026-09-29)](decisions-archive.md#snapping-remembered-as-a-preference-2026-09-29) · [Getting Around the Timeline (2026-10-01)](decisions-archive.md#getting-around-the-timeline-2026-10-01) · [Beat Grid Input: Tap Along (2026-10-01)](decisions-archive.md#beat-grid-input-tap-along-2026-10-01) · [Tap-Along Refinements, Click to Seek, a Visible Pause (2026-10-01)](decisions-archive.md#tap-along-refinements-click-to-seek-a-visible-pause-2026-10-01) · [Click Track and Beat Matching (2026-10-24)](decisions-archive.md#click-track-and-beat-matching-2026-10-24) · [Numbering Hypermeter (2026-11-20)](#numbering-hypermeter-2026-11-20) · [The Bar Layer (2026-11-25)](#the-bar-layer-2026-11-25) · [Bars From Phrases, Phrases From Bars (2026-11-25)](#bars-from-phrases-phrases-from-bars-2026-11-25) · [The Tempo Lane (2026-11-25)](#the-tempo-lane-2026-11-25) · [Tempo Becomes Its Own Widget (2026-11-25)](#tempo-becomes-its-own-widget-2026-11-25) · [Normalize (2026-11-25)](#normalize-2026-11-25) · [The Tempo Widget, Settled (2026-11-25)](#the-tempo-widget-settled-2026-11-25) · [Widgets as Blocks (2026-11-25)](#widgets-as-blocks-2026-11-25) · [Segments, Not Form Diagram (2026-11-25)](#segments-not-form-diagram-2026-11-25) · [The Beat Grid From the Bars (2026-11-25)](#the-beat-grid-from-the-bars-2026-11-25) · [The Bars Menu Waits for the Bar Layer (2026-11-26)](#the-bars-menu-waits-for-the-bar-layer-2026-11-26) · [The Hypermeter Is Its Own Field (2026-11-26)](#the-hypermeter-is-its-own-field-2026-11-26) · [Tempo Gets a Tool Row (2026-11-26)](#tempo-gets-a-tool-row-2026-11-26) · [A Strip Under the Layer (2026-11-26)](#a-strip-under-the-layer-2026-11-26) · [Steady Between Ramps (2026-11-26)](#steady-between-ramps-2026-11-26) · [The Tempo Map (2026-11-26)](#the-tempo-map-2026-11-26) · [Re-Tapping Boundaries (2026-11-26)](#re-tapping-boundaries-2026-11-26) · [The Texture Widget Is Called Streams (2026-11-28)](#the-texture-widget-is-called-streams-2026-11-28) · [Streams, Designed (2026-11-29)](#streams-designed-2026-11-29) · [Streams, Built (2026-11-29)](#streams-built-2026-11-29) · [The Widget You're Editing (2026-11-29)](#the-widget-youre-editing-2026-11-29) · [Attached Stream Ends Follow (2026-11-29)](#attached-stream-ends-follow-2026-11-29) · [UI Pass After Streams (2026-11-29)](#ui-pass-after-streams-2026-11-29) · [A Warning Before Removing Analysis (2026-11-29)](#a-warning-before-removing-analysis-2026-11-29) · [Streams: Moving, Retyping and Reordering (2026-11-29)](#streams-moving-retyping-and-reordering-2026-11-29) · [Normalize Holds Chosen Lines (2026-11-29)](#normalize-holds-chosen-lines-2026-11-29)
 
 **Point markers:** [Point Markers](decisions-archive.md#point-markers) · [Point Markers — Implementation (2026-07-03)](decisions-archive.md#point-markers--implementation-2026-07-03) · [Point Markers — Redesign (2026-07-04)](decisions-archive.md#point-markers--redesign-2026-07-04) · [Marker Band, Absent Events, and the Diagram Control Bar (2026-07-24, cont.)](decisions-archive.md#marker-band-absent-events-and-the-diagram-control-bar-2026-07-24-cont)
 
@@ -2589,3 +2591,63 @@ lib/releases.ts; CHANGELOG.md; store/uiStore.ts (`whatsNewSeen`); App (the
 dot); HelpDialog (What's new); ErrorBoundary; lib/issues.ts (`feedbackUrl`
 takes an error); src/test/compat/; .github/workflows/e2e.yml;
 docs/developers.md → Releasing.
+
+---
+
+## Lining Up Either Way (2026-11-29)
+
+*From the maintainer, fixing an analysis whose bars he re-tapped on speakers
+after marking them over Bluetooth: the phrase boundaries over the re-tapped
+bars sat up to 65 ms off the bar lines, and his phrase marks were the more
+careful ones. The amber mark could only move the phrase onto the bar.*
+
+**Decision.** The amber near-miss mark's menu also works the other way. Under
+**Move onto the Bars line** and **Line up Phrases with Bars (N)** it offers
+**Move the Bars line here**, which moves the finer layer's line onto this
+boundary, and **Line up Bars with Phrases (N)**, which does that for every
+near miss between the two layers. Edges that share the moved line move with
+it, as any boundary move does ("Shared Moments Move Together"). One undo step
+each. When the finer layer is locked, the two aren't offered, since its line
+wouldn't move. Two near misses of one line move it once, onto the nearer.
+
+**Why.** Which mark is right depends on how each layer was marked, not on
+which layer is finer. Bars are usually tapped more carefully than the phrases
+over them, so that stays the first offer, but a layer re-tapped in a hurry, or
+on another device, can be the rougher one.
+
+`lineUpOnto` in the store; `NearMissMarks` in SegmentLayers;
+`src/test/nearMisses.test.ts`. Amends "Shared Moments Move Together".
+
+---
+
+## Normalize Holds Chosen Lines (2026-11-29)
+
+*Same analysis: once the bars sit on the phrase lines, Normalize should even
+out the bars between the phrases and leave the phrase moments where they are.
+It kept only the run's two ends.*
+
+**Decision.** When other layers have lines on some of the run's inner
+boundaries, the Normalize strip shows **Hold**, then a chip per layer with how
+many boundaries it shares ("Phrases (10)"). A held layer's lines stay exactly
+where they are, and the bars between them are evened out. None is held until
+chosen.
+- **Smooth** solves the same smoother with the held boundaries fixed, so the
+  curve runs through them.
+- **Steady** makes each stretch between held boundaries steady at its own
+  tempo.
+- **Steady between ramps** fits the map, then takes each held boundary's move
+  off again, shared out in a straight line over the bars up to the next one.
+
+The preview, the figures and Apply all use the held result. Boundaries that
+move still carry the edges that share them ("Shared Moments Move Together").
+
+**Why.** A layer shares lines with the bars for two reasons: someone marked it
+carefully, or it was built from the bars and copies their scatter. Only the
+analyst knows which, so Strata asks per layer. Holding everything shared
+would freeze the noisy bars along with the good lines. On the analysis that
+prompted it, an alternative grouping shared six lines with raw bars and none
+with the phrases.
+
+`smoothTimes`, `smoothAnchored`, `holdBoundaries` and `heldIndices` in
+lib/normalize.ts; `sharedLines` in lib/linkedBoundaries.ts; `normalizeBars`
+takes `holdLayerIds`; `NormalizePanel`; `src/test/normalize.test.ts`.

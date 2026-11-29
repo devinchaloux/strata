@@ -582,12 +582,15 @@ const BOX_DRAG_THRESHOLD = 4
 /**
  * A small amber mark over each boundary that is near another layer's line but
  * not on it, so it won't move with it (docs/decisions.md, "Shared Moments Move
- * Together"). Its menu moves it onto the line, or lines up the whole layer.
+ * Together"). Its menu moves it onto the line, or lines up the whole layer;
+ * or the other way, the line onto it, for a layer marked more carefully than
+ * the one under it ("Lining Up Either Way").
  */
 function NearMissMarks({ layers, pps, scrollOffset }: { layers: Layer[]; pps: number; scrollOffset: number }) {
   const doc = useDocumentStore((s) => s.document)
   const moveBoundaryTo = useDocumentStore((s) => s.moveBoundaryTo)
   const lineUpWith = useDocumentStore((s) => s.lineUpWith)
+  const lineUpOnto = useDocumentStore((s) => s.lineUpOnto)
   const showToast = useUIStore((s) => s.showToast)
   const misses = useMemo(() => (doc ? nearMisses(doc) : []), [doc])
   if (!doc || !misses.length) return null
@@ -605,6 +608,7 @@ function NearMissMarks({ layers, pps, scrollOffset }: { layers: Layer[]; pps: nu
         const here = name(m.layerId)
         const onto = name(m.ontoLayerId)
         const all = count.get(`${m.layerId}|${m.ontoLayerId}`) ?? 1
+        const ontoLocked = !!doc.layers.find((l) => l.id === m.ontoLayerId)?.locked
         return (
           <NamedMenu
             key={`${m.layerId}-${m.time}`}
@@ -637,6 +641,28 @@ function NearMissMarks({ layers, pps, scrollOffset }: { layers: Layer[]; pps: nu
                   showToast(n ? `Lined up ${n} ${n === 1 ? 'boundary' : 'boundaries'} with ${onto}` : 'Nothing could move without squeezing a span.', { undo: n > 0 })
                 },
               },
+              // The other way: the finer layer's line comes here. Not offered
+              // when that layer is locked, since it would not move.
+              ...(ontoLocked
+                ? []
+                : [
+                    {
+                      name: `Move the ${onto} line here`,
+                      hint: `The ${onto} line moves ${ms} ms ${side === 'after' ? 'later' : 'earlier'}, onto this ${here} boundary. Boundaries that share it move too.`,
+                      onSelect: () => {
+                        if (moveBoundaryTo(m.ontoLayerId, m.ontoTime, m.time)) showToast(`Moved the ${onto} line onto ${here}`)
+                        else showToast('It would squeeze a span too small. Nothing moved.', { undo: false })
+                      },
+                    },
+                    {
+                      name: `Line up ${onto} with ${here} (${all})`,
+                      hint: `Every ${onto} line within half a second of a ${here} boundary moves onto it.`,
+                      onSelect: () => {
+                        const n = lineUpOnto(m.layerId, m.ontoLayerId)
+                        showToast(n ? `Lined up ${n} ${onto} ${n === 1 ? 'line' : 'lines'} with ${here}` : 'Nothing could move without squeezing a span.', { undo: n > 0 })
+                      },
+                    },
+                  ]),
             ]}
           />
         )
