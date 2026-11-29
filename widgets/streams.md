@@ -254,6 +254,19 @@ code (AGPL v3) is used.
 
 ## 8. Not in the first version
 
+Built 2026-11-29: the format, Add stream (built-in names or the file's own,
+with a definition), drawing and keys, overlaps opening a new row, ends that
+snap to moments and the guides, near misses with **Leave it short**, groups
+with colour families, the step count, the Inspector's keyframes, commentary,
+and export. Left for later:
+
+- **Attached ends following a moved moment.** An end snaps onto a moment and
+  shows as attached, but moving the Segments boundary under it doesn't yet
+  carry the stream's end along (§5.2).
+- **Moving a whole span** by dragging its body; only its ends move.
+- **Changing a stream's type** after it is made, and reordering streams or
+  groups by dragging.
+- **A custom step count** asks for its number in a plain prompt.
 - A second parameter for rhythm or activity (8ths becoming 16ths). Held until
   analyses show what it should measure; keyframes have room for it.
 - Functional layers (Moore's explicit beat, functional bass and so on) as a

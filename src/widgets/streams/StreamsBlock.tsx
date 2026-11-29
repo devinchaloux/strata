@@ -87,7 +87,7 @@ export function StreamsBlock({ headerWidth, reading, controls }: { headerWidth: 
       {!reading && active && <ToolRow doc={doc} />}
       {rows.length === 0 ? (
         <p className="px-2 py-2 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
-          {reading ? 'No streams yet.' : 'Add a stream above: an instrument, an effect or a melody.'}
+          {reading ? 'No streams yet.' : active ? 'Add a stream with + Stream: an instrument, an effect or a melody.' : 'Click here to edit Streams, then add a stream.'}
         </p>
       ) : (
         <div className="flex w-full">

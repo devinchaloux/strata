@@ -688,6 +688,7 @@ function WidgetStrip({ blocks, zoom }: { blocks: WidgetBlock[]; zoom: ZoomContro
                 onClick={() => {
                   const id = addStreamsWidget()
                   if (id) useUIStore.getState().selectStream(id, null)
+                  else useUIStore.getState().setActiveWidget('streams')
                   setOpen(false)
                 }}
               >
@@ -869,7 +870,7 @@ export function WorkArea() {
   const segmentsAt = blocks.findIndex((w) => w.type === 'segmentation')
   const segmentsHidden = !!blocks[segmentsAt]?.hidden
   // Which block is being edited shows only when there is more than one to tell apart.
-  const shownBlocks = blocks.filter((w) => !w.hidden && (w.type === 'segmentation' || doc.layers.some((l) => l.type === w.type)))
+  const shownBlocks = blocks.filter((w) => !w.hidden && (w.type === 'segmentation' || w.type === 'streams' || doc.layers.some((l) => l.type === w.type)))
   const segmentsEditing = !reading && activeWidget === 'segmentation' && shownBlocks.length > 1
   const renderBlock = (w: WidgetBlock, i: number) =>
     w.type === 'tempo' && !w.hidden ? (

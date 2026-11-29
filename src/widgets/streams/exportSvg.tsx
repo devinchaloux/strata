@@ -51,11 +51,15 @@ export async function streamsFigurePart(
       y += r.kind === 'group' ? 22 : 28
       return placed
     })
+  // Rendered inside an <svg> so React treats the gradients as SVG, then
+  // unwrapped: the figure around it supplies the one root.
   const figure = renderToStaticMarkup(
-    <g transform={`translate(${-opts.start * pps}, 0)`}>
-      <StreamsFigure rows={rows} pps={pps} idPrefix="streams-export" />
-    </g>,
-  )
+    <svg>
+      <g transform={`translate(${-opts.start * pps}, 0)`}>
+        <StreamsFigure rows={rows} pps={pps} idPrefix="streams-export" />
+      </g>
+    </svg>,
+  ).replace(/^<svg>|<\/svg>$/g, '')
   const labels = rows
     .map((r) => (r.kind === 'group' ? tab(r.group.label.toUpperCase(), r.y + 5, GROUP_COLOR, 600) : tab(r.layer.label, r.y + 1, LABEL_COLOR)))
     .join('')

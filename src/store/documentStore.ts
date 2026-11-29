@@ -2,7 +2,6 @@ import { create } from 'zustand'
 import { temporal } from 'zundo'
 import type { StrataDocument, Layer, LayerBase, Span, PointMarker, GridSegment, Hypermeter, VocabTerm, BlockType, TempoData, TempoLayer } from '@/types/strata'
 import { moveBlock, setBlockHidden, widgetBlocks } from '@/lib/widgets'
-import { addStream } from '@/lib/streams'
 import { segmentSpans, newSegmentLayer } from '@/lib/layers'
 import { groupUpTarget, placeSpan, copyOfSpan, layerAbove, DEFAULT_COPY_FIELDS, type CopyField } from '@/lib/groupSpans'
 import { applyMoves, boundaryMoves, followLinks, repairParentLinks, splitTimeNearChildren, relinkToPieces, type Move } from '@/lib/linkedBoundaries'
@@ -195,8 +194,8 @@ interface DocumentState {
   setWidgetHidden: (type: BlockType, hidden: boolean) => void
   // Move a block one place up (-1) or down (+1).
   moveWidget: (type: BlockType, dir: -1 | 1) => void
-  // Add the Streams widget: show its block, or make it with a first stream.
-  // Returns the first stream's id.
+  // Add the Streams widget: show its block, or add it empty, just above
+  // Segments. Returns its first stream's id, if it has one.
   addStreamsWidget: () => string | null
   // Any Streams edit: a pure function of the document (lib/streams.ts), applied
   // as one undo step. Null from it changes nothing.
@@ -1140,14 +1139,16 @@ const useDocumentStore = create<DocumentState>()(
       addStreamsWidget: () => {
         const doc = get().document
         if (!doc) return null
-        const existing = doc.layers.find((l) => l.type === 'streams')
-        if (existing) {
-          set({ document: { ...doc, widgets: setBlockHidden(widgetBlocks(doc), 'streams', false), updatedAt: now() } })
-          return existing.id
+        const blocks = widgetBlocks(doc)
+        if (blocks.some((w) => w.type === 'streams')) {
+          set({ document: { ...doc, widgets: setBlockHidden(blocks, 'streams', false), updatedAt: now() } })
+          return doc.layers.find((l) => l.type === 'streams')?.id ?? null
         }
-        const made = addStream(doc, { type: null, label: 'Stream' })
-        set({ document: { ...made.doc, updatedAt: now() } })
-        return made.layerId
+        // An empty block, just above Segments; its first stream is the analyst's to name.
+        const at = blocks.findIndex((w) => w.type === 'segmentation')
+        const widgets = [...blocks.slice(0, at), { type: 'streams' as const }, ...blocks.slice(at)]
+        set({ document: { ...doc, widgets, updatedAt: now() } })
+        return null
       },
 
       applyStreams: (fn) => {

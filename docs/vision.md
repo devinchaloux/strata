@@ -483,7 +483,7 @@ The energy contour tracks function. The instrumentation widget tracks mechanism.
 
 ### 6.3 v2/v3: Instrumentation / Layer Widget
 
-> **2026-11-28:** this widget is called **Streams** (`docs/decisions.md`, "The Texture Widget Is Called Streams"). Its spec is `widgets/streams.md` (2026-11-29). The section below is the original plan.
+> **2026-11-28:** this widget is called **Streams** (`docs/decisions.md`, "The Texture Widget Is Called Streams"). Its spec is `widgets/streams.md`; a first version was built on 2026-11-29. The section below is the original plan.
 
 A DAW-style view showing which instruments, voices, or elements are present at any given point. Each "track" in the layer is a named element with presence blocks on the timeline. Integrated into the same file and timeline as all other widgets.
 

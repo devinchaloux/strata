@@ -38,6 +38,7 @@ On Strata's first screen, under **Or explore an example**, open **Alive** by Kre
 - **Name what each span is.** Give it a free-text label ("Verse 1") and a type from the vocabulary (verse, exposition, presentation).
 - **Use the vocabulary of your field.** The beta ships built-in libraries for general terms, pop and rock, EDM, and form letters. Common practice, jazz, song form, and packs such as Caplin's formal functions and Sonata Theory follow as their definitions are checked. Add your own terms and share them as packs.
 - **Number the bars.** Tap along to the beat or type the tempo, then check it against a click track that plays over the recording. Stop the grid for a free passage and pick it up again after.
+- **Show what sounds when.** Add Streams for the instruments, effects and melodies, each a row that is on while it sounds. Thickness shows how prominent a part is; colour strength shows how close it sits in the mix. Group them, attach their ends to the form, and write about them.
 - **Write about the music.** Attach commentary to a span to read it while that passage plays. Link to any span or point by name.
 - **Share and publish.** Share a link that opens your analysis in the reading view, embed it in a web page, or export the diagram as an SVG, PNG, or PDF figure. Export the commentary as a web page or Markdown, or put it in the PDF after the figure.
 

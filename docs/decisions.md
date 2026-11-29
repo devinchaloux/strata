@@ -44,6 +44,7 @@ aren't part of this repository.
 - [The widget once called the form diagram is segmentation (`type: "segmentation"`, "Segments" on screen); format 3 renamed it.](#segments-not-form-diagram-2026-11-25)
 - [The planned texture and timbre widget is called Streams.](#the-texture-widget-is-called-streams-2026-11-28)
 - [Streams' design (`widgets/streams.md`): thickness is prominence, colour is depth, both stored 0–1 whatever the step count; optional groups; ends attach to moments or are left apart on purpose.](#streams-designed-2026-11-29)
+- [Streams is built (format `type: "streams"`): depth is heard distance, both values take 3, 5 or custom steps, the guides start near phrase length, and stream spans take commentary.](#streams-built-2026-11-29)
 - [The JSON Schema is the published contract; `src/types/strata.ts` mirrors it, and a test checks what the app writes against it.](#file-format-integrity-round-2-2026-09-27)
 - [Every document enters through one reader, which refuses what it can't interpret, names where, and keeps layers it can't draw.](#trust-and-format-integrity-round-1-2026-09-27)
 - [Saved files record the app version that wrote them.](#file-format-integrity-round-2-2026-09-27)
@@ -187,6 +188,7 @@ aren't part of this repository.
 
 **The interface**
 
+- [A click in a block makes it the widget being edited: its frame darkens, an Editing tag shows, and its keys work; other widgets' keys stand down.](#the-widget-youre-editing-2026-11-29)
 - [The Inspector describes the selection; its footer keeps the span verbs everyone uses (Split, Merge, Copy, Paste, Delete).](#where-controls-live-2026-11-26)
 - [Each block has two rows in edit mode, its name and view, then its tools; a tool row holds about six things, and more become named menus whose items say what they do and what they act on.](#where-controls-live-2026-11-26)
 - [Big jobs open as a mode inside their block; `⋯` menus hold settings, never one-off jobs; nothing moves without a named new home.](#where-controls-live-2026-11-26)
@@ -275,7 +277,7 @@ By area, in the order the entries were made:
 
 **Layers:** [Phase 2 Implementation (Layer Management — 2.4 part 1)](#phase-2-implementation-layer-management--24-part-1) · [Phase 2 Implementation (Layer Management — 2.4 part 2)](#phase-2-implementation-layer-management--24-part-2) · [Color Picker & Layer Defaults (Phase 2.x, 2026-06-30)](#color-picker--layer-defaults-phase-2x-2026-06-30) · [Layer Text Size (2026-09-27)](#layer-text-size-2026-09-27) · [Levels, Not Layers, in the Interface (2026-10-01)](#levels-not-layers-in-the-interface-2026-10-01) · [Group Spans Into Another Layer (2026-10-24)](#group-spans-into-another-layer-2026-10-24) · [Schema Review: Three Fields Cut (2026-10-31)](#schema-review-three-fields-cut-2026-10-31) · [Choosing What Copy to Layer Takes (2026-10-31)](#choosing-what-copy-to-layer-takes-2026-10-31) · [Shared Moments Move Together (2026-11-26)](#shared-moments-move-together-2026-11-26)
 
-**Timeline and beat grid:** [Timeline](#timeline) · [Shared Timeline Axis (Phase 1.6)](#shared-timeline-axis-phase-16) · [Timeline Zoom & Scroll (Phase 2 polish)](#timeline-zoom--scroll-phase-2-polish) · [Beat Grid (2026-09-29)](#beat-grid-2026-09-29) · [Snapping Remembered as a Preference (2026-09-29)](#snapping-remembered-as-a-preference-2026-09-29) · [Getting Around the Timeline (2026-10-01)](#getting-around-the-timeline-2026-10-01) · [Beat Grid Input: Tap Along (2026-10-01)](#beat-grid-input-tap-along-2026-10-01) · [Tap-Along Refinements, Click to Seek, a Visible Pause (2026-10-01)](#tap-along-refinements-click-to-seek-a-visible-pause-2026-10-01) · [Click Track and Beat Matching (2026-10-24)](#click-track-and-beat-matching-2026-10-24) · [Numbering Hypermeter (2026-11-20)](#numbering-hypermeter-2026-11-20) · [The Bar Layer (2026-11-25)](#the-bar-layer-2026-11-25) · [Bars From Phrases, Phrases From Bars (2026-11-25)](#bars-from-phrases-phrases-from-bars-2026-11-25) · [The Tempo Lane (2026-11-25)](#the-tempo-lane-2026-11-25) · [Tempo Becomes Its Own Widget (2026-11-25)](#tempo-becomes-its-own-widget-2026-11-25) · [Normalize (2026-11-25)](#normalize-2026-11-25) · [The Tempo Widget, Settled (2026-11-25)](#the-tempo-widget-settled-2026-11-25) · [Widgets as Blocks (2026-11-25)](#widgets-as-blocks-2026-11-25) · [Segments, Not Form Diagram (2026-11-25)](#segments-not-form-diagram-2026-11-25) · [The Beat Grid From the Bars (2026-11-25)](#the-beat-grid-from-the-bars-2026-11-25) · [The Bars Menu Waits for the Bar Layer (2026-11-26)](#the-bars-menu-waits-for-the-bar-layer-2026-11-26) · [The Hypermeter Is Its Own Field (2026-11-26)](#the-hypermeter-is-its-own-field-2026-11-26) · [Tempo Gets a Tool Row (2026-11-26)](#tempo-gets-a-tool-row-2026-11-26) · [A Strip Under the Layer (2026-11-26)](#a-strip-under-the-layer-2026-11-26) · [Steady Between Ramps (2026-11-26)](#steady-between-ramps-2026-11-26) · [The Tempo Map (2026-11-26)](#the-tempo-map-2026-11-26) · [Re-Tapping Boundaries (2026-11-26)](#re-tapping-boundaries-2026-11-26) · [The Texture Widget Is Called Streams (2026-11-28)](#the-texture-widget-is-called-streams-2026-11-28) · [Streams, Designed (2026-11-29)](#streams-designed-2026-11-29)
+**Timeline and beat grid:** [Timeline](#timeline) · [Shared Timeline Axis (Phase 1.6)](#shared-timeline-axis-phase-16) · [Timeline Zoom & Scroll (Phase 2 polish)](#timeline-zoom--scroll-phase-2-polish) · [Beat Grid (2026-09-29)](#beat-grid-2026-09-29) · [Snapping Remembered as a Preference (2026-09-29)](#snapping-remembered-as-a-preference-2026-09-29) · [Getting Around the Timeline (2026-10-01)](#getting-around-the-timeline-2026-10-01) · [Beat Grid Input: Tap Along (2026-10-01)](#beat-grid-input-tap-along-2026-10-01) · [Tap-Along Refinements, Click to Seek, a Visible Pause (2026-10-01)](#tap-along-refinements-click-to-seek-a-visible-pause-2026-10-01) · [Click Track and Beat Matching (2026-10-24)](#click-track-and-beat-matching-2026-10-24) · [Numbering Hypermeter (2026-11-20)](#numbering-hypermeter-2026-11-20) · [The Bar Layer (2026-11-25)](#the-bar-layer-2026-11-25) · [Bars From Phrases, Phrases From Bars (2026-11-25)](#bars-from-phrases-phrases-from-bars-2026-11-25) · [The Tempo Lane (2026-11-25)](#the-tempo-lane-2026-11-25) · [Tempo Becomes Its Own Widget (2026-11-25)](#tempo-becomes-its-own-widget-2026-11-25) · [Normalize (2026-11-25)](#normalize-2026-11-25) · [The Tempo Widget, Settled (2026-11-25)](#the-tempo-widget-settled-2026-11-25) · [Widgets as Blocks (2026-11-25)](#widgets-as-blocks-2026-11-25) · [Segments, Not Form Diagram (2026-11-25)](#segments-not-form-diagram-2026-11-25) · [The Beat Grid From the Bars (2026-11-25)](#the-beat-grid-from-the-bars-2026-11-25) · [The Bars Menu Waits for the Bar Layer (2026-11-26)](#the-bars-menu-waits-for-the-bar-layer-2026-11-26) · [The Hypermeter Is Its Own Field (2026-11-26)](#the-hypermeter-is-its-own-field-2026-11-26) · [Tempo Gets a Tool Row (2026-11-26)](#tempo-gets-a-tool-row-2026-11-26) · [A Strip Under the Layer (2026-11-26)](#a-strip-under-the-layer-2026-11-26) · [Steady Between Ramps (2026-11-26)](#steady-between-ramps-2026-11-26) · [The Tempo Map (2026-11-26)](#the-tempo-map-2026-11-26) · [Re-Tapping Boundaries (2026-11-26)](#re-tapping-boundaries-2026-11-26) · [The Texture Widget Is Called Streams (2026-11-28)](#the-texture-widget-is-called-streams-2026-11-28) · [Streams, Designed (2026-11-29)](#streams-designed-2026-11-29) · [Streams, Built (2026-11-29)](#streams-built-2026-11-29) · [The Widget You're Editing (2026-11-29)](#the-widget-youre-editing-2026-11-29)
 
 **Point markers:** [Point Markers](#point-markers) · [Point Markers — Implementation (2026-07-03)](#point-markers--implementation-2026-07-03) · [Point Markers — Redesign (2026-07-04)](#point-markers--redesign-2026-07-04) · [Marker Band, Absent Events, and the Diagram Control Bar (2026-07-24, cont.)](#marker-band-absent-events-and-the-diagram-control-bar-2026-07-24-cont)
 
@@ -6834,4 +6836,63 @@ gradient and leaves names and groups to free text and spacing. Streams keeps
 its proven drawing and adds what a corpus needs: names from the vocabulary,
 groups as data, values that compare across files, and ends tied to the form.
 widgets/streams.md.
+
+---
+
+## The Widget You're Editing (2026-11-29)
+
+*From the maintainer: "We're going to run out of keys if we consider all
+widgets so we need a functional 'I'm editing this widget' feature to give more
+flexibility (and clearly showing it too!)"*
+
+**Decision.** One widget at a time is **the widget being edited**
+(`uiStore.activeWidget`). A click anywhere in a block makes it the one, and so
+does selecting something in it. Its frame takes a 2 px outline in the ink
+colour and an **Editing** tag beside its name; the others keep their plain
+frame. The tag shows only when there is more than one block to tell apart.
+A widget's keys work only while it is the one: while Streams is, B, the
+arrows, R and Delete are Streams' (`widgets/streams/keys.ts`), and Segments'
+B, R and span navigation stand down. Keys that belong to the whole app
+(Space, J, K, L, M, T, undo, save) work whichever widget it is.
+**Why.** Each widget wants the same few keys: B to mark, the arrows to adjust,
+R to refine. Without a single owner they would collide, or each new widget
+would take a rarer key. A visible owner makes the same key mean the obvious
+thing in each block.
+**Rejected.** *A key prefix per widget:* slower to type while listening.
+*Keys by where the mouse is:* invisible, and wrong whenever the pointer rests
+on another block.
+uiStore (`activeWidget`, `setActiveWidget`, `selectStream`); WorkArea;
+StreamsBlock (`EditingTag`); PlayerDock; App; HelpDialog.
+
+---
+
+## Streams, Built (2026-11-29)
+
+*The maintainer, approving the spec and answering its open questions: "Wet and
+dry can work for depth. Yes to same 3/5 divide. Yes, the one you pick (and you
+should be able to switch easily. Bars create granularity but phrases are
+probably better for quick entry)", and "remember that commentary could be
+attached to these as well."*
+
+**Decision.** Streams is built from `widgets/streams.md`, as format layer type
+`streams`, with:
+- **depth as heard distance**, dry and close (front) against wet and far
+  (back), so it stays apart from prominence;
+- **3, 5 or a custom step count** for prominence and depth together, set in the
+  tool row; values stay 0 to 1 in the file;
+- **guides from a Segments layer** picked in the tool row, starting on the
+  visible layer whose median span is nearest 15 seconds (phrase length);
+- **stream spans in the commentary namespace**: they take commentary in the
+  one editor, get slugs from their labels, and join the commentary stack
+  while they play if they have any;
+- **a wider built-in list of stream names** across popular, electronic and
+  orchestral instruments, ten families, still a proposal to review;
+- **an empty block** from Add widget, its first stream named by the analyst.
+**Not yet** (spec §8): attached ends following a moved Segments boundary,
+moving a whole span, changing a stream's type after it is made, reordering
+by dragging.
+lib/streams.ts; widgets/streams/ (StreamsBlock, StreamSpanPanel, figure,
+theme, keys, exportSvg); documentLoad (`readStreamsLayer`); the schema's
+`StreamsData`, `StreamSpan` and the Streams block's `groups` and `steps`;
+`src/test/streams.test.ts`.
 
