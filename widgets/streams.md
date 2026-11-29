@@ -205,12 +205,16 @@ Segments uses. Its menu offers:
 Select a span, place the playhead, and use the block's tool row or its keys
 (§5.6): each sets the value at the playhead, adding a keyframe there if there
 is none. **Ramp** turns on a ramp from the keyframe before the playhead to
-the next. The Inspector lists the keyframes (time, prominence, depth, ramp).
+the next. The tool row shows Prominence, Depth and Ramp only while a span is
+selected; otherwise it shows how to make one. The Inspector lists the
+keyframes (time, prominence, depth) as a list, with only Ramp and Remove to
+change there, so a value is always set at the playhead.
 
-**Steps:** the tool row sets the steps for prominence and depth together:
-**3** (background, middle, foreground; back, middle, front), **5**, or a
-custom count. Changing the count moves no value: each keyframe keeps its 0–1
-value and shows at the nearest step.
+**How finely:** the block's ⋯ sets it, as **Mark prominence and depth in**
+3 steps (background, middle, foreground; back, middle, front), 5 steps, or
+Other, a number from 2 to 11. Changing it moves no value: each keyframe keeps
+its 0–1 value and shows at the nearest step. The same ⋯ picks the layer the
+guides come from; the tool row keeps only the Guides switch.
 
 ### 5.5 Groups
 
@@ -270,7 +274,6 @@ and export. Left for later:
 - **Moving a whole span** by dragging its body; only its ends move.
 - **Changing a stream's type** after it is made, and reordering streams or
   groups by dragging.
-- **A custom step count** asks for its number in a plain prompt.
 - A second parameter for rhythm or activity (8ths becoming 16ths). Held until
   analyses show what it should measure; keyframes have room for it.
 - Functional layers (Moore's explicit beat, functional bass and so on) as a

@@ -215,6 +215,7 @@ aren't part of this repository.
 - [A new analysis asks for title, artist, source, tempo and meter; the rest is under Advanced.](#a-shorter-new-analysis-dialog-darker-interface-greys-2026-10-24)
 - [A new analysis starts with one layer, "Form", and a layer is always active.](#ui-review-fixes-and-tighter-chrome-2026-09-27)
 - [The layer names collapse to a rail, size to fit, and a hidden layer gives up its row.](#layer-names-sized-to-fit-2026-11-06)
+- [What every block shares sits on the ruler under them: the names' collapse in its left cell, zoom at its right end. A block's tool row shows only while it is the widget being edited; its bar keeps a hide icon and one ⋯.](#ui-pass-after-streams-2026-11-29)
 - [Layers reorder by drag; a new layer goes on top.](#phase-2-implementation-layer-management--24-part-2)
 - [The interface says "layers".](#levels-not-layers-in-the-interface-2026-10-01)
 - [Every popover closes on a press outside it.](#typed-phrase-lengths-quick-pick-fixes-and-drawn-shapes-2026-10-24)
@@ -278,7 +279,7 @@ By area, in the order the entries were made:
 
 **Layers:** [Phase 2 Implementation (Layer Management — 2.4 part 1)](#phase-2-implementation-layer-management--24-part-1) · [Phase 2 Implementation (Layer Management — 2.4 part 2)](#phase-2-implementation-layer-management--24-part-2) · [Color Picker & Layer Defaults (Phase 2.x, 2026-06-30)](#color-picker--layer-defaults-phase-2x-2026-06-30) · [Layer Text Size (2026-09-27)](#layer-text-size-2026-09-27) · [Levels, Not Layers, in the Interface (2026-10-01)](#levels-not-layers-in-the-interface-2026-10-01) · [Group Spans Into Another Layer (2026-10-24)](#group-spans-into-another-layer-2026-10-24) · [Schema Review: Three Fields Cut (2026-10-31)](#schema-review-three-fields-cut-2026-10-31) · [Choosing What Copy to Layer Takes (2026-10-31)](#choosing-what-copy-to-layer-takes-2026-10-31) · [Shared Moments Move Together (2026-11-26)](#shared-moments-move-together-2026-11-26)
 
-**Timeline and beat grid:** [Timeline](#timeline) · [Shared Timeline Axis (Phase 1.6)](#shared-timeline-axis-phase-16) · [Timeline Zoom & Scroll (Phase 2 polish)](#timeline-zoom--scroll-phase-2-polish) · [Beat Grid (2026-09-29)](#beat-grid-2026-09-29) · [Snapping Remembered as a Preference (2026-09-29)](#snapping-remembered-as-a-preference-2026-09-29) · [Getting Around the Timeline (2026-10-01)](#getting-around-the-timeline-2026-10-01) · [Beat Grid Input: Tap Along (2026-10-01)](#beat-grid-input-tap-along-2026-10-01) · [Tap-Along Refinements, Click to Seek, a Visible Pause (2026-10-01)](#tap-along-refinements-click-to-seek-a-visible-pause-2026-10-01) · [Click Track and Beat Matching (2026-10-24)](#click-track-and-beat-matching-2026-10-24) · [Numbering Hypermeter (2026-11-20)](#numbering-hypermeter-2026-11-20) · [The Bar Layer (2026-11-25)](#the-bar-layer-2026-11-25) · [Bars From Phrases, Phrases From Bars (2026-11-25)](#bars-from-phrases-phrases-from-bars-2026-11-25) · [The Tempo Lane (2026-11-25)](#the-tempo-lane-2026-11-25) · [Tempo Becomes Its Own Widget (2026-11-25)](#tempo-becomes-its-own-widget-2026-11-25) · [Normalize (2026-11-25)](#normalize-2026-11-25) · [The Tempo Widget, Settled (2026-11-25)](#the-tempo-widget-settled-2026-11-25) · [Widgets as Blocks (2026-11-25)](#widgets-as-blocks-2026-11-25) · [Segments, Not Form Diagram (2026-11-25)](#segments-not-form-diagram-2026-11-25) · [The Beat Grid From the Bars (2026-11-25)](#the-beat-grid-from-the-bars-2026-11-25) · [The Bars Menu Waits for the Bar Layer (2026-11-26)](#the-bars-menu-waits-for-the-bar-layer-2026-11-26) · [The Hypermeter Is Its Own Field (2026-11-26)](#the-hypermeter-is-its-own-field-2026-11-26) · [Tempo Gets a Tool Row (2026-11-26)](#tempo-gets-a-tool-row-2026-11-26) · [A Strip Under the Layer (2026-11-26)](#a-strip-under-the-layer-2026-11-26) · [Steady Between Ramps (2026-11-26)](#steady-between-ramps-2026-11-26) · [The Tempo Map (2026-11-26)](#the-tempo-map-2026-11-26) · [Re-Tapping Boundaries (2026-11-26)](#re-tapping-boundaries-2026-11-26) · [The Texture Widget Is Called Streams (2026-11-28)](#the-texture-widget-is-called-streams-2026-11-28) · [Streams, Designed (2026-11-29)](#streams-designed-2026-11-29) · [Streams, Built (2026-11-29)](#streams-built-2026-11-29) · [The Widget You're Editing (2026-11-29)](#the-widget-youre-editing-2026-11-29) · [Attached Stream Ends Follow (2026-11-29)](#attached-stream-ends-follow-2026-11-29)
+**Timeline and beat grid:** [Timeline](#timeline) · [Shared Timeline Axis (Phase 1.6)](#shared-timeline-axis-phase-16) · [Timeline Zoom & Scroll (Phase 2 polish)](#timeline-zoom--scroll-phase-2-polish) · [Beat Grid (2026-09-29)](#beat-grid-2026-09-29) · [Snapping Remembered as a Preference (2026-09-29)](#snapping-remembered-as-a-preference-2026-09-29) · [Getting Around the Timeline (2026-10-01)](#getting-around-the-timeline-2026-10-01) · [Beat Grid Input: Tap Along (2026-10-01)](#beat-grid-input-tap-along-2026-10-01) · [Tap-Along Refinements, Click to Seek, a Visible Pause (2026-10-01)](#tap-along-refinements-click-to-seek-a-visible-pause-2026-10-01) · [Click Track and Beat Matching (2026-10-24)](#click-track-and-beat-matching-2026-10-24) · [Numbering Hypermeter (2026-11-20)](#numbering-hypermeter-2026-11-20) · [The Bar Layer (2026-11-25)](#the-bar-layer-2026-11-25) · [Bars From Phrases, Phrases From Bars (2026-11-25)](#bars-from-phrases-phrases-from-bars-2026-11-25) · [The Tempo Lane (2026-11-25)](#the-tempo-lane-2026-11-25) · [Tempo Becomes Its Own Widget (2026-11-25)](#tempo-becomes-its-own-widget-2026-11-25) · [Normalize (2026-11-25)](#normalize-2026-11-25) · [The Tempo Widget, Settled (2026-11-25)](#the-tempo-widget-settled-2026-11-25) · [Widgets as Blocks (2026-11-25)](#widgets-as-blocks-2026-11-25) · [Segments, Not Form Diagram (2026-11-25)](#segments-not-form-diagram-2026-11-25) · [The Beat Grid From the Bars (2026-11-25)](#the-beat-grid-from-the-bars-2026-11-25) · [The Bars Menu Waits for the Bar Layer (2026-11-26)](#the-bars-menu-waits-for-the-bar-layer-2026-11-26) · [The Hypermeter Is Its Own Field (2026-11-26)](#the-hypermeter-is-its-own-field-2026-11-26) · [Tempo Gets a Tool Row (2026-11-26)](#tempo-gets-a-tool-row-2026-11-26) · [A Strip Under the Layer (2026-11-26)](#a-strip-under-the-layer-2026-11-26) · [Steady Between Ramps (2026-11-26)](#steady-between-ramps-2026-11-26) · [The Tempo Map (2026-11-26)](#the-tempo-map-2026-11-26) · [Re-Tapping Boundaries (2026-11-26)](#re-tapping-boundaries-2026-11-26) · [The Texture Widget Is Called Streams (2026-11-28)](#the-texture-widget-is-called-streams-2026-11-28) · [Streams, Designed (2026-11-29)](#streams-designed-2026-11-29) · [Streams, Built (2026-11-29)](#streams-built-2026-11-29) · [The Widget You're Editing (2026-11-29)](#the-widget-youre-editing-2026-11-29) · [Attached Stream Ends Follow (2026-11-29)](#attached-stream-ends-follow-2026-11-29) · [UI Pass After Streams (2026-11-29)](#ui-pass-after-streams-2026-11-29)
 
 **Point markers:** [Point Markers](#point-markers) · [Point Markers — Implementation (2026-07-03)](#point-markers--implementation-2026-07-03) · [Point Markers — Redesign (2026-07-04)](#point-markers--redesign-2026-07-04) · [Marker Band, Absent Events, and the Diagram Control Bar (2026-07-24, cont.)](#marker-band-absent-events-and-the-diagram-control-bar-2026-07-24-cont)
 
@@ -6919,4 +6920,38 @@ can't miss a code path.
 boundary; Streams follow Segments.
 lib/streams.ts (`followMoments`); documentStore (the wrapped `set`);
 `src/test/streams.test.ts`.
+
+---
+
+## UI Pass After Streams (2026-11-29)
+
+*A review the maintainer answered after Streams added a third block: 71
+controls were on screen with Segments and Streams open. Then: "the collapse
+of the names needs to be universal across widgets. Anything that is shared
+should be in a shared space."*
+
+**Decision.**
+- **What every block shares sits on the ruler under them.** The names'
+  collapse moves to the ruler's left cell, under the names column, and
+  collapses every block's names at once; zoom moves to the ruler's right end,
+  over the axis, so the ruler stays as wide as the blocks. The reading view's
+  bar above the diagram goes with them; it shows only the chips for layers
+  the reader hid.
+- **A block's tool row shows only while it is the widget being edited.** The
+  others show their name bar alone, so the tools on screen match the keys
+  that work.
+- **A block's bar keeps a hide icon and one ⋯** holding its settings (when it
+  has any), Move up, Move down and Remove, in place of four icons.
+- **Streams:** how finely prominence and depth are marked, and the guides'
+  layer, move to its ⋯; the tool row shows Prominence, Depth and Ramp only
+  with a span selected; the Inspector's keyframes become a list (Ramp and
+  Remove only). The count reads **Mark prominence and depth in** 3 steps, 5
+  steps or Other, with a number field; the maintainer turned down "Levels"
+  ("it needs to read what is actually being done").
+- **Kept:** Segments' Boundary B and Marker M buttons (rejected: they stay as
+  the keys' reminders). The guides start on.
+**Changes.** "Where Controls Live" (2026-11-26) put zoom and the collapse in
+the Segments bar; this moves them to the ruler.
+WorkArea (`BlockControls`, the ruler row); `components/EditingTag.tsx`;
+TempoBlock; StreamsBlock (`StreamsSettings`); StreamSpanPanel.
 

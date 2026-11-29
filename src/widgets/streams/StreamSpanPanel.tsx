@@ -1,7 +1,8 @@
 /**
  * StreamSpanPanel — the Inspector's content for a selected stream span
  * (widgets/streams.md §5): its label, its keyframes (time, prominence, depth,
- * ramp), whether an end was left short on purpose, a working note, and its
+ * ramp; values are set at the playhead with the keys or the tool row, so here
+ * they are a list, with only Ramp and Remove to change), whether an end was left short on purpose, a working note, and its
  * commentary, written in the one commentary editor above the diagram as a
  * Segments span's is ("One Commentary Editor").
  */
@@ -12,7 +13,7 @@ import { inputClass } from '@/components/Field'
 import { analysisLayers } from '@/lib/layers'
 import { slugsInUse } from '@/lib/slug'
 import { formatClock } from '@/lib/youtube'
-import { blockSteps, findStreamSpan, fromStep, labelStreamSpan, normalizeKeyframes, stepName, toStep, updateStreamSpan } from '@/lib/streams'
+import { blockSteps, findStreamSpan, labelStreamSpan, normalizeKeyframes, stepName, toStep, updateStreamSpan } from '@/lib/streams'
 import { blockForSpan } from '@/widgets/written-analysis/commentary'
 
 export function StreamSpanPanel({ spanId }: { spanId: string }) {
@@ -26,21 +27,6 @@ export function StreamSpanPanel({ spanId }: { spanId: string }) {
   const keys = normalizeKeyframes(span)
   const commentary = blockForSpan(doc, span.id)?.text ?? ''
   const edit = (fn: Parameters<typeof updateStreamSpan>[2]) => applyStreams((d) => updateStreamSpan(d, span.id, fn))
-  const stepSelect = (kind: 'prominence' | 'depth', i: number, value: number) => (
-    <select
-      aria-label={`${kind === 'prominence' ? 'Prominence' : 'Depth'} at keyframe ${i + 1}`}
-      className="rounded border border-border bg-transparent px-0.5 text-[12px]"
-      value={toStep(value, steps[kind])}
-      onChange={(e) => edit((s) => ({ ...s, keyframes: normalizeKeyframes(s).map((k, j) => (j === i ? { ...k, [kind]: fromStep(Number(e.target.value), steps[kind]) } : k)) }))}
-    >
-      {Array.from({ length: steps[kind] }, (_, n) => (
-        <option key={n} value={n}>
-          {stepName(kind, n, steps[kind])}
-        </option>
-      ))}
-    </select>
-  )
-
   return (
     <div className="flex flex-col gap-3 p-3 text-[13px]">
       <p className="text-xs text-muted-foreground">
@@ -78,8 +64,8 @@ export function StreamSpanPanel({ spanId }: { spanId: string }) {
             {keys.map((k, i) => (
               <tr key={`${k.time}-${i}`}>
                 <td className="tabular-nums">{formatClock(k.time)}</td>
-                <td>{stepSelect('prominence', i, k.prominence)}</td>
-                <td>{stepSelect('depth', i, k.depth)}</td>
+                <td>{stepName('prominence', toStep(k.prominence, steps.prominence), steps.prominence)}</td>
+                <td>{stepName('depth', toStep(k.depth, steps.depth), steps.depth)}</td>
                 <td>
                   <input
                     type="checkbox"
@@ -105,7 +91,7 @@ export function StreamSpanPanel({ spanId }: { spanId: string }) {
             ))}
           </tbody>
         </table>
-        <span className="text-[11px] text-muted-foreground">Add one: put the playhead in the span, then ↑/↓ or the tool row.</span>
+        <span className="text-[11px] text-muted-foreground">To set a value, put the playhead there and press ↑/↓ (Shift for depth), or use the tool row.</span>
       </div>
 
       <div className="flex flex-col gap-1">

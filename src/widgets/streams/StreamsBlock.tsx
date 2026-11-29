@@ -23,6 +23,7 @@ import { formatClock } from '@/lib/youtube'
 import { Playhead } from '@/components/Playhead'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { inputClass } from '@/components/Field'
+import { EditingTag } from '@/components/EditingTag'
 import {
   STREAM_LIBRARY,
   addGroup,
@@ -105,19 +106,6 @@ export function StreamsBlock({ headerWidth, reading, controls }: { headerWidth: 
   )
 }
 
-/** The tag a block shows while it is the widget being edited. */
-export function EditingTag() {
-  return (
-    <span
-      className="rounded px-1.5 text-[10px] font-semibold uppercase tracking-wide"
-      style={{ background: 'var(--ink-primary)', color: 'var(--canvas)', lineHeight: '16px' }}
-      title="This widget's keys work while you edit it. Click another block to edit that one."
-    >
-      Editing
-    </span>
-  )
-}
-
 // ── The tool row ──
 
 function ToolRow({ doc }: { doc: StrataDocument }) {
@@ -126,15 +114,11 @@ function ToolRow({ doc }: { doc: StrataDocument }) {
   const currentTime = useUIStore((s) => s.currentTime)
   const guides = useUIStore((s) => s.streamGuides)
   const setGuides = useUIStore((s) => s.setStreamGuides)
-  const guideId = useUIStore((s) => s.streamGuideLayerId)
-  const setGuideId = useUIStore((s) => s.setStreamGuideLayerId)
   const applyStreams = useDocumentStore((s) => s.applyStreams)
   const steps = blockSteps(doc)
   const hit = spanId ? findStreamSpan(doc, spanId) : null
   const t = hit ? Math.max(hit.span.startTime, Math.min(hit.span.endTime, currentTime)) : currentTime
   const now = hit ? valueAt(hit.span, t) : null
-  const formLayers = doc.layers.filter((l) => l.type === 'segmentation' && segmentSpans(l).length > 0)
-  const guideLayer = formLayers.find((l) => l.id === guideId) ?? defaultGuideLayer(doc)
 
   const setValue = (kind: 'prominence' | 'depth', i: number) => {
     if (!hit) return
@@ -151,11 +135,10 @@ function ToolRow({ doc }: { doc: StrataDocument }) {
           <button
             key={i}
             type="button"
-            disabled={!hit}
             onClick={() => setValue(kind, i)}
-            title={`${stepName(kind, i, steps[kind])}${hit ? ` at ${formatClock(t)}` : ': select a span first'}`}
+            title={`${stepName(kind, i, steps[kind])} at ${formatClock(t)}`}
             aria-pressed={on}
-            className="h-5 min-w-5 rounded border text-[10px] disabled:opacity-40"
+            className="h-5 min-w-5 rounded border text-[10px]"
             style={{ borderColor: on ? 'var(--ink-primary)' : 'var(--hairline)', background: on ? 'var(--ink-primary)' : 'transparent', color: on ? 'var(--canvas)' : 'var(--ink-primary)' }}
           >
             {i + 1}
@@ -165,68 +148,114 @@ function ToolRow({ doc }: { doc: StrataDocument }) {
     </span>
   )
 
+  // What the row offers follows what you're doing: with a span selected, its
+  // values at the playhead; without one, how to make one.
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b px-2 py-1" style={{ borderColor: 'var(--hairline)', background: 'var(--guide-faint)' }}>
       <AddStreamMenu doc={doc} />
-      {stepButtons('prominence')}
-      {stepButtons('depth')}
-      <button
-        type="button"
-        disabled={!hit}
-        className="rounded border px-1.5 text-[11px] disabled:opacity-40"
-        style={{ borderColor: 'var(--hairline)', lineHeight: '18px' }}
-        title="Ramp from the keyframe before the playhead to the next (R)"
-        onClick={() => {
-          if (!hit) return
-          const next = toggleRampAt(hit.span, t)
-          if (next) applyStreams((d) => updateStreamSpan(d, hit.span.id, () => next))
-          else useUIStore.getState().showToast('A ramp needs a later keyframe: set a value further on first', { undo: false })
-        }}
-      >
-        Ramp
-      </button>
-      <label className="flex items-center gap-1 text-[11px]" style={{ color: 'var(--ink-muted)' }} htmlFor="stream-steps">
-        Steps
-        <select
-          id="stream-steps"
-          className="rounded border bg-transparent px-1 text-[11px]"
-          style={{ borderColor: 'var(--hairline)', color: 'var(--ink-primary)' }}
-          value={steps.prominence === steps.depth && (steps.prominence === 3 || steps.prominence === 5) ? String(steps.prominence) : 'custom'}
-          onChange={(e) => {
-            const v = e.target.value === 'custom' ? clampSteps(Number(window.prompt?.('How many steps (2 to 11)?', '7') ?? 7) || 7) : Number(e.target.value)
-            applyStreams((d) => setStreamsBlock(d, { steps: { prominence: v, depth: v } }))
-          }}
-        >
-          <option value="3">3</option>
-          <option value="5">5</option>
-          <option value="custom">{steps.prominence !== 3 && steps.prominence !== 5 ? `${steps.prominence} (custom)` : 'Custom'}</option>
-        </select>
-      </label>
-      <span className="flex items-center gap-1 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
-        <label className="flex items-center gap-1" htmlFor="stream-guides">
-          <input id="stream-guides" type="checkbox" checked={guides} onChange={(e) => setGuides(e.target.checked)} />
-          Guides
-        </label>
-        {formLayers.length > 0 && (
-          <select
-            aria-label="Guides from"
-            className="max-w-32 rounded border bg-transparent px-1 text-[11px]"
-            style={{ borderColor: 'var(--hairline)', color: 'var(--ink-primary)' }}
-            value={guideLayer?.id ?? ''}
-            onChange={(e) => setGuideId(e.target.value)}
+      {pending !== null ? (
+        <span className="text-[11px]" style={{ color: 'var(--ink-primary)' }}>
+          ● From {formatClock(pending)}: press B where it stops
+        </span>
+      ) : hit ? (
+        <>
+          {stepButtons('prominence')}
+          {stepButtons('depth')}
+          <button
+            type="button"
+            className="rounded border px-1.5 text-[11px]"
+            style={{ borderColor: 'var(--hairline)', lineHeight: '18px' }}
+            title="Ramp from the keyframe before the playhead to the next (R)"
+            onClick={() => {
+              const next = toggleRampAt(hit.span, t)
+              if (next) applyStreams((d) => updateStreamSpan(d, hit.span.id, () => next))
+              else useUIStore.getState().showToast('A ramp needs a later keyframe: set a value further on first', { undo: false })
+            }}
           >
+            Ramp
+          </button>
+        </>
+      ) : (
+        <span className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+          Pick a stream, then press B where it starts and B where it stops, or drag in its row
+        </span>
+      )}
+      <label className="ml-auto flex items-center gap-1 text-[11px]" style={{ color: 'var(--ink-muted)' }} htmlFor="stream-guides">
+        <input id="stream-guides" type="checkbox" checked={guides} onChange={(e) => setGuides(e.target.checked)} />
+        Guides
+      </label>
+    </div>
+  )
+}
+
+/**
+ * Streams' settings, in its block ⋯ (docs/decisions.md, "UI Pass After
+ * Streams"): how finely prominence and depth are marked, and which Segments
+ * layer the guides come from. Set once per analysis, so not in the tool row.
+ */
+export function StreamsSettings() {
+  const doc = useDocumentStore((s) => s.document)
+  const applyStreams = useDocumentStore((s) => s.applyStreams)
+  const guideId = useUIStore((s) => s.streamGuideLayerId)
+  const setGuideId = useUIStore((s) => s.setStreamGuideLayerId)
+  const [custom, setCustom] = useState<number | null>(null)
+  if (!doc) return null
+  const steps = blockSteps(doc).prominence
+  const preset = steps === 3 || steps === 5
+  const formLayers = doc.layers.filter((l) => l.type === 'segmentation' && segmentSpans(l).length > 0)
+  const guideLayer = formLayers.find((l) => l.id === guideId) ?? defaultGuideLayer(doc)
+  const setSteps = (n: number) => applyStreams((d) => setStreamsBlock(d, { steps: { prominence: n, depth: n } }))
+  return (
+    <>
+      <label className="flex flex-col gap-0.5" htmlFor="stream-steps">
+        <span className="text-muted-foreground">Mark prominence and depth in</span>
+        <span className="flex items-center gap-1">
+          <select
+            id="stream-steps"
+            className={inputClass}
+            value={custom !== null || !preset ? 'custom' : String(steps)}
+            onChange={(e) => {
+              if (e.target.value === 'custom') setCustom(preset ? 7 : steps)
+              else {
+                setCustom(null)
+                setSteps(Number(e.target.value))
+              }
+            }}
+          >
+            <option value="3">3 steps</option>
+            <option value="5">5 steps</option>
+            <option value="custom">Other</option>
+          </select>
+          {(custom !== null || !preset) && (
+            <input
+              aria-label="How many steps"
+              type="number"
+              min={2}
+              max={11}
+              className={`${inputClass} w-14`}
+              value={custom ?? steps}
+              onChange={(e) => {
+                const n = clampSteps(Number(e.target.value) || 2)
+                setCustom(n)
+                setSteps(n)
+              }}
+            />
+          )}
+        </span>
+      </label>
+      {formLayers.length > 0 && (
+        <label className="flex flex-col gap-0.5" htmlFor="stream-guides-from">
+          <span className="text-muted-foreground">Guides come from</span>
+          <select id="stream-guides-from" className={inputClass} value={guideLayer?.id ?? ''} onChange={(e) => setGuideId(e.target.value)}>
             {formLayers.map((l) => (
               <option key={l.id} value={l.id}>
                 {l.label}
               </option>
             ))}
           </select>
-        )}
-      </span>
-      <span className="ml-auto text-[11px]" style={{ color: pending !== null ? 'var(--ink-primary)' : 'var(--ink-muted)' }}>
-        {pending !== null ? `● From ${formatClock(pending)}: press B where it stops` : 'Pick a stream, press B where it starts, B where it stops'}
-      </span>
-    </div>
+        </label>
+      )}
+    </>
   )
 }
 
