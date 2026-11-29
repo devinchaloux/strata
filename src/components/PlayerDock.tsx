@@ -11,6 +11,7 @@ import { extractVideoId, formatClock, isInputFocused } from '@/lib/youtube'
 import { pickAudioFile } from '@/lib/fileIO'
 import { setPlayerElement } from '@/lib/playerClearance'
 import { snapToActiveGrid } from '@/store/snap'
+import { handleStreamsKey } from '@/widgets/streams/keys'
 import { retapKey, retapTarget, retapTime } from '@/lib/retap'
 import { segmentSpans } from '@/lib/layers'
 import { fitTaps, sortedSegments } from '@/lib/beatGrid'
@@ -371,6 +372,8 @@ export function PlayerDock() {
       if (isInputFocused()) return
       const ui = useUIStore.getState()
       if (ui.playerStatus !== 'ready' || !ui.activeLayerId || ui.readingView) return
+      // R is Streams' while Streams is being edited (widgets/streams/keys.ts).
+      if (ui.activeWidget === 'streams') return
       e.preventDefault()
       const t = engineRef.current.now()
       const doc = useDocumentStore.getState().document
@@ -406,11 +409,25 @@ export function PlayerDock() {
       if (isInputFocused()) return
       const ui = useUIStore.getState()
       if (ui.playerStatus !== 'ready' || !ui.activeLayerId || ui.readingView) return
+      // B is Streams' while Streams is being edited (widgets/streams/keys.ts).
+      if (ui.activeWidget === 'streams') return
       e.preventDefault()
       const t = snapToActiveGrid(engineRef.current.now())
       // Shift+B ends the span under the playhead there instead of splitting it.
       if (e.shiftKey) useDocumentStore.getState().endSpanAt(ui.activeLayerId, t)
       else useDocumentStore.getState().placeBoundary(ui.activeLayerId, t)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
+
+  // Streams' keys, while Streams is the widget being edited: B to start and
+  // end a span, the arrows for prominence and depth, R for a ramp, Delete.
+  // Read with the player's own clock, as B is for Segments.
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      const ui = useUIStore.getState()
+      handleStreamsKey(e, () => (ui.playerStatus === 'ready' ? engineRef.current.now() : ui.currentTime))
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)

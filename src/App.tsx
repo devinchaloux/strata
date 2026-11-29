@@ -620,6 +620,9 @@ export default function App() {
       }
 
       const reading = useUIStore.getState().readingView
+      // While Streams is being edited, its keys (widgets/streams/keys.ts)
+      // take the arrows and Delete; Segments' selection isn't in play.
+      if (useUIStore.getState().activeWidget === 'streams' && (e.key.startsWith('Arrow') || e.key === 'Delete')) return
       if (!reading && navigateSpans(e)) return
 
       // Delete — remove the selected spans (or the selected marker), one undo
