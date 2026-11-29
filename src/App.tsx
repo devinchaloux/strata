@@ -1,4 +1,5 @@
 import { Toast } from '@/components/Toast'
+import { registerKeys } from '@/store/keyRouter'
 import { NamedMenu } from '@/components/NamedMenu'
 import { useCallback, useEffect, useRef, useState, useLayoutEffect } from 'react'
 import { useStore } from 'zustand'
@@ -687,8 +688,7 @@ export default function App() {
         else saveFile()
       }
     }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
+    return registerKeys('app', onKeyDown)
   }, [clearSelection, selectPointMarker, guardedNew, guardedOpen, saveFile, saveFileAs, saveTarget, saveToHost, setHelpOpen])
 
   return (

@@ -18,6 +18,7 @@
  * bars, or copies them, normalized, to a layer below.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { registerKeys } from '@/store/keyRouter'
 import { useDocumentStore } from '@/store/documentStore'
 import { useUIStore } from '@/store/uiStore'
 import { autoLogLambda, findFlats, normalizePlan, planFrom, rampsOffered, runTimes, LOG_LAMBDA_MAX, LOG_LAMBDA_MIN, type NormalizeMode } from '@/lib/normalize'
@@ -74,8 +75,7 @@ export function NormalizePanel({ spans, onClose }: { spans: Span[]; onClose: () 
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose()
     }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    return registerKeys('app', onKey)
   }, [onClose])
 
   const box = 'rounded border border-border px-2 py-0.5 text-xs'
