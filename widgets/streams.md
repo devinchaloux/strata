@@ -110,7 +110,10 @@ meaning; the schema, `src/types/strata.ts` and
 A stream's type and a span's type are vocabulary ids, like Segments' types,
 from a library of their own (`kind: 'stream'`) with the file's own terms
 alongside ("Sound Layers Come From a Shared List"). Typing a new one asks for
-its one-line definition ("A Definition for Your Own Types").
+its one-line definition ("A Definition for Your Own Types"). A term of the
+file's own can be renamed from any stream of that type, in its ⋯; the id
+stays, and streams still named after it follow ("Renaming Your Own Stream
+Terms").
 
 The built-in list is a music-theory decision and starts small, as the first
 vocabulary did. The first list, to review (§9), covers instruments across popular,

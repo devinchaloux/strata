@@ -185,6 +185,7 @@ aren't part of this repository.
 - [A layer can name its library (`Layer.library`).](decisions-archive.md#quick-entry-2026-10-02)
 - [Packs switch on in the Libraries dialog.](decisions-archive.md#the-libraries-dialog-2026-10-01)
 - [Adding a type of your own asks for a one-line definition, kept in its `description`; it can stay empty.](#a-definition-for-your-own-types-2026-11-28)
+- [A stream term of the file's own can be renamed from a stream's ⋯; its id stays, and streams still named after it follow.](#renaming-your-own-stream-terms-2026-11-29)
 - [Only released libraries are offered: the beta releases General, Pop/Rock, EDM and Form letters; a file's hidden terms still show.](#a-smaller-first-vocabulary-2026-11-28)
 
 **Commentary and lyrics**
@@ -297,7 +298,7 @@ By area, in the order the entries were made:
 
 **Point markers:** [Point Markers](decisions-archive.md#point-markers) · [Point Markers — Implementation (2026-07-03)](decisions-archive.md#point-markers--implementation-2026-07-03) · [Point Markers — Redesign (2026-07-04)](decisions-archive.md#point-markers--redesign-2026-07-04) · [Marker Band, Absent Events, and the Diagram Control Bar (2026-07-24, cont.)](decisions-archive.md#marker-band-absent-events-and-the-diagram-control-bar-2026-07-24-cont)
 
-**Vocabulary and types:** [Vocabulary](decisions-archive.md#vocabulary) · [UI Copy Pass & Point Marker Vocabulary (2026-07-24)](decisions-archive.md#ui-copy-pass--point-marker-vocabulary-2026-07-24) · [Vocabulary Libraries (2026-10-01)](decisions-archive.md#vocabulary-libraries-2026-10-01) · [A Span's Label Follows Its Type (2026-10-01)](decisions-archive.md#a-spans-label-follows-its-type-2026-10-01) · [Vocabulary Packs (2026-10-01)](decisions-archive.md#vocabulary-packs-2026-10-01) · [The Libraries Dialog (2026-10-01)](decisions-archive.md#the-libraries-dialog-2026-10-01) · [The Type Picker Follows the Layer (2026-10-01)](decisions-archive.md#the-type-picker-follows-the-layer-2026-10-01) · [Sound Layers Come From a Shared List (2026-10-01)](decisions-archive.md#sound-layers-come-from-a-shared-list-2026-10-01) · [A Smaller First Vocabulary (2026-11-28)](#a-smaller-first-vocabulary-2026-11-28) · [A Definition for Your Own Types (2026-11-28)](#a-definition-for-your-own-types-2026-11-28)
+**Vocabulary and types:** [Vocabulary](decisions-archive.md#vocabulary) · [UI Copy Pass & Point Marker Vocabulary (2026-07-24)](decisions-archive.md#ui-copy-pass--point-marker-vocabulary-2026-07-24) · [Vocabulary Libraries (2026-10-01)](decisions-archive.md#vocabulary-libraries-2026-10-01) · [A Span's Label Follows Its Type (2026-10-01)](decisions-archive.md#a-spans-label-follows-its-type-2026-10-01) · [Vocabulary Packs (2026-10-01)](decisions-archive.md#vocabulary-packs-2026-10-01) · [The Libraries Dialog (2026-10-01)](decisions-archive.md#the-libraries-dialog-2026-10-01) · [The Type Picker Follows the Layer (2026-10-01)](decisions-archive.md#the-type-picker-follows-the-layer-2026-10-01) · [Sound Layers Come From a Shared List (2026-10-01)](decisions-archive.md#sound-layers-come-from-a-shared-list-2026-10-01) · [A Smaller First Vocabulary (2026-11-28)](#a-smaller-first-vocabulary-2026-11-28) · [A Definition for Your Own Types (2026-11-28)](#a-definition-for-your-own-types-2026-11-28) · [Renaming Your Own Stream Terms (2026-11-29)](#renaming-your-own-stream-terms-2026-11-29)
 
 **Commentary and lyrics:** [Written Analysis Widget (2026-09-27)](decisions-archive.md#written-analysis-widget-2026-09-27) · [Commentary Links to Point Markers (2026-09-27)](decisions-archive.md#commentary-links-to-point-markers-2026-09-27) · [Commentary on a Stretch of Time (2026-09-27)](decisions-archive.md#commentary-on-a-stretch-of-time-2026-09-27) · [Hiding Commentary (2026-09-27)](decisions-archive.md#hiding-commentary-2026-09-27) · [The Commentary Stack (2026-10-01)](decisions-archive.md#the-commentary-stack-2026-10-01) · [Lyrics Stay in the File; Shared Views Leave Them Out by Default (2026-10-01)](decisions-archive.md#lyrics-stay-in-the-file-shared-views-leave-them-out-by-default-2026-10-01) · [Shared Links Treat Lyrics Like Any Other View (2026-10-03)](decisions-archive.md#shared-links-treat-lyrics-like-any-other-view-2026-10-03) · [Lyrics Show in the Editor (2026-10-24)](decisions-archive.md#lyrics-show-in-the-editor-2026-10-24) · [Fixes From a Real Analysis: Stray Type List, Bar Over the Inspector, Untitled Spans (2026-10-24)](decisions-archive.md#fixes-from-a-real-analysis-stray-type-list-bar-over-the-inspector-untitled-spans-2026-10-24) · [Commentary in Markdown, Edited in Place (2026-10-24)](decisions-archive.md#commentary-in-markdown-edited-in-place-2026-10-24) · [One Commentary Editor (2026-11-05)](#one-commentary-editor-2026-11-05)
 
@@ -2670,3 +2671,25 @@ they opened it to work on it. A reader following a shared link still lands
 on the reading view.
 
 `openShared` in App.tsx.
+
+---
+
+## Renaming Your Own Stream Terms (2026-11-29)
+
+*From the maintainer: he added "Synth Arp" as a stream of his own before
+noticing the built-in names capitalize only the first word, and had no way
+to change it.*
+
+**Decision.** A stream whose type is one of the file's own terms shows that
+term's name in its ⋯, under What it is, as a field: "This file's term,
+renamed everywhere". Changing it renames the term. Its id stays, since files,
+queries and links refer to the id, and every stream still named after the
+term takes the new name. A stream the analyst named otherwise keeps its
+name. Built-in terms can't be renamed, and the stream's own Name field is
+unchanged.
+
+**Why.** A term typed in a hurry shouldn't be fixed for good, and renaming
+each stream by hand would leave the term's old name in the file's list.
+
+`renameStreamTerm` in lib/streams.ts; the stream's ⋯ in StreamsBlock;
+`src/test/streams.test.ts`.

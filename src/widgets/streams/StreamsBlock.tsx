@@ -30,6 +30,7 @@ import {
   addGroup,
   addStream,
   addStreamSpan,
+  renameStreamTerm,
   blockSteps,
   clampSteps,
   defaultGuideLayer,
@@ -426,6 +427,7 @@ function StreamMenu({ doc, layer }: { doc: StrataDocument; layer: StreamsLayer }
   const [confirming, setConfirming] = useState(false)
   const groups = streamGroups(doc)
   const term = streamTerm(layer.data.type, doc.vocabulary.streamTypes)
+  const ownTerm = (doc.vocabulary.streamTypes ?? []).find((t) => t.id === layer.data.type)
   const cost = removalCost(doc, [layer.id])
   return (
     <Popover>
@@ -437,7 +439,7 @@ function StreamMenu({ doc, layer }: { doc: StrataDocument; layer: StreamsLayer }
       <PopoverContent align="start" className="flex w-64 flex-col gap-2 p-2 text-xs">
         <label className="flex flex-col gap-0.5" htmlFor={`stream-name-${layer.id}`}>
           <span className="text-muted-foreground">Name</span>
-          <input id={`stream-name-${layer.id}`} className={inputClass} defaultValue={layer.label} onBlur={(e) => e.target.value.trim() && e.target.value !== layer.label && applyStreams((d) => updateStream(d, layer.id, { label: e.target.value.trim() }))} />
+          <input key={layer.label} id={`stream-name-${layer.id}`} className={inputClass} defaultValue={layer.label} onBlur={(e) => e.target.value.trim() && e.target.value !== layer.label && applyStreams((d) => updateStream(d, layer.id, { label: e.target.value.trim() }))} />
         </label>
         <label className="flex flex-col gap-0.5" htmlFor={`stream-type-${layer.id}`}>
           <span className="text-muted-foreground">What it is</span>
@@ -469,6 +471,20 @@ function StreamMenu({ doc, layer }: { doc: StrataDocument; layer: StreamsLayer }
           </select>
           {term?.definition && <span className="text-muted-foreground">{term.definition}</span>}
         </label>
+        {ownTerm && (
+          // The file's own term can be renamed; its id stays, and streams still named after it follow.
+          <label className="flex flex-col gap-0.5" htmlFor={`stream-term-${layer.id}`}>
+            <span className="text-muted-foreground">This file’s term, renamed everywhere</span>
+            <input
+              key={ownTerm.label}
+              id={`stream-term-${layer.id}`}
+              className={inputClass}
+              defaultValue={ownTerm.label}
+              onBlur={(e) => applyStreams((d) => renameStreamTerm(d, ownTerm.id, e.target.value))}
+              onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+            />
+          </label>
+        )}
         <label className="flex flex-col gap-0.5" htmlFor={`stream-group-${layer.id}`}>
           <span className="text-muted-foreground">Group</span>
           <select id={`stream-group-${layer.id}`} className={inputClass} value={layer.data.group ?? ''} onChange={(e) => applyStreams((d) => updateStream(d, layer.id, { group: e.target.value || null }))}>

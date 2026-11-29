@@ -531,6 +531,25 @@ export function setStreamType(doc: StrataDocument, layerId: string, type: string
 }
 
 /**
+ * One of the file's own stream terms renamed: its label changes, its id stays
+ * (files and queries refer to the id), and every stream still named after it
+ * takes the new name. A stream the analyst named otherwise keeps its name.
+ * Built-in terms can't be renamed. docs/decisions.md, "Renaming Your Own
+ * Stream Terms".
+ */
+export function renameStreamTerm(doc: StrataDocument, termId: string, label: string): StrataDocument {
+  const own = doc.vocabulary.streamTypes ?? []
+  const term = own.find((t) => t.id === termId)
+  const text = label.trim()
+  if (!term || !text || text === term.label) return doc
+  let next: StrataDocument = { ...doc, vocabulary: { ...doc.vocabulary, streamTypes: own.map((t) => (t.id === termId ? { ...t, label: text } : t)) } }
+  for (const layer of streamLayers(doc)) {
+    if (layer.data.type === termId && layer.label === term.label) next = updateStream(next, layer.id, { label: text })
+  }
+  return next
+}
+
+/**
  * A stream moved to just above `targetId` in the drawing order, joining the
  * target's group. Display orders are renumbered so the streams keep the
  * order they show in.

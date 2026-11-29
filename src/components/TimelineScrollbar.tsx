@@ -19,7 +19,8 @@ import { useUIStore } from '@/store/uiStore'
 // that off, so the thumb doesn't hop back mid-drag (lib/timeline, followOffset).
 const holdFollow = () => useUIStore.getState().holdFollow(HAND_SCROLL_HOLD_MS)
 
-const SCROLLBAR_HEIGHT = 16 // px — track height (gutter)
+/** The track's height (its gutter), exported so what overlays the ruler stops above it. */
+export const SCROLLBAR_HEIGHT = 16 // px
 const THUMB_HEIGHT = 8 // px, the visible bar; the whole track height grabs it
 
 export function TimelineScrollbar({

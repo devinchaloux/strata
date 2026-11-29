@@ -40,6 +40,7 @@ import type { Layer, WidgetBlock } from '@/types/strata'
 import { usePhone } from '@/hooks/usePhone'
 import { LayerHeaders } from './workArea/LayerHeaders'
 import { ZoomControls } from './workArea/ZoomControls'
+import { SCROLLBAR_HEIGHT } from './TimelineScrollbar'
 import { WidgetTopBar } from './workArea/WidgetTopBar'
 import { BlockControls } from './workArea/BlockControls'
 import { WidgetStrip } from './workArea/WidgetStrip'
@@ -273,9 +274,10 @@ export function WorkArea() {
             setScrollOffset={timeline.setScrollOffset}
             grid={doc.beatGrid}
           />
+          {/* Over the ruler's labels only: the scrollbar's gutter below stays clear, so its thumb can reach the end. */}
           <div
-            className="absolute inset-y-0 right-0 flex items-center pl-2 pr-1"
-            style={{ background: 'linear-gradient(to right, transparent, var(--canvas) 12px)' }}
+            className="absolute right-0 top-0 flex items-center pl-2 pr-1"
+            style={{ bottom: SCROLLBAR_HEIGHT, background: 'linear-gradient(to right, transparent, var(--canvas) 12px)' }}
           >
             <ZoomControls {...zoomProps} />
           </div>

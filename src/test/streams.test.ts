@@ -30,6 +30,7 @@ import {
   normalizeKeyframes,
   orderedStreams,
   removeGroup,
+  renameStreamTerm,
   searchStreamTerms,
   setStreamsBlock,
   setValueAt,
@@ -395,5 +396,31 @@ describe('removing', () => {
     expect(after.layers.some((l) => l.type === 'streams')).toBe(false)
     const blocks = after.layers.flatMap((l) => (l.type === 'written-analysis' ? l.data.blocks : []))
     expect(blocks.map((b) => [b.text, b.anchor])).toEqual([['The riser.', { start: 10, end: 20 }]])
+  })
+})
+
+// Renaming the file's own term ("Renaming Your Own Stream Terms").
+describe('renameStreamTerm', () => {
+  function withOwn() {
+    const doc = makeDoc([])
+    const own = { ...doc, vocabulary: { ...doc.vocabulary, streamTypes: [{ id: 'synth-arp', label: 'Synth Arp', kind: 'span' as const }] } }
+    const a = addStream(own, { type: 'synth-arp', label: 'Synth Arp' })
+    const b = addStream(a.doc, { type: 'synth-arp', label: 'High arp' })
+    return { doc: b.doc, followId: a.layerId, namedId: b.layerId }
+  }
+  const label = (doc: StrataDocument, id: string) => doc.layers.find((l) => l.id === id)?.label
+
+  it('renames the term, keeps its id, and the streams still named after it follow', () => {
+    const { doc, followId, namedId } = withOwn()
+    const next = renameStreamTerm(doc, 'synth-arp', ' Synth arp ')
+    expect(next.vocabulary.streamTypes).toEqual([{ id: 'synth-arp', label: 'Synth arp', kind: 'span' }])
+    expect(label(next, followId)).toBe('Synth arp')
+    expect(label(next, namedId)).toBe('High arp')
+  })
+
+  it('leaves built-in terms and empty names alone', () => {
+    const { doc } = withOwn()
+    expect(renameStreamTerm(doc, 'riser', 'Rizer')).toBe(doc)
+    expect(renameStreamTerm(doc, 'synth-arp', '  ')).toBe(doc)
   })
 })
