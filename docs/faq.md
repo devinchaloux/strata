@@ -100,4 +100,4 @@ Strata is in beta, so the format may change. Each file records its format versio
 
 **How do I report a problem or suggest something?**
 
-Click **Report an issue** in the app, or open an issue on GitHub.
+Click **Send feedback** in the app's Help menu: it opens a message form, and you don't need an account. If you use GitHub, **Report an issue** opens an issue there.

@@ -18,6 +18,7 @@ import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { X } from 'lucide-react'
 import { useUIStore } from '@/store/uiStore'
 import { versionLabel } from '@/lib/version'
+import { feedbackUrl } from '@/lib/issues'
 
 const MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.userAgent)
 const MOD = MAC ? '⌘' : 'Ctrl'
@@ -194,13 +195,17 @@ export function HelpDialog({ open, onOpenChange }: { open: boolean; onOpenChange
 
               <p className="border-t border-border pt-4 text-xs text-muted-foreground">
                 Strata {versionLabel()}. Found a problem?{' '}
+                <a className="text-primary underline underline-offset-2" href={feedbackUrl()} target="_blank" rel="noreferrer">
+                  Send feedback
+                </a>
+                , or{' '}
                 <a
                   className="text-primary underline underline-offset-2"
                   href="https://github.com/devinchaloux/strata/issues"
                   target="_blank"
                   rel="noreferrer"
                 >
-                  Report it on GitHub
+                  report it on GitHub
                 </a>
                 .
               </p>

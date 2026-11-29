@@ -64,7 +64,7 @@ To learn the format, read [The Strata file, explained](schema/strata-schema-refe
 
 Strata is in beta. See the [Roadmap](docs/roadmap.md) for what comes next, including the energy contour and the Corpus Builder in version 2. The [FAQ](docs/faq.md) answers the questions analysts ask most.
 
-Found a problem, or have an idea? Click **Report an issue** in the app, or open an issue on GitHub.
+Found a problem, or have an idea? Click **Send feedback** in the app's Help menu (no account needed), or **Report an issue** to open one on GitHub.
 
 ## For developers
 

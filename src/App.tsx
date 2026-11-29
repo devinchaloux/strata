@@ -17,7 +17,7 @@ import { copySpans, pasteOnto } from '@/store/spanClipboard'
 import { LinkSourceDialog } from '@/components/LinkSourceDialog'
 import { ExportDialog } from '@/components/ExportDialog'
 import { LibrariesDialog } from '@/components/LibrariesDialog'
-import { reportIssueUrl } from '@/lib/issues'
+import { feedbackUrl, reportIssueUrl } from '@/lib/issues'
 import { ReadingHeader } from '@/components/ReadingHeader'
 import { ShareDialog } from '@/components/ShareDialog'
 import { fetchSharedAnalysis, srcParam } from '@/lib/shareLink'
@@ -842,8 +842,13 @@ export default function App() {
             items={[
               { name: 'How Strata works', hint: 'The guide and every shortcut.', shortcut: '?', onSelect: () => setHelpOpen(true) },
               {
+                name: 'Send feedback',
+                hint: 'Tell us what worked and what didn’t. No account needed.',
+                onSelect: () => window.open(feedbackUrl(), '_blank', 'noreferrer'),
+              },
+              {
                 name: 'Report an issue',
-                hint: 'Report a bug or suggest an idea, on GitHub.',
+                hint: 'Report a bug or suggest an idea on GitHub, if you have an account.',
                 onSelect: () => window.open(reportIssueUrl(), '_blank', 'noreferrer'),
               },
             ]}
