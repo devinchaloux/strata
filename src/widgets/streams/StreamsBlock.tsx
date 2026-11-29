@@ -1,0 +1,644 @@
+/**
+ * StreamsBlock — the Streams widget's block (widgets/streams.md): a framed
+ * card on the shared timeline, one row per stream, grouped when the analyst
+ * groups them. Each span is drawn by the shared figure (./figure.tsx):
+ * thickness is prominence, colour strength is depth.
+ *
+ * A click anywhere in the block makes Streams the widget being edited: its
+ * frame takes a strong outline and an Editing tag, and its keys work
+ * (./keys.ts). While editing, a tool row holds Add stream, the prominence and
+ * depth steps for the selected span, Ramp, the step count and the guides; a
+ * drag in an empty stretch of a row draws a span, a drag on a span's end
+ * moves it (onto a moment, when near one; Alt keeps it free), and an amber
+ * mark on an end near a moment offers to move it there or leave it short.
+ */
+import { useMemo, useRef, useState, type ReactNode } from 'react'
+import { ChevronDown, ChevronRight, MoreHorizontal, Plus } from 'lucide-react'
+import { useDocumentStore } from '@/store/documentStore'
+import { useUIStore } from '@/store/uiStore'
+import { computePps, scrollableWidth } from '@/lib/timeline'
+import { segmentSpans } from '@/lib/layers'
+import { slugify } from '@/lib/slug'
+import { formatClock } from '@/lib/youtube'
+import { Playhead } from '@/components/Playhead'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { inputClass } from '@/components/Field'
+import {
+  STREAM_LIBRARY,
+  addGroup,
+  addStream,
+  addStreamSpan,
+  blockSteps,
+  clampSteps,
+  defaultGuideLayer,
+  findStreamSpan,
+  fromStep,
+  isAttached,
+  moments,
+  moveStreamEnd,
+  nearMoment,
+  removeGroup,
+  removeStream,
+  searchStreamTerms,
+  setStreamsBlock,
+  setValueAt,
+  snapToMoment,
+  stepName,
+  streamGroups,
+  streamTerm,
+  toStep,
+  toggleRampAt,
+  updateGroup,
+  updateStream,
+  updateStreamSpan,
+  valueAt,
+} from '@/lib/streams'
+import { StreamsFigure, type SpanMark } from './figure'
+import { STREAM_GROUP_H, STREAM_ROW_GAP, STREAM_ROW_H, streamsLayout, type StreamsRow } from './theme'
+import type { StrataDocument, StreamSpan, StreamsLayer, VocabTerm } from '@/types/strata'
+
+const TOP_BAR_HEIGHT = 24
+const SNAP_PX = 6
+
+export function StreamsBlock({ headerWidth, reading, controls }: { headerWidth: number; reading: boolean; controls?: ReactNode }) {
+  const doc = useDocumentStore((s) => s.document)
+  const active = useUIStore((s) => s.activeWidget === 'streams') && !reading
+  const setActiveWidget = useUIStore((s) => s.setActiveWidget)
+  const [folded, setFolded] = useState<Set<string>>(new Set())
+  if (!doc) return null
+  const { rows, height } = streamsLayout(doc, folded)
+  const toggleFold = (id: string) => setFolded((f) => (f.has(id) ? new Set([...f].filter((x) => x !== id)) : new Set([...f, id])))
+
+  return (
+    <div
+      data-keeps-selection
+      data-touch-pan
+      className="relative shrink-0 overflow-hidden rounded-md bg-(--canvas)"
+      style={{ marginBottom: 4 }}
+      onPointerDownCapture={() => !reading && setActiveWidget('streams')}
+    >
+      <div className="flex items-center gap-1.5 border-b pl-2 pr-2" style={{ height: TOP_BAR_HEIGHT, borderColor: 'var(--hairline)' }}>
+        <span className="text-[12px] font-medium" style={{ color: 'var(--ink-primary)' }}>
+          Streams
+        </span>
+        {active && <EditingTag />}
+        <div className="ml-auto flex items-center gap-0.5">{controls}</div>
+      </div>
+      {!reading && active && <ToolRow doc={doc} />}
+      {rows.length === 0 ? (
+        <p className="px-2 py-2 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+          {reading ? 'No streams yet.' : 'Add a stream above: an instrument, an effect or a melody.'}
+        </p>
+      ) : (
+        <div className="flex w-full">
+          <RowHeaders doc={doc} rows={rows} height={height} width={headerWidth} reading={reading} onFold={toggleFold} />
+          <StreamsCanvas doc={doc} rows={rows} height={height} reading={reading} />
+        </div>
+      )}
+      {/* The frame: strong while this is the widget being edited. */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 rounded-md"
+        style={{ border: active ? '2px solid var(--ink-primary)' : '1px solid var(--ruler)' }}
+      />
+    </div>
+  )
+}
+
+/** The tag a block shows while it is the widget being edited. */
+export function EditingTag() {
+  return (
+    <span
+      className="rounded px-1.5 text-[10px] font-semibold uppercase tracking-wide"
+      style={{ background: 'var(--ink-primary)', color: 'var(--canvas)', lineHeight: '16px' }}
+      title="This widget's keys work while you edit it. Click another block to edit that one."
+    >
+      Editing
+    </span>
+  )
+}
+
+// ── The tool row ──
+
+function ToolRow({ doc }: { doc: StrataDocument }) {
+  const spanId = useUIStore((s) => s.streamSpanId)
+  const pending = useUIStore((s) => s.streamPendingStart)
+  const currentTime = useUIStore((s) => s.currentTime)
+  const guides = useUIStore((s) => s.streamGuides)
+  const setGuides = useUIStore((s) => s.setStreamGuides)
+  const guideId = useUIStore((s) => s.streamGuideLayerId)
+  const setGuideId = useUIStore((s) => s.setStreamGuideLayerId)
+  const applyStreams = useDocumentStore((s) => s.applyStreams)
+  const steps = blockSteps(doc)
+  const hit = spanId ? findStreamSpan(doc, spanId) : null
+  const t = hit ? Math.max(hit.span.startTime, Math.min(hit.span.endTime, currentTime)) : currentTime
+  const now = hit ? valueAt(hit.span, t) : null
+  const formLayers = doc.layers.filter((l) => l.type === 'segmentation' && segmentSpans(l).length > 0)
+  const guideLayer = formLayers.find((l) => l.id === guideId) ?? defaultGuideLayer(doc)
+
+  const setValue = (kind: 'prominence' | 'depth', i: number) => {
+    if (!hit) return
+    applyStreams((d) => updateStreamSpan(d, hit.span.id, (s) => setValueAt(s, t, { [kind]: fromStep(i, steps[kind]) })))
+  }
+  const stepButtons = (kind: 'prominence' | 'depth') => (
+    <span className="flex items-center gap-0.5" role="group" aria-label={kind === 'prominence' ? 'Prominence' : 'Depth'}>
+      <span className="mr-0.5 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+        {kind === 'prominence' ? 'Prominence' : 'Depth'}
+      </span>
+      {Array.from({ length: steps[kind] }, (_, i) => {
+        const on = now ? toStep(now[kind], steps[kind]) === i : false
+        return (
+          <button
+            key={i}
+            type="button"
+            disabled={!hit}
+            onClick={() => setValue(kind, i)}
+            title={`${stepName(kind, i, steps[kind])}${hit ? ` at ${formatClock(t)}` : ': select a span first'}`}
+            aria-pressed={on}
+            className="h-5 min-w-5 rounded border text-[10px] disabled:opacity-40"
+            style={{ borderColor: on ? 'var(--ink-primary)' : 'var(--hairline)', background: on ? 'var(--ink-primary)' : 'transparent', color: on ? 'var(--canvas)' : 'var(--ink-primary)' }}
+          >
+            {i + 1}
+          </button>
+        )
+      })}
+    </span>
+  )
+
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b px-2 py-1" style={{ borderColor: 'var(--hairline)', background: 'var(--guide-faint)' }}>
+      <AddStreamMenu doc={doc} />
+      {stepButtons('prominence')}
+      {stepButtons('depth')}
+      <button
+        type="button"
+        disabled={!hit}
+        className="rounded border px-1.5 text-[11px] disabled:opacity-40"
+        style={{ borderColor: 'var(--hairline)', lineHeight: '18px' }}
+        title="Ramp from the keyframe before the playhead to the next (R)"
+        onClick={() => {
+          if (!hit) return
+          const next = toggleRampAt(hit.span, t)
+          if (next) applyStreams((d) => updateStreamSpan(d, hit.span.id, () => next))
+          else useUIStore.getState().showToast('A ramp needs a later keyframe: set a value further on first', { undo: false })
+        }}
+      >
+        Ramp
+      </button>
+      <label className="flex items-center gap-1 text-[11px]" style={{ color: 'var(--ink-muted)' }} htmlFor="stream-steps">
+        Steps
+        <select
+          id="stream-steps"
+          className="rounded border bg-transparent px-1 text-[11px]"
+          style={{ borderColor: 'var(--hairline)', color: 'var(--ink-primary)' }}
+          value={steps.prominence === steps.depth && (steps.prominence === 3 || steps.prominence === 5) ? String(steps.prominence) : 'custom'}
+          onChange={(e) => {
+            const v = e.target.value === 'custom' ? clampSteps(Number(window.prompt?.('How many steps (2 to 11)?', '7') ?? 7) || 7) : Number(e.target.value)
+            applyStreams((d) => setStreamsBlock(d, { steps: { prominence: v, depth: v } }))
+          }}
+        >
+          <option value="3">3</option>
+          <option value="5">5</option>
+          <option value="custom">{steps.prominence !== 3 && steps.prominence !== 5 ? `${steps.prominence} (custom)` : 'Custom'}</option>
+        </select>
+      </label>
+      <span className="flex items-center gap-1 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+        <label className="flex items-center gap-1" htmlFor="stream-guides">
+          <input id="stream-guides" type="checkbox" checked={guides} onChange={(e) => setGuides(e.target.checked)} />
+          Guides
+        </label>
+        {formLayers.length > 0 && (
+          <select
+            aria-label="Guides from"
+            className="max-w-32 rounded border bg-transparent px-1 text-[11px]"
+            style={{ borderColor: 'var(--hairline)', color: 'var(--ink-primary)' }}
+            value={guideLayer?.id ?? ''}
+            onChange={(e) => setGuideId(e.target.value)}
+          >
+            {formLayers.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.label}
+              </option>
+            ))}
+          </select>
+        )}
+      </span>
+      <span className="ml-auto text-[11px]" style={{ color: pending !== null ? 'var(--ink-primary)' : 'var(--ink-muted)' }}>
+        {pending !== null ? `● From ${formatClock(pending)}: press B where it stops` : 'Pick a stream, press B where it starts, B where it stops'}
+      </span>
+    </div>
+  )
+}
+
+/** Add stream: the built-in names by family, the file's own, or a new one with a one-line definition. */
+function AddStreamMenu({ doc }: { doc: StrataDocument }) {
+  const applyStreams = useDocumentStore((s) => s.applyStreams)
+  const selectStream = useUIStore((s) => s.selectStream)
+  const [open, setOpen] = useState(false)
+  const [query, setQuery] = useState('')
+  const [definition, setDefinition] = useState('')
+  const own = doc.vocabulary.streamTypes ?? []
+  const hits = searchStreamTerms(query, own)
+  const newId = slugify(query)
+  const isNew = !!newId && !streamTerm(newId, own)
+
+  const add = (type: string | null, label: string, ownTerm?: VocabTerm) => {
+    let made: string | null = null
+    applyStreams((d) => {
+      const withTerm = ownTerm ? { ...d, vocabulary: { ...d.vocabulary, streamTypes: [...(d.vocabulary.streamTypes ?? []), ownTerm] } } : d
+      const r = addStream(withTerm, { type, label })
+      made = r.layerId
+      return r.doc
+    })
+    if (made) selectStream(made, null)
+    setOpen(false)
+    setQuery('')
+    setDefinition('')
+  }
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button type="button" className="flex items-center gap-0.5 rounded border px-1.5 text-[11px]" style={{ borderColor: 'var(--hairline)', lineHeight: '18px', color: 'var(--ink-primary)' }}>
+          <Plus size={11} /> Stream
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="flex w-72 flex-col gap-1 p-2 text-xs">
+        <input
+          autoFocus
+          aria-label="Search stream names"
+          className={inputClass}
+          placeholder="Kick, Pad, Riser, or a name of your own"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+        <div className="max-h-64 overflow-y-auto" role="listbox" aria-label="Stream names">
+          {(query ? [{ group: 'Matches', terms: hits }] : [...STREAM_LIBRARY.map((g) => ({ group: g.group, terms: g.terms })), ...(own.length ? [{ group: 'This file', terms: own.map((o) => ({ id: o.id, label: o.label })) }] : [])]).map((g) => (
+            <div key={g.group}>
+              <div className="px-1 pt-1.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">{g.group}</div>
+              <div className="flex flex-wrap gap-1 px-1 py-0.5">
+                {g.terms.map((term) => (
+                  <button key={term.id} type="button" role="option" aria-selected={false} className="rounded border border-border px-1.5 py-0.5 hover:bg-accent" onClick={() => add(term.id, term.label)}>
+                    {term.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+        {isNew && (
+          <form
+            className="flex flex-col gap-1 border-t border-border pt-1.5"
+            onSubmit={(e) => {
+              e.preventDefault()
+              const text = definition.trim()
+              add(newId, query.trim(), { id: newId, label: query.trim(), kind: 'span', ...(text ? { description: text } : {}) })
+            }}
+          >
+            <label htmlFor="new-stream-definition" className="font-medium text-foreground">
+              Add “{query.trim()}”. What is it?
+            </label>
+            <input id="new-stream-definition" className={inputClass} placeholder="One line, optional" value={definition} onChange={(e) => setDefinition(e.target.value)} />
+            <button type="submit" className="self-end rounded border border-border px-2 py-0.5 font-medium hover:bg-accent">
+              Add stream
+            </button>
+          </form>
+        )}
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+// ── The header column ──
+
+function RowHeaders({ doc, rows, height, width, reading, onFold }: { doc: StrataDocument; rows: StreamsRow[]; height: number; width: number; reading: boolean; onFold: (id: string) => void }) {
+  const selected = useUIStore((s) => s.streamLayerId)
+  const selectStream = useUIStore((s) => s.selectStream)
+  const narrow = width <= 60
+  return (
+    <div className="relative shrink-0 border-r" style={{ width, height, borderColor: 'var(--hairline)' }}>
+      {rows.map((row) =>
+        row.kind === 'group' ? (
+          <div key={row.group.id} className="absolute left-0 right-0 flex items-center gap-1 pl-1 pr-1" style={{ top: row.y, height: STREAM_GROUP_H }}>
+            <span aria-hidden className="absolute left-0 rounded-sm" style={{ top: 4, width: 3, height: STREAM_GROUP_H - 4 + (row.folded ? 0 : row.count * (STREAM_ROW_H + STREAM_ROW_GAP)), background: row.group.color }} />
+            <button type="button" className="ml-1 flex min-w-0 items-center gap-0.5 text-[10px] font-semibold uppercase tracking-wide" style={{ color: 'var(--ink-muted)' }} onClick={() => onFold(row.group.id)} aria-expanded={!row.folded} title={row.folded ? `Show ${row.group.label}` : `Fold ${row.group.label}`}>
+              {row.folded ? <ChevronRight size={11} /> : <ChevronDown size={11} />}
+              {!narrow && <span className="truncate">{row.group.label}</span>}
+            </button>
+            {!reading && !narrow && <GroupMenu doc={doc} groupId={row.group.id} />}
+          </div>
+        ) : (
+          <div
+            key={row.layer.id}
+            className="absolute left-0 right-0 flex items-center justify-between gap-1 pr-1"
+            style={{ top: row.y, height: STREAM_ROW_H, paddingLeft: row.indent ? 14 : 8, background: !reading && selected === row.layer.id ? 'var(--guide-faint)' : undefined }}
+          >
+            <button type="button" className="min-w-0 truncate text-left text-[12px]" style={{ color: 'var(--ink-primary)', fontWeight: !reading && selected === row.layer.id ? 600 : 400 }} title={row.layer.label} onClick={() => !reading && selectStream(row.layer.id, null)}>
+              {narrow ? '' : row.layer.label}
+            </button>
+            {!reading && !narrow && <StreamMenu doc={doc} layer={row.layer} />}
+          </div>
+        ),
+      )}
+    </div>
+  )
+}
+
+/** A stream's ⋯: its name, what it is, its group, and removing it. */
+function StreamMenu({ doc, layer }: { doc: StrataDocument; layer: StreamsLayer }) {
+  const applyStreams = useDocumentStore((s) => s.applyStreams)
+  const [newGroup, setNewGroup] = useState('')
+  const [confirming, setConfirming] = useState(false)
+  const groups = streamGroups(doc)
+  const term = streamTerm(layer.data.type, doc.vocabulary.streamTypes)
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <button type="button" className="rounded p-0.5 hover:bg-accent" style={{ color: 'var(--ink-muted)' }} aria-label={`${layer.label} settings`} title="Settings">
+          <MoreHorizontal size={13} />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="flex w-64 flex-col gap-2 p-2 text-xs">
+        <label className="flex flex-col gap-0.5" htmlFor={`stream-name-${layer.id}`}>
+          <span className="text-muted-foreground">Name</span>
+          <input id={`stream-name-${layer.id}`} className={inputClass} defaultValue={layer.label} onBlur={(e) => e.target.value.trim() && e.target.value !== layer.label && applyStreams((d) => updateStream(d, layer.id, { label: e.target.value.trim() }))} />
+        </label>
+        <p className="text-muted-foreground">
+          {term ? `A ${term.label.toLowerCase()} stream${term.definition ? `: ${term.definition}` : ''}.` : 'No stream type: add one from + Stream to compare it across files.'}
+        </p>
+        <label className="flex flex-col gap-0.5" htmlFor={`stream-group-${layer.id}`}>
+          <span className="text-muted-foreground">Group</span>
+          <select id={`stream-group-${layer.id}`} className={inputClass} value={layer.data.group ?? ''} onChange={(e) => applyStreams((d) => updateStream(d, layer.id, { group: e.target.value || null }))}>
+            <option value="">None</option>
+            {groups.map((g) => (
+              <option key={g.id} value={g.id}>
+                {g.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <form
+          className="flex gap-1"
+          onSubmit={(e) => {
+            e.preventDefault()
+            const label = newGroup.trim()
+            if (!label) return
+            const color = term?.color ?? '#0f766e'
+            applyStreams((d) => {
+              const r = addGroup(d, label, color)
+              return updateStream(r.doc, layer.id, { group: r.groupId })
+            })
+            setNewGroup('')
+          }}
+        >
+          <input aria-label="New group" className={inputClass} placeholder="New group" value={newGroup} onChange={(e) => setNewGroup(e.target.value)} />
+          <button type="submit" className="rounded border border-border px-2 hover:bg-accent">
+            Add
+          </button>
+        </form>
+        {confirming ? (
+          <span className="flex items-center gap-1">
+            Remove {layer.label} and its spans?
+            <button type="button" className="rounded px-1 hover:bg-accent" style={{ color: 'hsl(var(--destructive))' }} onClick={() => applyStreams((d) => removeStream(d, layer.id))}>
+              Remove
+            </button>
+            <button type="button" className="rounded px-1 hover:bg-accent" onClick={() => setConfirming(false)}>
+              Keep
+            </button>
+          </span>
+        ) : (
+          <button type="button" className="self-start rounded px-1 hover:bg-accent" style={{ color: 'hsl(var(--destructive))' }} onClick={() => setConfirming(true)}>
+            Remove stream
+          </button>
+        )}
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+/** A group's ⋯: its name, its colour, and removing it (its streams stay). */
+function GroupMenu({ doc, groupId }: { doc: StrataDocument; groupId: string }) {
+  const applyStreams = useDocumentStore((s) => s.applyStreams)
+  const g = streamGroups(doc).find((x) => x.id === groupId)
+  if (!g) return null
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <button type="button" className="ml-auto rounded p-0.5 hover:bg-accent" style={{ color: 'var(--ink-muted)' }} aria-label={`${g.label} settings`} title="Group settings">
+          <MoreHorizontal size={13} />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="flex w-60 flex-col gap-2 p-2 text-xs">
+        <label className="flex flex-col gap-0.5" htmlFor={`group-name-${g.id}`}>
+          <span className="text-muted-foreground">Name</span>
+          <input id={`group-name-${g.id}`} className={inputClass} defaultValue={g.label} onBlur={(e) => e.target.value.trim() && applyStreams((d) => updateGroup(d, g.id, { label: e.target.value.trim() }))} />
+        </label>
+        <label className="flex items-center gap-2" htmlFor={`group-color-${g.id}`}>
+          <span className="text-muted-foreground">Colour family</span>
+          <input id={`group-color-${g.id}`} type="color" value={g.color} onChange={(e) => applyStreams((d) => updateGroup(d, g.id, { color: e.target.value }))} />
+        </label>
+        <button type="button" className="self-start rounded px-1 hover:bg-accent" style={{ color: 'hsl(var(--destructive))' }} onClick={() => applyStreams((d) => removeGroup(d, g.id))}>
+          Remove group (its streams stay)
+        </button>
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+// ── The canvas ──
+
+type Drag =
+  | { kind: 'end'; spanId: string; end: 'start' | 'end'; t: number }
+  | { kind: 'draw'; layerId: string; from: number; t: number }
+
+function StreamsCanvas({ doc, rows, height, reading }: { doc: StrataDocument; rows: StreamsRow[]; height: number; reading: boolean }) {
+  const zoom = useUIStore((s) => s.zoom)
+  const scrollOffset = useUIStore((s) => s.scrollOffset)
+  const viewportWidth = useUIStore((s) => s.viewportWidth)
+  const spanId = useUIStore((s) => s.streamSpanId)
+  const active = useUIStore((s) => s.activeWidget === 'streams') && !reading
+  const guidesOn = useUIStore((s) => s.streamGuides)
+  const guideId = useUIStore((s) => s.streamGuideLayerId)
+  const selectStream = useUIStore((s) => s.selectStream)
+  const applyStreams = useDocumentStore((s) => s.applyStreams)
+  const ref = useRef<HTMLDivElement>(null)
+  const [drag, setDrag] = useState<Drag | null>(null)
+  const [nearMenu, setNearMenu] = useState<{ spanId: string; end: 'start' | 'end'; moment: number; x: number; y: number } | null>(null)
+  const pps = computePps(zoom)
+  const width = Math.max(scrollableWidth(doc.duration, zoom), viewportWidth)
+
+  const guideLayer = doc.layers.find((l) => l.id === guideId && l.type === 'segmentation') ?? defaultGuideLayer(doc)
+  const guideTimes = useMemo(
+    () => (guideLayer ? [...new Set(segmentSpans(guideLayer).flatMap((s) => [s.startTime, s.endTime]))] : []),
+    [guideLayer],
+  )
+  const showGuides = guidesOn && !reading
+
+  // While dragging, draw the document as it would be after the drop.
+  const shown = useMemo(() => {
+    if (!drag) return { doc, rows }
+    let d = doc
+    if (drag.kind === 'end') d = moveStreamEnd(doc, drag.spanId, drag.end, drag.t)
+    else {
+      const made = addStreamSpan(doc, drag.layerId, drag.from, drag.t)
+      if (made) d = made.doc
+    }
+    // Same rows and places; each stream as it would be. A row the drop would
+    // open (an overlap) appears when it lands.
+    const byId = new Map(d.layers.map((l) => [l.id, l]))
+    return { doc: d, rows: rows.map((r) => (r.kind === 'stream' ? { ...r, layer: (byId.get(r.layer.id) as StreamsLayer | undefined) ?? r.layer } : r)) }
+  }, [doc, rows, drag])
+
+  // Attached dots and near misses, while editing only.
+  const marks = useMemo(() => {
+    if (!active) return undefined
+    const out = new Map<string, SpanMark>()
+    for (const row of shown.rows) {
+      if (row.kind !== 'stream') continue
+      for (const s of row.layer.data.spans) {
+        const at = moments(shown.doc, s.id)
+        const attached = (['start', 'end'] as const).filter((e) => isAttached(e === 'start' ? s.startTime : s.endTime, at))
+        const near = (['start', 'end'] as const)
+          .filter((e) => !(e === 'start' ? s.startApart : s.endApart))
+          .map((e) => ({ end: e, moment: nearMoment(e === 'start' ? s.startTime : s.endTime, at) }))
+          .filter((n): n is { end: 'start' | 'end'; moment: number } => n.moment !== null)
+        out.set(s.id, { attached, near })
+      }
+    }
+    return out
+  }, [active, shown])
+
+  const timeAt = (clientX: number) => {
+    const rect = ref.current?.getBoundingClientRect()
+    return rect ? Math.max(0, Math.min(doc.duration, (clientX - rect.left + scrollOffset) / pps)) : 0
+  }
+  const snapped = (t: number, alt: boolean, exceptId?: string) => {
+    if (alt) return t
+    const targets = showGuides ? [...guideTimes, ...moments(doc, exceptId)] : moments(doc, exceptId)
+    return snapToMoment(t, targets, SNAP_PX / pps)
+  }
+
+  const onSpanPointerDown = (e: React.PointerEvent, layerId: string, span: StreamSpan, part: 'body' | 'start' | 'end') => {
+    if (reading) return
+    e.stopPropagation()
+    selectStream(layerId, span.id)
+    if (part === 'body') return
+    ;(e.target as Element).setPointerCapture?.(e.pointerId)
+    setDrag({ kind: 'end', spanId: span.id, end: part, t: part === 'start' ? span.startTime : span.endTime })
+  }
+
+  const onRowPointerDown = (e: React.PointerEvent) => {
+    if (reading || e.button !== 0) return
+    const rect = ref.current?.getBoundingClientRect()
+    if (!rect) return
+    const y = e.clientY - rect.top
+    const row = rows.find((r) => r.kind === 'stream' && y >= r.y && y < r.y + STREAM_ROW_H)
+    if (!row || row.kind !== 'stream') return
+    selectStream(row.layer.id, null)
+    const t = snapped(timeAt(e.clientX), e.altKey)
+    ;(e.currentTarget as Element).setPointerCapture?.(e.pointerId)
+    setDrag({ kind: 'draw', layerId: row.layer.id, from: t, t })
+  }
+
+  const onPointerMove = (e: React.PointerEvent) => {
+    if (!drag) return
+    const t = snapped(timeAt(e.clientX), e.altKey, drag.kind === 'end' ? drag.spanId : undefined)
+    setDrag({ ...drag, t })
+  }
+
+  const onPointerUp = () => {
+    if (!drag) return
+    const d = drag
+    setDrag(null)
+    if (d.kind === 'end') {
+      applyStreams((doc0) => moveStreamEnd(doc0, d.spanId, d.end, d.t))
+      return
+    }
+    // A click without a drag only selects the stream.
+    if (Math.abs(d.t - d.from) * pps < 4) return
+    let placed: { layerId: string; spanId: string } | null = null
+    applyStreams((doc0) => {
+      const made = addStreamSpan(doc0, d.layerId, d.from, d.t, blockSteps(doc0).prominence)
+      if (!made) return null
+      placed = made
+      return made.doc
+    })
+    const p = placed as { layerId: string; spanId: string } | null
+    if (p) {
+      selectStream(p.layerId, p.spanId)
+      if (p.layerId !== d.layerId) useUIStore.getState().showToast('It overlapped, so it went on a new row')
+    }
+  }
+
+  return (
+    <div
+      ref={ref}
+      className="relative min-w-0 flex-1 overflow-hidden"
+      style={{ height }}
+      onPointerDown={onRowPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={() => setDrag(null)}
+    >
+      <svg style={{ position: 'absolute', top: 0, left: -scrollOffset, width, height, display: 'block' }}>
+        {showGuides &&
+          guideTimes.map((t) => (
+            <line key={t} x1={t * pps} x2={t * pps} y1={0} y2={height} stroke="var(--ink-faint)" strokeOpacity={0.5} strokeDasharray="2 3" pointerEvents="none" />
+          ))}
+        <StreamsFigure
+          rows={shown.rows}
+          pps={pps}
+          idPrefix="streams-edit"
+          selectedSpanId={reading ? null : spanId}
+          marks={marks}
+          onSpanPointerDown={reading ? undefined : onSpanPointerDown}
+          onNearMiss={(e, sid, end, moment) => {
+            e.stopPropagation()
+            const rect = ref.current?.getBoundingClientRect()
+            // Kept inside the canvas: the menu is about 170 px wide.
+            if (rect) setNearMenu({ spanId: sid, end, moment, x: Math.max(0, Math.min(e.clientX - rect.left, rect.width - 170)), y: e.clientY - rect.top })
+          }}
+          hairline="var(--hairline)"
+          ink="var(--ink-primary)"
+        />
+      </svg>
+      <Playhead height={height} opacity={0.5} />
+      {nearMenu && (
+        <div
+          role="menu"
+          className="absolute z-10 flex flex-col rounded border bg-popover p-1 text-[12px] shadow-md"
+          style={{ left: nearMenu.x, top: nearMenu.y + 6, borderColor: 'var(--hairline)' }}
+          onPointerDown={(e) => e.stopPropagation()}
+        >
+          <button
+            role="menuitem"
+            type="button"
+            className="rounded px-2 py-1 text-left hover:bg-accent"
+            onClick={() => {
+              const m = nearMenu
+              applyStreams((d) => moveStreamEnd(d, m.spanId, m.end, m.moment))
+              setNearMenu(null)
+            }}
+          >
+            Move onto the line
+          </button>
+          <button
+            role="menuitem"
+            type="button"
+            className="rounded px-2 py-1 text-left hover:bg-accent"
+            onClick={() => {
+              const m = nearMenu
+              applyStreams((d) => updateStreamSpan(d, m.spanId, (s) => ({ ...s, ...(m.end === 'start' ? { startApart: true } : { endApart: true }) })))
+              setNearMenu(null)
+            }}
+          >
+            Leave it short
+          </button>
+          <button role="menuitem" type="button" className="rounded px-2 py-1 text-left text-muted-foreground hover:bg-accent" onClick={() => setNearMenu(null)}>
+            Cancel
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}

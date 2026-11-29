@@ -324,10 +324,11 @@ export interface StackRow {
 /**
  * Every level at once for a moment: in each visible form layer from the top of
  * the stack down (rotation → section → phrase), the span covering `t`, with
- * its commentary, then each stream whose span at `t` has commentary. Layers
+ * its commentary, then each stream whose span at `t` has commentary (or is
+ * `editingSpanId`, whose commentary is being written). Layers
  * with nothing at `t` are skipped.
  */
-export function stackAt(doc: StrataDocument, t: number): StackRow[] {
+export function stackAt(doc: StrataDocument, t: number, editingSpanId?: string): StackRow[] {
   const visibleBlocks = allBlocks(doc).filter(({ layer }) => layer.visibility)
   const blockOf = (id: string) => visibleBlocks.find(({ block: b }) => 'spanId' in b.anchor && b.anchor.spanId === id)?.block
   const form = doc.layers
@@ -346,7 +347,7 @@ export function stackAt(doc: StrataDocument, t: number): StackRow[] {
     .flatMap((layer) => {
       const span: Span | undefined = (layer.type === 'streams' ? layer.data.spans : []).find((s) => t >= s.startTime && t < s.endTime)
       const block = span ? blockOf(span.id) : undefined
-      return span && block ? [{ layer, span, block }] : []
+      return span && (block || span.id === editingSpanId) ? [{ layer, span, block }] : []
     })
   return [...form, ...streams]
 }

@@ -15,6 +15,7 @@ import { PanelRightClose, PanelRightOpen, X } from 'lucide-react'
 import { useUIStore } from '@/store/uiStore'
 import { MetadataPanel } from './MetadataPanel'
 import { PointMarkerPanel } from './PointMarkerPanel'
+import { StreamSpanPanel } from '@/widgets/streams/StreamSpanPanel'
 
 const PANEL_WIDTH = 288
 const RAIL_WIDTH = 32
@@ -25,8 +26,12 @@ export function Inspector({ collapsed, onToggle }: { collapsed: boolean; onToggl
   const clearSelection = useUIStore((s) => s.clearSelection)
   const selectPointMarker = useUIStore((s) => s.selectPointMarker)
   const hasMarkerSelection = selectedMarkerId !== null
-  const hasSelection = count > 0 || hasMarkerSelection
-  const title = hasMarkerSelection
+  // A stream span, while Streams is the widget being edited.
+  const streamSpanId = useUIStore((s) => (s.activeWidget === 'streams' ? s.streamSpanId : null))
+  const hasSelection = count > 0 || hasMarkerSelection || !!streamSpanId
+  const title = streamSpanId
+    ? 'Stream span'
+    : hasMarkerSelection
     ? 'Marker'
     : count === 0
       ? 'Inspector'
@@ -93,7 +98,9 @@ export function Inspector({ collapsed, onToggle }: { collapsed: boolean; onToggl
 
       {/* Contextual content — owns the scroll so it can be arbitrarily long. */}
       <div className="min-h-0 flex-1 overflow-y-auto">
-        {hasMarkerSelection ? (
+        {streamSpanId ? (
+          <StreamSpanPanel key={streamSpanId} spanId={streamSpanId} />
+        ) : hasMarkerSelection ? (
           <PointMarkerPanel />
         ) : hasSelection ? (
           <MetadataPanel />

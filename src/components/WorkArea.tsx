@@ -31,6 +31,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import { TempoBlock } from '@/widgets/tempo/TempoBlock'
+import { EditingTag, StreamsBlock } from '@/widgets/streams/StreamsBlock'
 import { BarsMenu } from '@/components/BarsMenu'
 import { NormalizeMode } from '@/components/NormalizePanel'
 import { MENU_TRIGGER } from '@/lib/toolRow'
@@ -522,12 +523,15 @@ function WidgetTopBar({
   hidden,
   zoom,
   blockControls,
+  editing,
 }: {
   collapsed: boolean
   onToggleCollapsed: () => void
   hidden: Layer[]
   zoom: ZoomControlProps
   blockControls?: ReactNode
+  /** Segments is the widget being edited, with another block on screen to tell it from. */
+  editing?: boolean
 }) {
   const updateLayer = useDocumentStore((s) => s.updateLayer)
   // Two rows (docs/decisions.md, "Where Controls Live"): the block's name and
@@ -548,6 +552,7 @@ function WidgetTopBar({
       <span className="mr-1 text-[12px] font-medium" style={{ color: 'var(--ink-primary)' }}>
         Segments
       </span>
+      {editing && <EditingTag />}
 
       {hidden.length > 0 && (
         <div className="flex items-center gap-1 overflow-hidden">
@@ -649,12 +654,14 @@ function BlockControls({ type, index, count }: { type: BlockType; index: number;
 function WidgetStrip({ blocks, zoom }: { blocks: WidgetBlock[]; zoom: ZoomControlProps | null }) {
   const setWidgetHidden = useDocumentStore((s) => s.setWidgetHidden)
   const addTempoWidget = useDocumentStore((s) => s.addTempoWidget)
+  const addStreamsWidget = useDocumentStore((s) => s.addStreamsWidget)
   const hasBars = useDocumentStore((s) => !!s.document?.layers.some((l) => l.role === 'bars' && l.type === 'segmentation'))
   const [open, setOpen] = useState(false)
   const [note, setNote] = useState<string | null>(null)
   const hidden = blocks.filter((w) => w.hidden && w.type in WIDGET_NAMES)
   const canAddTempo = !blocks.some((w) => w.type === 'tempo')
-  if (!hidden.length && !canAddTempo && !zoom) return null
+  const canAddStreams = !blocks.some((w) => w.type === 'streams')
+  if (!hidden.length && !canAddTempo && !canAddStreams && !zoom) return null
   const offer = canAddTempo ? <TempoOffer /> : null
   const chip = 'flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] hover:bg-accent'
   return (
@@ -666,7 +673,7 @@ function WidgetStrip({ blocks, zoom }: { blocks: WidgetBlock[]; zoom: ZoomContro
           {WIDGET_NAMES[w.type]}
         </button>
       ))}
-      {canAddTempo && (
+      {(canAddTempo || canAddStreams) && (
         <Popover open={open} onOpenChange={setOpen}>
           <PopoverTrigger asChild>
             <button className={chip} title="Add another kind of analysis on the same timeline.">
@@ -675,6 +682,22 @@ function WidgetStrip({ blocks, zoom }: { blocks: WidgetBlock[]; zoom: ZoomContro
             </button>
           </PopoverTrigger>
           <PopoverContent align="start" className="flex w-72 flex-col gap-1 p-2 text-[13px]">
+            {canAddStreams && (
+              <button
+                className="flex flex-col items-start rounded px-2 py-1.5 text-left hover:bg-accent"
+                onClick={() => {
+                  const id = addStreamsWidget()
+                  if (id) useUIStore.getState().selectStream(id, null)
+                  setOpen(false)
+                }}
+              >
+                <span style={{ color: 'var(--ink-primary)' }}>Streams</span>
+                <span className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+                  What sounds when: instruments, effects and melodies, with how prominent and how close each is.
+                </span>
+              </button>
+            )}
+            {canAddTempo && (
             <button
               className="flex flex-col items-start rounded px-2 py-1.5 text-left hover:bg-accent disabled:opacity-50 disabled:hover:bg-transparent"
               disabled={!hasBars}
@@ -688,6 +711,7 @@ function WidgetStrip({ blocks, zoom }: { blocks: WidgetBlock[]; zoom: ZoomContro
                 {hasBars ? 'See each bar’s tempo, read from the bar layer.' : 'Turn on Bar layer in a layer’s ⋯ menu first.'}
               </span>
             </button>
+            )}
             {note && <p className="px-2 text-[11px]" style={{ color: 'var(--ink-muted)' }}>{note}</p>}
           </PopoverContent>
         </Popover>
@@ -821,6 +845,9 @@ export function WorkArea() {
   const embed = useUIStore((s) => s.embed)
   // Layers the reader hid in the reading view (the file's visibility is untouched).
   const readingHidden = useUIStore((s) => s.readingHiddenLayers)
+  // The widget being edited (docs/decisions.md, "The Widget You're Editing").
+  const activeWidget = useUIStore((s) => s.activeWidget)
+  const setActiveWidget = useUIStore((s) => s.setActiveWidget)
   const phoneReading = usePhone() && reading && !embed
   if (!doc) return null
 
@@ -841,13 +868,24 @@ export function WorkArea() {
   const blocks = widgetBlocks(doc)
   const segmentsAt = blocks.findIndex((w) => w.type === 'segmentation')
   const segmentsHidden = !!blocks[segmentsAt]?.hidden
+  // Which block is being edited shows only when there is more than one to tell apart.
+  const shownBlocks = blocks.filter((w) => !w.hidden && (w.type === 'segmentation' || doc.layers.some((l) => l.type === w.type)))
+  const segmentsEditing = !reading && activeWidget === 'segmentation' && shownBlocks.length > 1
   const renderBlock = (w: WidgetBlock, i: number) =>
     w.type === 'tempo' && !w.hidden ? (
-      <TempoBlock
-        key="tempo"
+      <div key="tempo" className="contents" onPointerDownCapture={() => !reading && setActiveWidget('tempo')}>
+        <TempoBlock
+          headerWidth={headerWidth}
+          reading={reading}
+          controls={reading ? undefined : <BlockControls type="tempo" index={i} count={blocks.length} />}
+        />
+      </div>
+    ) : w.type === 'streams' && !w.hidden ? (
+      <StreamsBlock
+        key="streams"
         headerWidth={headerWidth}
         reading={reading}
-        controls={reading ? undefined : <BlockControls type="tempo" index={i} count={blocks.length} />}
+        controls={reading ? undefined : <BlockControls type="streams" index={i} count={blocks.length} />}
       />
     ) : null
 
@@ -923,6 +961,7 @@ export function WorkArea() {
         data-keeps-selection
         className={`relative shrink-0 overflow-hidden rounded-md bg-(--canvas) ${segmentsHidden ? 'hidden' : ''}`}
         style={{ marginBottom: 4 }}
+        onPointerDownCapture={() => !reading && setActiveWidget('segmentation')}
       >
         {/* Editing controls are off while reading. The reading view keeps
             zoom, so a reader can look closely at a passage and fit the whole
@@ -934,6 +973,7 @@ export function WorkArea() {
             hidden={hidden}
             zoom={zoomProps}
             blockControls={<BlockControls type="segmentation" index={segmentsAt} count={blocks.length} />}
+            editing={segmentsEditing}
           />
         )}
         {/* Reading (and an embed) keeps two controls: the layer names'
@@ -979,10 +1019,11 @@ export function WorkArea() {
             <SegmentLayers layers={visible} />
           </div>
         </div>
+        {/* The frame: strong while Segments is the widget being edited. */}
         <div
           aria-hidden
           className="pointer-events-none absolute inset-0 rounded-md"
-          style={{ border: '1px solid var(--ruler)' }}
+          style={{ border: segmentsEditing ? '2px solid var(--ink-primary)' : '1px solid var(--ruler)' }}
         />
       </div>
 

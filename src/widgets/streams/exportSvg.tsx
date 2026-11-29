@@ -1,0 +1,63 @@
+/**
+ * The Streams block's part of an exported figure: the chosen streams, each
+ * drawn as the editor draws it (./figure.tsx) in literal colours, with the
+ * stream and group names written at the left edge on a white tab, as the
+ * tempo part writes its scale. ../exportFigure.tsx puts it with the others.
+ */
+import { StreamsFigure } from './figure'
+import { streamsLayout } from './theme'
+import type { FigurePart } from '../segmentation/exportSvg'
+import type { StrataDocument } from '@/types/strata'
+
+const LABEL_COLOR = '#334155'
+const GROUP_COLOR = '#64748b'
+
+const escapeXml = (s: string) =>
+  s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
+
+function tab(text: string, y: number, color: string, weight = 400): string {
+  const w = text.length * 5.8 + 6
+  return (
+    `<rect x="0" y="${y}" width="${w}" height="13" fill="#ffffff" fill-opacity="0.85"/>` +
+    `<text x="3" y="${y + 10}" font-size="10" font-weight="${weight}" fill="${color}">${escapeXml(text)}</text>`
+  )
+}
+
+/** The chosen streams (by default the visible ones) for [start, end] at `width` px, in range coordinates. Null when none has a span in the range. */
+export async function streamsFigurePart(
+  doc: StrataDocument,
+  opts: { start: number; end: number; width: number; layerIds?: string[] },
+): Promise<FigurePart | null> {
+  const { renderToStaticMarkup } = await import('react-dom/server')
+  const pps = opts.width / (opts.end - opts.start)
+  const chosen = opts.layerIds
+  const shown: StrataDocument = {
+    ...doc,
+    layers: doc.layers.map((l) =>
+      l.type === 'streams' ? { ...l, visibility: chosen ? chosen.includes(l.id) : l.visibility } : l,
+    ),
+  }
+  const inRange = (l: { data: { spans: Array<{ startTime: number; endTime: number }> } }) =>
+    l.data.spans.some((s) => s.endTime > opts.start && s.startTime < opts.end)
+  const { rows: all } = streamsLayout(shown)
+  // Streams with nothing in the range are left out, and so is a group left empty.
+  const streams = all.filter((r) => r.kind === 'stream' && inRange(r.layer))
+  if (!streams.length) return null
+  let y = 0
+  const rows = all
+    .filter((r) => (r.kind === 'stream' ? streams.includes(r) : streams.some((s) => s.kind === 'stream' && s.layer.data.group === r.group.id)))
+    .map((r) => {
+      const placed = { ...r, y }
+      y += r.kind === 'group' ? 22 : 28
+      return placed
+    })
+  const figure = renderToStaticMarkup(
+    <g transform={`translate(${-opts.start * pps}, 0)`}>
+      <StreamsFigure rows={rows} pps={pps} idPrefix="streams-export" />
+    </g>,
+  )
+  const labels = rows
+    .map((r) => (r.kind === 'group' ? tab(r.group.label.toUpperCase(), r.y + 5, GROUP_COLOR, 600) : tab(r.layer.label, r.y + 1, LABEL_COLOR)))
+    .join('')
+  return { markup: figure + labels, height: y }
+}
