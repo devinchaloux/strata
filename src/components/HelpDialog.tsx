@@ -19,6 +19,7 @@ import { X } from 'lucide-react'
 import { useUIStore } from '@/store/uiStore'
 import { versionLabel } from '@/lib/version'
 import { feedbackUrl } from '@/lib/issues'
+import { LATEST } from '@/lib/releases'
 
 const MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.userAgent)
 const MOD = MAC ? '⌘' : 'Ctrl'
@@ -155,6 +156,27 @@ export function HelpDialog({ open, onOpenChange }: { open: boolean; onOpenChange
             </header>
 
             <div className="mx-auto flex max-w-5xl flex-col gap-10 px-4 py-8 sm:px-8">
+              <section aria-labelledby="whats-new">
+                <h2 id="whats-new" className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  What’s new in {LATEST.version}
+                </h2>
+                <ul className="grid max-w-3xl gap-1.5 text-sm text-muted-foreground">
+                  {LATEST.notes.map((note) => (
+                    <li key={note} className="flex gap-2.5 leading-relaxed">
+                      <span className="text-primary" aria-hidden>•</span>
+                      <span>{note}</span>
+                    </li>
+                  ))}
+                </ul>
+                <p className="mt-2 text-xs text-muted-foreground">
+                  Earlier releases are in the{' '}
+                  <a className="text-primary underline underline-offset-2" href="https://github.com/devinchaloux/strata/blob/main/CHANGELOG.md" target="_blank" rel="noreferrer">
+                    changelog
+                  </a>
+                  .
+                </p>
+              </section>
+
               <section>
                 <h2 className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Step by step</h2>
                 <ol className="grid gap-x-10 gap-y-3 text-sm lg:grid-cols-2">

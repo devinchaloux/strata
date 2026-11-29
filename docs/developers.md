@@ -11,7 +11,7 @@ npm ci           # install exactly what package-lock.json pins
 npm run dev      # start the dev server at http://localhost:5173
 npm run lint     # ESLint
 npm run test:run # the Vitest suite, once
-npm run test:e2e # browser tests of the main gestures (local only)
+npm run test:e2e # browser tests of the main gestures (CI runs them on app PRs)
 npm run build    # typecheck + production build
 ```
 
@@ -29,6 +29,36 @@ The browser tests use Playwright's Chromium. On a new machine, install it once w
 - **Write commit messages as Conventional Commits:** `feat(schema): …`, `fix(editor): …`.
 
 [`CLAUDE.md`](../CLAUDE.md) sets out the same workflow. It doubles as the instructions for Claude Code.
+
+## Releasing
+
+`main` is live: merging a pull request into it ships to everyone at
+strata.devinchaloux.com within a minute or two. A tab that's already open
+keeps its version until it reloads. So a change that people will notice
+waits for the next release, and a release goes out like this:
+
+1. **Gather what ships.** Merge the pull requests that belong together.
+   Each has been tried on its own Vercel preview.
+2. **Check the gates.** CI is green on each pull request: lint, tests and
+   build, plus the browser tests when the app changed.
+3. **If the file format changed:** bump `FILE_FORMAT_VERSION` with a
+   migration and its test (`src/lib/migrations.ts`). Add a file saved by the
+   new build to `src/test/compat/`. Every earlier sample must still open:
+   never edit one to make a test pass.
+4. **Bump the version and write the notes.** Raise `version` in
+   `package.json`, then add the release at the top of `src/lib/releases.ts`
+   and `CHANGELOG.md`, the same notes in both. Write each note as what an
+   analyst can do now, in a sentence. A test fails if the three disagree.
+   Help shows the notes, and the Help menu gets a dot until they're read.
+5. **Merge the release pull request**, then open the live site and try the
+   thing you changed. Open a file saved before the release, too.
+6. **If something's wrong, roll back first.** On Vercel, open the Strata
+   project's Deployments, pick the last good production deployment and
+   choose Instant Rollback. Then fix it on a branch.
+
+People can tell you what went wrong from Help → Send feedback, or from
+**Send this error to us** on the error screen. Either one carries the
+version and browser.
 
 ## Opening Strata from another page or tool
 

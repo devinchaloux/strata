@@ -2,6 +2,7 @@ import { segmentSpans } from '@/lib/layers'
 import { describe, it, expect } from 'vitest'
 import { parseStrataFile, createEmptyDocument } from '@/lib/fileIO'
 import { FILE_FORMAT_VERSION } from '@/lib/migrations'
+import { APP_VERSION } from '@/lib/version'
 import type { StrataDocument } from '@/types/strata'
 
 // ---------------------------------------------------------------------------
@@ -117,7 +118,8 @@ describe('createEmptyDocument', () => {
     expect(doc.layers).toHaveLength(1)
     expect(doc.layers[0]).toMatchObject({ type: 'segmentation', label: 'Form', data: { spans: [] } })
     expect(doc.fileFormatVersion).toBe(FILE_FORMAT_VERSION)
-    expect(doc.strataVersion).toBe('0.1.0')
+    // The version of the build that made it, whichever release that is.
+    expect(doc.strataVersion).toBe(APP_VERSION)
   })
 
   it('is parseable after serialization', () => {
