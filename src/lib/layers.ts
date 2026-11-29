@@ -10,6 +10,15 @@ export function segmentSpans(layer: Layer): Span[] {
   return layer.type === 'segmentation' ? layer.data.spans : []
 }
 
+/**
+ * Every span commentary can attach to: Segments' spans and stream spans
+ * (a StreamSpan's fields are a subset of Span's). Commentary anchors and
+ * [[slug]] links reach both (widgets/streams.md §5.7).
+ */
+export function anchorSpans(doc: StrataDocument): Span[] {
+  return doc.layers.flatMap((l): Span[] => (l.type === 'segmentation' ? l.data.spans : l.type === 'streams' ? l.data.spans : []))
+}
+
 /** The document's written-analysis layers. */
 export function analysisLayers(doc: StrataDocument): WrittenAnalysisLayer[] {
   return doc.layers.filter((l): l is WrittenAnalysisLayer => l.type === 'written-analysis')

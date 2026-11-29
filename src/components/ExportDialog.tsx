@@ -33,8 +33,8 @@ import { allBlocks, commentarySectionsHtml, commentaryToHtml, commentaryToMarkdo
 import type { BlockType, StrataDocument } from '@/types/strata'
 
 /** A file name's ending for each widget saved alone. */
-const FILE_PART: Record<BlockType, string> = { segmentation: 'segmentation', tempo: 'tempo' }
-const WIDGET_LABEL: Record<BlockType, string> = { segmentation: 'Segments', tempo: 'Tempo' }
+const FILE_PART: Record<BlockType, string> = { segmentation: 'segmentation', tempo: 'tempo', streams: 'streams' }
+const WIDGET_LABEL: Record<BlockType, string> = { segmentation: 'Segments', tempo: 'Tempo', streams: 'Streams' }
 
 type RangeMode = 'all' | 'selection' | 'custom'
 

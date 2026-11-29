@@ -1,9 +1,12 @@
 # Streams Widget
 *Widget type: `"streams"` | draft spec | November 2026*
 
-> **Not built.** This spec is the design, for the maintainer's approval
-> before any code. Recorded in `docs/decisions.md`, "The Texture Widget Is
-> Called Streams" and "Streams, Designed". Open questions are in §9.
+> **Built** 2026-11-29 (first version). Code: `src/lib/streams.ts` (the
+> pure rules: terms, steps, moments, overlaps), `src/widgets/streams/`
+> (the block, its rows, figure and export part), the store's stream
+> actions. `docs/decisions.md`, "The Texture Widget Is Called Streams",
+> "Streams, Designed" and "The Widget You're Editing". Open questions are in
+> §9; what the first version leaves out is in §8.
 
 A widget that shows **what is sounding**: one row per stream (a kick, a
 synth bass, a lead vocal, a riser, a melody), on while it sounds, drawn as
@@ -110,16 +113,22 @@ alongside ("Sound Layers Come From a Shared List"). Typing a new one asks for
 its one-line definition ("A Definition for Your Own Types").
 
 The built-in list is a music-theory decision and starts small, as the first
-vocabulary did. A proposal to review (§9):
+vocabulary did. The first list, to review (§9), covers instruments across popular,
+electronic and orchestral music, so a stream can be named before the analyst
+needs a term of their own:
 
 | Group | Terms |
 |---|---|
-| Drums | Kick, Snare, Hi-hat, Cymbal, Claps, Percussion |
-| Bass | Bass, Synth bass, Sub-bass |
-| Synths | Lead, Arpeggio, Pad, Pluck, Stab, Drone |
-| Keys and strings | Piano, Keys, Strings, Guitar |
-| Voice | Lead vocal, Backing vocals, Vocal chop |
-| Effects | Riser, Downlifter, Sweep, Impact, Siren, Noise, Snare roll, Filter sweep |
+| Drums and percussion | Kick, Snare, Hi-hat, Ride, Crash, Toms, Claps, Snaps, Shaker, Tambourine, Congas, Bongos, Timpani, Drum kit, Percussion, Drum loop |
+| Bass | Bass, Electric bass, Double bass, Synth bass, Sub-bass, 808 |
+| Synths | Lead synth, Arpeggio, Pad, Pluck, Stab, Supersaw, Drone, Synth |
+| Keyboards | Piano, Electric piano, Organ, Harpsichord, Keys |
+| Guitars | Electric guitar, Acoustic guitar, Lead guitar, Rhythm guitar, Banjo, Mandolin |
+| Strings | Violin, Viola, Cello, Strings, Harp, Pizzicato strings |
+| Brass | Trumpet, Trombone, Horn, Tuba, Brass section |
+| Woodwinds | Flute, Clarinet, Oboe, Bassoon, Saxophone, Woodwinds |
+| Voice | Lead vocal, Backing vocals, Harmony vocal, Choir, Rap vocal, Spoken word, Vocal chop |
+| Effects and production | Riser, Downlifter, Sweep, Impact, Siren, Noise, Snare roll, Filter sweep, Reverse, Sample, Field recording |
 
 ## 4. Drawing
 
@@ -128,8 +137,8 @@ timeline.
 
 - **Thickness is prominence.** A silent stretch has no bar; a foreground one
   is the thickest.
-- **Colour strength is depth.** Front is the group's full colour; back is a
-  pale tint of it.
+- **Colour strength is depth:** heard distance, dry and close against wet
+  and far. Front is the group's full colour; back is a pale tint of it.
 - **Both read at once.** A loud part far back is thick and pale; a quiet part
   up front is thin and dark.
 - **A ramp tapers** (thickness) and **fades** (colour) across its stretch. A
@@ -137,9 +146,12 @@ timeline.
 - **Groups** (optional): a heading row with a fold arrow, and a coloured bar
   down the left of its rows. Each group is one colour family; its streams
   take shades of it. Colours can be changed per group.
-- **Guides** (a switch, off by default, remembered per viewer): faint dashed
-  lines from one chosen Segments layer's boundaries down through the
-  streams. While on, a stream's ends snap to them.
+- **Guides** (a switch, remembered per viewer): faint dashed lines from one
+  Segments layer's boundaries down through the streams, with a menu beside
+  the switch to change the layer in one click. It starts on the layer whose
+  spans are nearest phrase length, about 8 to 30 seconds: bars are finer than
+  quick entry needs, and sections coarser. While on, a stream's ends snap to
+  them.
 - **While editing only:** a dot on each end attached to a moment, and the
   near-miss mark (§5.3).
 
@@ -183,27 +195,47 @@ Segments uses. Its menu offers:
 
 ### 5.4 Prominence and depth
 
-Select a span (or several), place the playhead, and use the block's tool
-row (as Tempo has one): **Prominence** and **Depth**, each a row of step
-buttons, set the value at the playhead, adding a keyframe there if there is
-none, and **Ramp** turns on a ramp from the keyframe before the playhead to
-the next. The Inspector lists the keyframes (time, prominence, depth, ramp),
-editable by typing.
+Select a span, place the playhead, and use the block's tool row or its keys
+(§5.6): each sets the value at the playhead, adding a keyframe there if there
+is none. **Ramp** turns on a ramp from the keyframe before the playhead to
+the next. The Inspector lists the keyframes (time, prominence, depth, ramp).
 
-Keys come at build time, from ones still free: the arrows move between
-spans and layers, R re-taps a boundary, and the brackets nudge the
-metronome while beat matching.
-
-**Steps:** the block's ⋯ menu sets the steps for prominence and depth: **3**
-(background, middle, foreground; back, middle, front), **5**, or **Custom**.
-Changing the count moves no value: each keyframe keeps its 0–1 value and
-shows at the nearest step.
+**Steps:** the tool row sets the steps for prominence and depth together:
+**3** (background, middle, foreground; back, middle, front), **5**, or a
+custom count. Changing the count moves no value: each keyframe keeps its 0–1
+value and shows at the nearest step.
 
 ### 5.5 Groups
 
 **Group** in a stream's ⋯ menu puts it in a group, new or existing. A group's
 heading row folds its streams, takes a name and a colour, and can be
 reordered as one. Groups are optional: a stream with none sits on its own.
+
+### 5.6 Keys, while you edit Streams
+
+Every widget will want its own keys, and there aren't enough to go round,
+so a widget's keys work only while you're editing it (decisions.md, "The
+Widget You're Editing"). A click in a block makes it the one you're editing:
+its frame takes a strong outline and an **Editing** tag beside its name,
+and every other block shows its name plainly. While Streams is the one:
+
+| Key | Does |
+|---|---|
+| B | Starts a span in the selected stream at the playhead; B again ends it. Tap along while it plays. A span that would overlap opens a new row (§5.1). |
+| ↑ / ↓ | Prominence up or down a step at the playhead |
+| Shift+↑ / Shift+↓ | Depth up or down a step |
+| R | Ramp from the keyframe before the playhead to the next, on or off |
+| Delete | Deletes the selected span |
+| Escape | Clears the selection |
+
+Segments keeps its keys while it is the one being edited, as before.
+
+### 5.7 Commentary
+
+A stream span takes commentary as a Segments span does: written in the
+Inspector while it is selected, it surfaces while the span plays, and a
+`[[slug]]` link in any commentary can point to it. Stream spans share the
+document's one slug namespace.
 
 ## 6. Queries this makes possible
 
@@ -231,10 +263,10 @@ code (AGPL v3) is used.
 
 ## 9. Open questions
 
-- **The built-in stream list** (§3): which terms, under which groups.
-- **What depth measures:** heard distance (dry and close against wet and far)
-  or place in the balance. Heard distance keeps it apart from prominence.
-- **Prominence's steps:** whether they follow depth's (3, 5, custom), as this
-  spec assumes.
-- **The guides' layer:** which Segments layer they come from by default
-  (the top one, or the one the analyst picks).
+- **The built-in stream list** (§3): which terms stay, and under which groups.
+- **Group colours:** the first set gives each group one family; whether
+  analysts need a custom colour per stream as well.
+
+Settled 2026-11-29: depth is heard distance (wet and dry); prominence takes
+the same 3, 5 or custom steps as depth; the guides come from a layer the
+analyst picks and switches in one click, starting near phrase length.

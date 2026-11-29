@@ -17,7 +17,8 @@
  * layer the app can't draw is kept in the document and saved back unchanged.
  */
 
-import type { StrataDocument, Layer, Span, SegmentationData, GridSegment, WidgetBlock } from '@/types/strata'
+import type { StrataDocument, Layer, Span, SegmentationData, GridSegment, WidgetBlock, StreamKeyframe, StreamSpan } from '@/types/strata'
+import { normalizeKeyframes } from '@/lib/streams'
 import { widgetBlocks } from '@/lib/widgets'
 import { findOverlaps } from '@/lib/spanEdit'
 import { formatTime } from '@/lib/youtube'
@@ -105,7 +106,7 @@ export function readDocument(raw: unknown): LoadResult {
   if (input.beatGrid !== undefined) doc.beatGrid = readBeatGrid(input.beatGrid, notices)
   // Widgets as blocks: a list, deduplicated, with the blocks its layers need.
   // A file that never had one gets none, unless a tempo layer needs a block.
-  if (Array.isArray(input.widgets) || layers.some((l) => l.type === 'tempo')) {
+  if (Array.isArray(input.widgets) || layers.some((l) => l.type === 'tempo' || l.type === 'streams')) {
     doc.widgets = widgetBlocks({ widgets: Array.isArray(input.widgets) ? input.widgets.filter(isObj) as unknown as WidgetBlock[] : [], layers })
   }
 
@@ -196,6 +197,8 @@ function readLayer(raw: unknown, index: number, spanIds: Set<string>, notices: s
     notices.push(`"${label}" is a tempo layer that doesn't say which layer to read. It is kept in the file unchanged.`)
     return base as unknown as Layer
   }
+
+  if (raw.type === 'streams') return readStreamsLayer(base, raw, label, spanIds, notices)
 
   if (raw.type !== 'segmentation') {
     // Kept verbatim so saving round-trips it; WorkArea only draws its own type.
@@ -304,3 +307,39 @@ function readPointMarkers(raw: unknown): StrataDocument['pointMarkers'] {
     return m as unknown as StrataDocument['pointMarkers'][number]
   })
 }
+
+/**
+ * A stream (widgets/streams.md): its spans in time order, each with at least
+ * one keyframe and values clamped to 0–1. A span without a usable time is left
+ * out and named; spans that overlap in one stream are kept, and named, since
+ * the analyst can fix them where they can see them.
+ */
+function readStreamsLayer(base: Record<string, unknown>, raw: Record<string, unknown>, label: string, spanIds: Set<string>, notices: string[]): Layer {
+  const data = isObj(raw.data) ? raw.data : {}
+  const clamp = (v: unknown, d: number) => (isNum(v) ? Math.max(0, Math.min(1, v)) : d)
+  const spans: StreamSpan[] = []
+  for (const [j, s] of (Array.isArray(data.spans) ? data.spans : []).entries()) {
+    if (!isObj(s) || typeof s.id !== 'string' || !isNum(s.startTime) || !isNum(s.endTime) || s.endTime <= s.startTime) {
+      notices.push(`"${label}", stream span ${j + 1} has no usable time and was left out.`)
+      continue
+    }
+    if (spanIds.has(s.id)) {
+      notices.push(`"${label}", stream span ${j + 1} repeats an id and was left out.`)
+      continue
+    }
+    spanIds.add(s.id)
+    const keyframes: StreamKeyframe[] = (Array.isArray(s.keyframes) ? s.keyframes : [])
+      .filter((k): k is Record<string, unknown> => isObj(k) && isNum(k.time))
+      .map((k) => ({ time: k.time as number, prominence: clamp(k.prominence, 0.5), depth: clamp(k.depth, 0.5), ...(k.ramp === true ? { ramp: true } : {}) }))
+    spans.push({ ...(s as unknown as StreamSpan), keyframes: normalizeKeyframes({ startTime: s.startTime, endTime: s.endTime, keyframes }) })
+  }
+  spans.sort((a, b) => a.startTime - b.startTime)
+  if (spans.some((s, i) => i > 0 && s.startTime < spans[i - 1].endTime - 1e-3))
+    notices.push(`"${label}" has stream spans that overlap. They are kept; move one to fix it.`)
+  return {
+    ...base,
+    type: 'streams',
+    data: { type: typeof data.type === 'string' ? data.type : null, group: typeof data.group === 'string' ? data.group : null, spans },
+  } as Layer
+}
+

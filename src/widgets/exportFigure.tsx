@@ -25,7 +25,7 @@ const AXIS_HEIGHT = 22
 const PART_GAP = 12
 const FONT_STACK = "Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif"
 
-const WIDGET_NAMES: Record<BlockType, string> = { segmentation: 'Segments', tempo: 'Tempo' }
+const WIDGET_NAMES: Record<BlockType, string> = { segmentation: 'Segments', tempo: 'Tempo', streams: 'Streams' }
 
 /**
  * The widgets an export can draw, in on-screen order: every block the

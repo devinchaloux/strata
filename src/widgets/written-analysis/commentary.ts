@@ -18,14 +18,15 @@ import type {
   StrataDocument,
   WrittenAnalysisLayer,
 } from '@/types/strata'
-import { segmentSpans, analysisLayers } from '@/lib/layers'
+import { anchorSpans, analysisLayers } from '@/lib/layers'
 import { spanTypeName } from '@/lib/vocabulary'
 import { slugLinksForExport } from './markdownText'
 
 /** Blank-line separator used when two pieces of commentary are combined. */
 export const JOIN = '\n\n'
 
-const allSpans = (doc: StrataDocument): Span[] => doc.layers.flatMap(segmentSpans)
+// Segments' spans and stream spans alike: commentary attaches to either (lib/layers.ts anchorSpans).
+const allSpans = (doc: StrataDocument): Span[] => anchorSpans(doc)
 
 /** The time range an anchor covers now, or null for a span that no longer exists. */
 export function anchorRange(doc: StrataDocument, anchor: BlockAnchor): [number, number] | null {
@@ -323,19 +324,31 @@ export interface StackRow {
 /**
  * Every level at once for a moment: in each visible form layer from the top of
  * the stack down (rotation → section → phrase), the span covering `t`, with
- * its commentary. Layers with nothing at `t` are skipped.
+ * its commentary, then each stream whose span at `t` has commentary. Layers
+ * with nothing at `t` are skipped.
  */
 export function stackAt(doc: StrataDocument, t: number): StackRow[] {
   const visibleBlocks = allBlocks(doc).filter(({ layer }) => layer.visibility)
-  return doc.layers
+  const blockOf = (id: string) => visibleBlocks.find(({ block: b }) => 'spanId' in b.anchor && b.anchor.spanId === id)?.block
+  const form = doc.layers
     .filter((l) => l.type === 'segmentation' && l.visibility)
     .sort((a, b) => b.displayOrder - a.displayOrder)
     .flatMap((layer) => {
-      const span = segmentSpans(layer).find((s) => t >= s.startTime && t < s.endTime)
+      const span = (layer.type === 'segmentation' ? layer.data.spans : []).find((s) => t >= s.startTime && t < s.endTime)
       if (!span) return []
-      const block = visibleBlocks.find(({ block: b }) => 'spanId' in b.anchor && b.anchor.spanId === span.id)?.block
-      return [{ layer, span, block }]
+      return [{ layer, span, block: blockOf(span.id) }]
     })
+  // A stream joins the stack only where its playing span has commentary:
+  // many streams sound at once, and most stretches carry none.
+  const streams = doc.layers
+    .filter((l) => l.type === 'streams' && l.visibility)
+    .sort((a, b) => b.displayOrder - a.displayOrder)
+    .flatMap((layer) => {
+      const span: Span | undefined = (layer.type === 'streams' ? layer.data.spans : []).find((s) => t >= s.startTime && t < s.endTime)
+      const block = span ? blockOf(span.id) : undefined
+      return span && block ? [{ layer, span, block }] : []
+    })
+  return [...form, ...streams]
 }
 
 /** Commentary on stretches of time (not on one span) that cover `t`. */
