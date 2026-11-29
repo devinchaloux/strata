@@ -33,11 +33,12 @@ const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const git = (...args) => execFileSync('git', ['-C', REPO, ...args], { encoding: 'utf8' }).trim()
 
 // ── What counts as source ────────────────────────────────────────────────────
-const SOURCE_DIRS = ['src/', 'api/', 'schema/', 'docs/', 'widgets/', 'public/', '.github/', '.claude/', 'scripts/']
+const SOURCE_DIRS = ['src/', 'api/', 'schema/', 'docs/', 'widgets/', 'public/', '.github/', '.claude/', 'scripts/', 'e2e/']
 const ROOT_FILES = new Set([
   'CLAUDE.md', 'README.md', 'LICENSE', 'CONTRIBUTING.md', 'CONTRIBUTING-VOCAB.md', '.gitignore',
   'package.json', 'package-lock.json', 'index.html', 'components.json', 'vite.config.ts',
   'tsconfig.json', 'tsconfig.node.json', 'postcss.config.js', 'eslint.config.js',
+  'playwright.config.ts',
 ])
 // Content, not code: publishing it is a licence and provenance decision.
 const CONTENT = /\.(strata|vocab\.json|png|jpe?g|gif|webp|svg|pdf|mp3|wav|m4a|ogg|flac|mp4|mov|csv|tsv|xlsx?|mei|musicxml|mxl|mid|midi)$/i
