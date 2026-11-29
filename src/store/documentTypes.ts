@@ -152,7 +152,8 @@ export interface DocumentState {
   phrasesFromCount: (spanIds: string[]) => { made: number; layerId: string } | null
   // Normalize a run of selected bars that follow one another (lib/normalize.ts):
   // 'steady' makes them equal, 'smooth' fits a smooth tempo curve with
-  // smoothing 10^logLambda. The run's two ends stay; boundaries linked to
+  // smoothing 10^logLambda. The run's two ends stay, and so does any boundary
+  // on a line of a layer in `holdLayerIds`; boundaries linked to
   // parents or children carry their moves. With `intoNewLayer`, the bars are
   // copied, normalized, to a layer "<name> (normalized)" just below (reused
   // when it is free there) and the originals stay as tapped. One undo step;
@@ -164,6 +165,8 @@ export interface DocumentState {
     intoNewLayer: boolean,
     /** For 'ramps': the tempo map, as pieces with boundary indices into the run (detectTempoMap proposes it). */
     pieces?: MapPiece[],
+    /** Layers whose lines the bars keep: a boundary exactly on one stays put, and the bars between are evened out (sharedLines). */
+    holdLayerIds?: string[],
   ) => { moved: number; layerId: string } | null
   // Widgets as blocks (lib/widgets.ts). One undo step each.
   // Add the tempo widget: a tempo layer reading the bar layer, and its block
@@ -224,6 +227,11 @@ export interface DocumentState {
   // or overlap, and nothing changes).
   moveBoundaryTo: (layerId: string, from: number, to: number) => number
   lineUpWith: (layerId: string, ontoLayerId: string) => number
+  // The reverse of lineUpWith: the finer layer `ontoLayerId` moves each line
+  // near one of `layerId`'s boundaries onto that boundary, for a coarser
+  // layer marked more carefully (phrases over hastily tapped bars). Edges
+  // sharing the moved lines move too. One undo step; returns how many moved.
+  lineUpOnto: (layerId: string, ontoLayerId: string) => number
   setAdjacentBoundary: (
     layerId: string,
     leftSpanId: string,

@@ -18,6 +18,12 @@
  * leftovers' lag-1 correlation reaches 0); smoother than that, the fit starts
  * to cut corners off the music.
  *
+ * Held boundaries: a run's bars can be held at the lines they share with
+ * other layers the analyst trusts (a phrase marked more carefully than the
+ * bars under it). Each mode then keeps those boundaries where they are and
+ * evens out the bars between them (heldIndices, holdBoundaries, and the
+ * `held` of smoothTimes). docs/decisions.md, "Normalize Holds Chosen Lines".
+ *
  * Pure functions; the store's normalizeBars applies a result.
  */
 
@@ -73,20 +79,30 @@ function solveBand(n: number, p: number, A: (i: number, j: number) => number, b:
 }
 
 /**
- * The boundary times smoothed with `lambda`, the first and last kept exactly.
+ * The boundary times smoothed with `lambda`, the first and last kept exactly,
+ * and any index in `held` too (a boundary shared with a layer the analyst
+ * trusts, kept where it is while the bars between are smoothed through it).
  * Fewer than four times (three bars) can't be smoothed and come back as they are.
  */
-export function smoothTimes(times: number[], lambda: number): number[] {
+export function smoothTimes(times: number[], lambda: number, held: ReadonlySet<number> = new Set()): number[] {
   const m = times.length
   if (m < 4 || !(lambda > 0)) return [...times]
   const P = penalty(m)
   const last = m - 1
-  // Unknowns are the inner times 1..m-2; the ends move to the right-hand side.
-  const n = m - 2
-  const A = (i: number, j: number) => (i === j ? 1 : 0) + lambda * P(i + 1, j + 1)
-  const b = Array.from({ length: n }, (_, i) => times[i + 1] - lambda * (P(i + 1, 0) * times[0] + P(i + 1, last) * times[last]))
-  const inner = solveBand(n, 3, A, b)
-  return [times[0], ...inner, times[last]]
+  // Unknowns are the inner times that aren't held; the ends and the held
+  // times move to the right-hand side. Dropping rows and columns of a band
+  // matrix keeps it a band matrix of the same width, in the kept order.
+  const free: number[] = []
+  const fixed: number[] = [0, last]
+  for (let k = 1; k < last; k++) (held.has(k) ? fixed : free).push(k)
+  const n = free.length
+  if (!n) return [...times]
+  const A = (i: number, j: number) => (i === j ? 1 : 0) + lambda * P(free[i], free[j])
+  const b = free.map((k) => times[k] - lambda * fixed.reduce((sum, f) => sum + P(k, f) * times[f], 0))
+  const solved = solveBand(n, 3, A, b)
+  const out = [...times]
+  free.forEach((k, i) => (out[k] = solved[i]))
+  return out
 }
 
 /** Lag-1 correlation of what smoothing left over at the inner boundaries. */
@@ -133,12 +149,46 @@ function cleanRuns(times: number[]): Array<[number, number]> {
   return runs
 }
 
-/** smoothTimes on each run of ordinary bars, odd bars kept as marked. */
-export function smoothAnchored(times: number[], lambda: number): number[] {
+/** smoothTimes on each run of ordinary bars, odd bars kept as marked, and the `held` boundaries kept too. */
+export function smoothAnchored(times: number[], lambda: number, held: ReadonlySet<number> = new Set()): number[] {
   const out = [...times]
   for (const [a, b] of cleanRuns(times)) {
-    const fit = smoothTimes(times.slice(a, b + 1), lambda)
+    const inRun = new Set([...held].filter((k) => k > a && k < b).map((k) => k - a))
+    const fit = smoothTimes(times.slice(a, b + 1), lambda, inRun)
     for (let k = a; k <= b; k++) out[k] = fit[k - a]
+  }
+  return out
+}
+
+/**
+ * A result moved back onto the `held` boundaries: what each held boundary
+ * would have moved is taken off again, shared out in a straight line over the
+ * bars up to the next held one (or the run's ends, which never move). On
+ * Steady this makes each stretch between held boundaries steady at its own
+ * tempo; on a tempo map, each stretch keeps the map's shape.
+ */
+export function holdBoundaries(times: number[], next: number[], held: ReadonlySet<number>): number[] {
+  const last = times.length - 1
+  const pins = [0, ...[...held].filter((k) => k > 0 && k < last).sort((a, b) => a - b), last]
+  const out = [...next]
+  for (let p = 0; p < pins.length - 1; p++) {
+    const a = pins[p]
+    const b = pins[p + 1]
+    const da = next[a] - times[a]
+    const db = next[b] - times[b]
+    for (let k = a; k <= b; k++) out[k] = next[k] - (da + ((db - da) * (k - a)) / (b - a))
+  }
+  return out
+}
+
+/**
+ * The inner boundaries of a run that lie exactly on one of `holdLines` (each
+ * held layer's boundary times): the ones Normalize keeps.
+ */
+export function heldIndices(times: number[], holdLines: number[][]): Set<number> {
+  const out = new Set<number>()
+  for (let k = 1; k < times.length - 1; k++) {
+    if (holdLines.some((lines) => lines.some((t) => Math.abs(t - times[k]) < 1e-6))) out.add(k)
   }
   return out
 }
@@ -472,8 +522,8 @@ export function planFrom(times: number[], next: number[]): NormalizePlan {
  * What normalizing a run's boundary times would do, Steady or Smooth. Steady
  * between ramps fits a tempo map instead (rampsPlan in lib/tempoMap.ts).
  */
-export function normalizePlan(times: number[], mode: 'steady' | 'smooth', logLambda: number): NormalizePlan {
-  return planFrom(times, mode === 'steady' ? steadyTimes(times) : smoothAnchored(times, 10 ** logLambda))
+export function normalizePlan(times: number[], mode: 'steady' | 'smooth', logLambda: number, held: ReadonlySet<number> = new Set()): NormalizePlan {
+  return planFrom(times, mode === 'steady' ? holdBoundaries(times, steadyTimes(times), held) : smoothAnchored(times, 10 ** logLambda, held))
 }
 
 /**

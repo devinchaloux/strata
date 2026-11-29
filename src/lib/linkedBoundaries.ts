@@ -191,3 +191,30 @@ export function relinkToPieces(doc: StrataDocument, parentId: string, pieceIds: 
   })
   return changed ? { ...doc, layers } : doc
 }
+
+/** A layer that shares some of a run's inner boundaries, as Normalize offers it for holding. */
+export interface SharedLines {
+  layerId: string
+  label: string
+  /** How many of the run's inner boundaries it shares. */
+  count: number
+  /** Its boundary times. */
+  lines: number[]
+}
+
+/**
+ * The other form layers with a boundary exactly on one of the inner times of
+ * a run on `layerId`, in display order: what Normalize can hold
+ * (docs/decisions.md, "Normalize Holds Chosen Lines").
+ */
+export function sharedLines(doc: StrataDocument, layerId: string, times: number[]): SharedLines[] {
+  const inner = times.slice(1, -1)
+  const out: SharedLines[] = []
+  for (const layer of [...doc.layers].sort((a, b) => a.displayOrder - b.displayOrder)) {
+    if (layer.id === layerId || layer.type !== 'segmentation') continue
+    const lines = segmentSpans(layer).flatMap((s) => [s.startTime, s.endTime])
+    const count = inner.filter((t) => lines.some((x) => at(x, t))).length
+    if (count) out.push({ layerId: layer.id, label: layer.label, count, lines })
+  }
+  return out
+}

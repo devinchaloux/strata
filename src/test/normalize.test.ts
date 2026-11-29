@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { autoLogLambda, normalizePlan, oddBars, runTimes, scatter, smoothTimes, steadyTimes } from '@/lib/normalize'
+import { autoLogLambda, heldIndices, holdBoundaries, normalizePlan, oddBars, runTimes, scatter, smoothAnchored, smoothTimes, steadyTimes } from '@/lib/normalize'
+import { sharedLines } from '@/lib/linkedBoundaries'
 import { segmentSpans } from '@/lib/layers'
 import { useDocumentStore } from '@/store/documentStore'
 import type { Span } from '@/types/strata'
@@ -100,6 +101,56 @@ describe('normalizeBars in the store', () => {
   it('refuses bars that do not follow one another', () => {
     load()
     expect(store().normalizeBars(['b0', 'b2'], 'steady', 0, false)).toBeNull()
+  })
+
+  it('holds the bar boundary on a held layer’s line, and evens the bars each side', () => {
+    load()
+    const ids = ['b0', 'b1', 'b2', 'b3', 'b4', 'b5']
+    expect(sharedLines(store().document!, layer('Bars').id, taps).map((h) => [h.label, h.count])).toEqual([['Phrases', 1]])
+    store().normalizeBars(ids, 'steady', 0, false, undefined, [layer('Phrases').id])
+    const starts = segmentSpans(layer('Bars')).map((s) => s.startTime)
+    expect(starts[3]).toBe(6.1)
+    // Each side steady at its own tempo: 6.1 / 3 and 5.9 / 3.
+    expect(starts[1]).toBeCloseTo(6.1 / 3, 9)
+    expect(starts[4]).toBeCloseTo(6.1 + 5.9 / 3, 9)
+    expect(segmentSpans(layer('Phrases'))[0].endTime).toBe(6.1)
+  })
+})
+
+describe('holding boundaries', () => {
+  it('keeps held boundaries exactly, Smooth', () => {
+    const held = new Set([4])
+    const out = smoothTimes(steady, 1e3, held)
+    expect(out[4]).toBe(steady[4])
+    expect(out[0]).toBe(steady[0])
+    expect(out[10]).toBe(steady[10])
+    // The rest is still smoothed: closer to the steady line than the taps.
+    expect(scatter(out, steadyTimes(steady))).toBeLessThan(scatter(steady, steadyTimes(steady)))
+  })
+
+  it('keeps held boundaries through odd-bar runs too', () => {
+    expect(smoothAnchored(steady, 1e3, new Set([3, 7]))[7]).toBe(steady[7])
+  })
+
+  it('is plain smoothing with nothing held', () => {
+    expect(smoothTimes(steady, 1e3, new Set())).toEqual(smoothTimes(steady, 1e3))
+  })
+
+  it('moves a result back onto held boundaries, sharing the move out in a straight line', () => {
+    const times = [0, 1, 2, 3, 4]
+    const next = [0, 1.1, 2.2, 3.1, 4]
+    expect(holdBoundaries(times, next, new Set([2]))).toEqual([0, 1.1 - 0.1, 2, 3.1 - 0.1, 4])
+  })
+
+  it('finds the inner boundaries on held lines, never the ends', () => {
+    expect([...heldIndices([0, 1, 2, 3], [[0, 2, 3]])]).toEqual([2])
+  })
+
+  it('makes Steady steady between held boundaries', () => {
+    const plan = normalizePlan([0, 1.9, 4.1, 6.1, 7.9, 10.05, 12], 'steady', 0, new Set([3]))
+    expect(plan.times[3]).toBe(6.1)
+    expect(plan.times[2] - plan.times[1]).toBeCloseTo(plan.times[1] - plan.times[0], 9)
+    expect(plan.times[5] - plan.times[4]).toBeCloseTo(plan.times[6] - plan.times[5], 9)
   })
 })
 

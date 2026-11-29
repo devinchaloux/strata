@@ -462,7 +462,9 @@ export default function App() {
   // A shared link (?src=…) opens that analysis in the reading view
   // (docs/decisions.md, "Sharing by Link"). The examples open the same way.
   // A link from a host that keeps the file may name it as `return`, and then
-  // this load can be saved back there (lib/saveBack.ts).
+  // this load can be saved back there (lib/saveBack.ts). That one opens for
+  // editing: the analyst opened their own file to work on it
+  // (docs/decisions.md, "Opening to Save Back Starts Editing").
   const openShared = useCallback(
     (src: string, saveBack: SaveBackTarget | null = null) => {
       const ui = useUIStore.getState()
@@ -472,7 +474,7 @@ export default function App() {
           loadDocument(result.doc)
           useDocumentStore.temporal.getState().clear()
           ui.setSaveBack(saveBack && { ...saveBack, loadId: useDocumentStore.getState().loadId })
-          ui.setReadingView(true)
+          ui.setReadingView(!saveBack)
           if (result.notices.length) ui.showAppMessage('Opened with warnings', result.notices)
         })
         .catch((err: unknown) => {
