@@ -33,8 +33,8 @@ import { allBlocks, commentarySectionsHtml, commentaryToHtml, commentaryToMarkdo
 import type { BlockType, StrataDocument } from '@/types/strata'
 
 /** A file name's ending for each widget saved alone. */
-const FILE_PART: Record<BlockType, string> = { segmentation: 'segmentation', tempo: 'tempo' }
-const WIDGET_LABEL: Record<BlockType, string> = { segmentation: 'Segments', tempo: 'Tempo' }
+const FILE_PART: Record<BlockType, string> = { segmentation: 'segmentation', tempo: 'tempo', streams: 'streams' }
+const WIDGET_LABEL: Record<BlockType, string> = { segmentation: 'Segments', tempo: 'Tempo', streams: 'Streams' }
 
 type RangeMode = 'all' | 'selection' | 'custom'
 
@@ -108,7 +108,7 @@ export function ExportDialog() {
     if (open && doc) {
       setMode(selRange ? 'selection' : 'all')
       setCustom(selRange ?? [0, doc.duration])
-      setLayerIds([...exportLayers(doc), ...exportTempoLayers(doc)].map((l) => l.id))
+      setLayerIds([...exportLayers(doc), ...exportTempoLayers(doc), ...doc.layers.filter((l) => l.type === 'streams' && l.visibility)].map((l) => l.id))
       setWidgets(exportWidgets(doc).filter((w) => w.shown).map((w) => w.type))
     }
   }
@@ -152,7 +152,13 @@ export function ExportDialog() {
   // The layers of the chosen widgets, in on-screen order.
   const allLayers = available
     .filter((w) => widgets.includes(w.type))
-    .flatMap((w) => (w.type === 'segmentation' ? exportLayers(doc, everyId) : exportTempoLayers(doc, everyId)))
+    .flatMap((w) =>
+      w.type === 'segmentation'
+        ? exportLayers(doc, everyId)
+        : w.type === 'tempo'
+          ? exportTempoLayers(doc, everyId)
+          : doc.layers.filter((l) => l.type === 'streams' && l.data.spans.length > 0),
+    )
   const noLayers = !allLayers.some((l) => layerIds.includes(l.id))
   const hasSegments = widgets.includes('segmentation')
   // Separate files only means something with two widgets or more.

@@ -16,7 +16,7 @@
 import { useDocumentStore } from '@/store/documentStore'
 import { useUIStore } from '@/store/uiStore'
 import type { AnalysisBlock, StrataDocument } from '@/types/strata'
-import { segmentSpans, analysisLayers, withReadingHidden } from '@/lib/layers'
+import { anchorSpans, segmentSpans, analysisLayers, withReadingHidden } from '@/lib/layers'
 import { spanTypeName } from '@/lib/vocabulary'
 import { EyeOff } from 'lucide-react'
 import { READING_VIDEO_W } from '@/components/PlayerDock'
@@ -51,6 +51,11 @@ function momentOf(doc: StrataDocument, time: number, selected: string[], playing
   return time
 }
 
+/** The span whose commentary is being written ("span:<id>"), if that is what is being edited. */
+function editedSpan(key: string | undefined): string | undefined {
+  return key?.startsWith('span:') ? key.slice(5) : undefined
+}
+
 /**
  * The moment the stack holds at while commentary is being edited, if what's
  * being edited is still in the document (another file may have been opened).
@@ -60,7 +65,7 @@ function heldMoment(doc: StrataDocument, edit: { key: string; at: number } | nul
   const [kind, id] = edit.key.split(':')
   // A stretch being written about ("range:start:end") holds the stack too.
   if (kind === 'range') return edit.at
-  const exists = kind === 'span' ? doc.layers.some((l) => segmentSpans(l).some((s) => s.id === id)) : allBlocks(doc).some((b) => b.block.id === id)
+  const exists = kind === 'span' ? anchorSpans(doc).some((s) => s.id === id) : allBlocks(doc).some((b) => b.block.id === id)
   return exists ? edit.at : null
 }
 
@@ -301,7 +306,7 @@ export function CommentaryPanel() {
     if (!doc) return ''
     const t = (s.readingView ? null : heldMoment(doc, s.commentaryEdit)) ?? momentOf(doc, s.currentTime, s.selectedSpanIds, s.playbackState === 'playing')
     const shown = s.readingView ? withReadingHidden(doc, s.readingHiddenLayers) : doc
-    return [...passagesAt(doc, t).map((b) => b.id), ...stackAt(shown, t).map((r) => r.span.id)].join(',')
+    return [...passagesAt(doc, t).map((b) => b.id), ...stackAt(shown, t, editedSpan(s.commentaryEdit?.key)).map((r) => r.span.id)].join(',')
   })
   if (!doc) return null
   if (reading && !showInReading) return null
@@ -328,7 +333,7 @@ export function CommentaryPanel() {
   const rangeBlock = range ? blockForRange(doc, range[0], range[1]) : undefined
   const passages = passagesAt(doc, t).filter((b) => b !== rangeBlock)
   // Layers the reader hid in the reading view leave the readout too.
-  const rows = stackAt(reading ? withReadingHidden(doc, ui.readingHiddenLayers) : doc, t)
+  const rows = stackAt(reading ? withReadingHidden(doc, ui.readingHiddenLayers) : doc, t, editedSpan(editKey))
   const anyLyrics = doc.layers.some((l) => segmentSpans(l).some((s) => s.lyrics))
 
   // Reading: the video sits top left (PlayerDock, READING_VIDEO_W), so the

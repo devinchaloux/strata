@@ -138,9 +138,26 @@ export function downloadBlob(blob: Blob, filename: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 0)
 }
 
-/** A filesystem-safe base name from the document title. */
-export function fileBaseName(doc: StrataDocument): string {
-  return doc.title.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase() || 'strata'
+/** Lowercase words joined by hyphens, accents dropped ("Beyoncé" → "beyonce"). */
+function fileSlug(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/gi, '-')
+    .replace(/^-|-$/g, '')
+    .toLowerCase()
+}
+
+/**
+ * A filesystem-safe base name: `[title]_[artist]`, as "opus_eric-prydz". The
+ * underscore keeps the two apart, since each part uses hyphens between its
+ * words; several artists join with hyphens. With no artist it is the title
+ * alone, and with neither, "strata".
+ */
+export function fileBaseName(doc: Pick<StrataDocument, 'title' | 'artist'>): string {
+  const title = fileSlug(doc.title)
+  const artist = fileSlug(doc.artist.join(' '))
+  return [title, artist].filter(Boolean).join('_') || 'strata'
 }
 
 /**

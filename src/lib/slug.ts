@@ -53,6 +53,11 @@ export function allSpans(doc: StrataDocument): Span[] {
   return doc.layers.flatMap((l) => (l.type === 'segmentation' ? (l.data as SegmentationData).spans : []))
 }
 
+/** Stream spans' ids and slugs: they share the one namespace (widgets/streams.md §5.7). */
+function streamSpanSlugs(doc: StrataDocument): Array<{ id: string; slug?: string | null }> {
+  return doc.layers.flatMap((l) => (l.type === 'streams' ? l.data.spans : []))
+}
+
 /**
  * Slugs in use by spans and point markers (one namespace, so a commentary
  * link is never ambiguous), optionally ignoring some ids (the ones being
@@ -60,7 +65,7 @@ export function allSpans(doc: StrataDocument): Span[] {
  */
 export function slugsInUse(doc: StrataDocument, except: Set<string> = new Set()): Set<string> {
   return new Set(
-    [...allSpans(doc), ...doc.pointMarkers]
+    [...allSpans(doc), ...streamSpanSlugs(doc), ...doc.pointMarkers]
       .filter((s) => !except.has(s.id) && s.slug)
       .map((s) => s.slug as string),
   )

@@ -376,6 +376,8 @@ export default function App() {
   const selectedMarkerId = useUIStore((s) => s.selectedPointMarkerId)
   const selectPointMarker = useUIStore((s) => s.selectPointMarker)
   const selectedCount = selectedSpanCount + (selectedMarkerId ? 1 : 0)
+  // A stream span counts as a selection too (widgets/streams/StreamSpanPanel.tsx).
+  const streamSelected = useUIStore((s) => (s.activeWidget === 'streams' && s.streamSpanId ? 1 : 0))
 
   // On a phone Strata reads and plays but doesn't edit (decisions.md, "Read
   // and Play on a Phone"): the reading view stacks, and the editor is a note.
@@ -427,9 +429,10 @@ export default function App() {
   // always surfaces its details — matches the editor's pre-existing behavior.
   // Noticed during render, not in an effect (react-hooks/set-state-in-effect).
   const [selectionSeen, setSelectionSeen] = useState(0)
-  if (selectionSeen !== selectedCount) {
-    setSelectionSeen(selectedCount)
-    if (selectedCount > 0) setInspectorCollapsed(false)
+  const selectionNow = selectedCount + streamSelected
+  if (selectionSeen !== selectionNow) {
+    setSelectionSeen(selectionNow)
+    if (selectionNow > 0) setInspectorCollapsed(false)
   }
 
   // Undo/redo availability, read reactively off zundo's temporal store.
@@ -620,6 +623,9 @@ export default function App() {
       }
 
       const reading = useUIStore.getState().readingView
+      // While Streams is being edited, its keys (widgets/streams/keys.ts)
+      // take the arrows and Delete; Segments' selection isn't in play.
+      if (useUIStore.getState().activeWidget === 'streams' && (e.key.startsWith('Arrow') || e.key === 'Delete')) return
       if (!reading && navigateSpans(e)) return
 
       // Delete — remove the selected spans (or the selected marker), one undo

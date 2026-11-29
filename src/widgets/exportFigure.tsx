@@ -8,6 +8,7 @@
  */
 import { exportLayers, segmentsFigurePart, type FigurePart, type SvgExportOptions } from './segmentation/exportSvg'
 import { exportTempoLayers, tempoFigurePart } from './tempo/exportSvg'
+import { streamsFigurePart } from './streams/exportSvg'
 import { PRINT_THEME } from './segmentation/theme'
 import { getTickInterval } from '@/lib/timeline'
 import { widgetBlocks } from '@/lib/widgets'
@@ -25,7 +26,7 @@ const AXIS_HEIGHT = 22
 const PART_GAP = 12
 const FONT_STACK = "Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif"
 
-const WIDGET_NAMES: Record<BlockType, string> = { segmentation: 'Segments', tempo: 'Tempo' }
+const WIDGET_NAMES: Record<BlockType, string> = { segmentation: 'Segments', tempo: 'Tempo', streams: 'Streams' }
 
 /**
  * The widgets an export can draw, in on-screen order: every block the
@@ -34,8 +35,14 @@ const WIDGET_NAMES: Record<BlockType, string> = { segmentation: 'Segments', temp
  */
 export function exportWidgets(doc: StrataDocument): Array<{ type: BlockType; shown: boolean }> {
   return widgetBlocks(doc)
-    .filter((w): w is typeof w & { type: BlockType } => w.type === 'segmentation' || w.type === 'tempo')
-    .filter((w) => (w.type === 'segmentation' ? exportLayers(doc, doc.layers.map((l) => l.id)).length > 0 : exportTempoLayers(doc, doc.layers.map((l) => l.id)).length > 0))
+    .filter((w): w is typeof w & { type: BlockType } => w.type === 'segmentation' || w.type === 'tempo' || w.type === 'streams')
+    .filter((w) =>
+      w.type === 'segmentation'
+        ? exportLayers(doc, doc.layers.map((l) => l.id)).length > 0
+        : w.type === 'tempo'
+          ? exportTempoLayers(doc, doc.layers.map((l) => l.id)).length > 0
+          : doc.layers.some((l) => l.type === 'streams' && l.data.spans.length > 0),
+    )
     .map((w) => ({ type: w.type, shown: !w.hidden }))
 }
 
@@ -56,9 +63,9 @@ function clampRange(doc: StrataDocument, opts: SvgExportOptions): [number, numbe
 }
 
 async function partOf(doc: StrataDocument, type: BlockType, opts: SvgExportOptions, start: number, end: number): Promise<FigurePart | null> {
-  return type === 'segmentation'
-    ? segmentsFigurePart(doc, { ...opts, start, end })
-    : tempoFigurePart(doc, { start, end, width: opts.width, layerIds: opts.layerIds })
+  if (type === 'segmentation') return segmentsFigurePart(doc, { ...opts, start, end })
+  if (type === 'streams') return streamsFigurePart(doc, { start, end, width: opts.width, layerIds: opts.layerIds })
+  return tempoFigurePart(doc, { start, end, width: opts.width, layerIds: opts.layerIds })
 }
 
 /** Parts stacked into one standalone SVG, with the axis under the last. */

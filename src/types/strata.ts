@@ -130,6 +130,8 @@ export interface Vocabulary {
   pointMarkerTypes: VocabTerm[]
   /** Project-level custom modes (e.g. Renaissance 8-mode/12-mode systems). See lib/modes.ts for the built-in starter list, which ships in code rather than here. */
   modes: VocabTerm[]
+  /** The file's own stream names (widgets/streams.md §3); the built-in ones ship in code (lib/streams.ts). */
+  streamTypes?: VocabTerm[]
 }
 
 // ---------------------------------------------------------------------------
@@ -377,13 +379,69 @@ export type WrittenAnalysisLayer = LayerBase & { type: 'written-analysis'; data:
 export type TempoLayer = LayerBase & { type: 'tempo'; data: TempoData }
 
 /**
+ * How a stream sounds at a moment (widgets/streams.md §2). Both values run
+ * from 0 to 1 whatever step count the analyst works in, so files compare.
+ */
+export interface StreamKeyframe {
+  /** Seconds, recording time, within the span. */
+  time: number
+  /** How much it commands attention: 0 silent, 1 foreground. Drawn as thickness. */
+  prominence: number
+  /** Heard distance, dry and close (1, front) against wet and far (0, back). Drawn as colour strength. */
+  depth: number
+  /** Ramp evenly to the next keyframe. Absent = hold, then step. */
+  ramp?: boolean
+}
+
+/**
+ * One stretch of a stream. Its fields are a subset of Span's, so commentary
+ * anchors and [[slug]] links reach it as they reach a Segments span.
+ */
+export interface StreamSpan {
+  id: string
+  startTime: number
+  endTime: number
+  /** A refinement of the stream's type for this stretch (snare-roll in a Snare row), or null. */
+  type?: string | null
+  label?: string | null
+  slug?: string | null
+  annotation?: string | null
+  notes?: string | null
+  /** At least one; the first at startTime. A value holds until the next keyframe, or ramps to it. */
+  keyframes: StreamKeyframe[]
+  /** The analyst left this end off a nearby moment on purpose (Leave it short). */
+  startApart?: boolean
+  endApart?: boolean
+}
+
+/** A stream: one strand of the sound (widgets/streams.md). */
+export interface StreamsData {
+  /** What the stream is: a vocabulary id (synth-bass, riser), or null. */
+  type: string | null
+  /** Its group's id (StreamsGroup), or null for none. */
+  group: string | null
+  /** In time order; they never overlap within a stream. */
+  spans: StreamSpan[]
+}
+
+export type StreamsLayer = LayerBase & { type: 'streams'; data: StreamsData }
+
+/** An optional group of streams, drawn as one colour family. */
+export interface StreamsGroup {
+  id: string
+  label: string
+  /** Hex; the group's streams take shades of it. */
+  color: string
+}
+
+/**
  * A layer is tagged by its widget type, so checking `layer.type` tells
  * TypeScript which `data` shape it holds.
  */
-export type Layer = SegmentationLayer | WrittenAnalysisLayer | TempoLayer
+export type Layer = SegmentationLayer | WrittenAnalysisLayer | TempoLayer | StreamsLayer
 
 /** The widget types that draw as a block on the timeline (WidgetBlock). */
-export type BlockType = 'segmentation' | 'tempo'
+export type BlockType = 'segmentation' | 'tempo' | 'streams'
 
 /**
  * One widget in the work area, drawn as a block: one framed card on the shared
@@ -394,6 +452,10 @@ export interface WidgetBlock {
   type: BlockType
   /** Hidden by the analyst: not drawn, and left out of exports. Absent = shown. */
   hidden?: boolean
+  /** Streams only: its groups, top to bottom. */
+  groups?: StreamsGroup[]
+  /** Streams only: how many steps the controls offer (the data is always 0–1). Absent = 3 each. */
+  steps?: { prominence: number; depth: number }
 }
 
 // ---------------------------------------------------------------------------

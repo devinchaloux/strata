@@ -113,7 +113,20 @@ Strata keeps a layer of a kind it doesn't know unchanged in the file, so a file 
 
 ### Widgets
 
-Each kind of analysis that draws on the timeline is a **widget**, shown as a block: Segments is one block holding every segmentation layer, and tempo is another holding every tempo layer. All blocks share the one time ruler at the bottom. The file lists the blocks top to bottom (`widgets`), each with its kind (`type`) and whether you hid it (`hidden`), so a reader sees them as you arranged them. A file without the list shows Segments alone, plus tempo if it has a tempo layer.
+Each kind of analysis that draws on the timeline is a **widget**, shown as a block: Segments is one block holding every segmentation layer, tempo another holding every tempo layer, and Streams a third holding every stream. All blocks share the one time ruler at the bottom. The file lists the blocks top to bottom (`widgets`), each with its kind (`type`) and whether you hid it (`hidden`), so a reader sees them as you arranged them. A file without the list shows Segments alone, plus tempo or Streams if it has layers of those kinds.
+
+### Streams
+
+A **stream** (`type: "streams"`) is one strand of the sound: an instrument, an effect or a melody, on while it sounds. Its `data` names what it is (`type`, a vocabulary id such as `synth-bass`, built in or one of `vocabulary.streamTypes`), its group (`group`, or null), and its `spans` in time order, which never overlap within a stream.
+
+| Part of a stream span | What it records | In the file |
+| --- | --- | --- |
+| Time | Where it starts and stops, in seconds | `startTime`, `endTime` |
+| Keyframes | How it sounds at moments within it. Each has a time, a **prominence** (0 silent to 1 foreground, drawn as thickness) and a **depth** (0 wet and far to 1 dry and close, drawn as colour strength), and can ramp to the next | `keyframes` |
+| Left short | An end the analyst kept off a nearby moment on purpose, as before a drop | `startApart`, `endApart` |
+| Label, link name, notes | As on a span: free text, the `[[slug]]` commentary links use, and a working note | `label`, `slug`, `notes` |
+
+Prominence and depth are stored from 0 to 1 whatever step count you work in (3, 5 or your own), so analyses made with different counts compare. The Streams block's entry in `widgets` keeps the optional `groups` (each a name and a colour family) and the step count (`steps`). Commentary attaches to a stream span as it does to a span.
 
 ## Spans
 
@@ -207,7 +220,7 @@ A term's id never changes meaning inside a file, because a corpus query looks fo
 | --- | --- | --- |
 | Id | The permanent name a span or marker uses as its type: lowercase letters, numbers, and hyphens. If you change it, you break queries against existing files | `id` |
 | Name | What the Type picker shows | `label` |
-| Explanation | The tooltip you see while choosing a type | `description` |
+| Explanation | What the term means, in one line. Strata asks for it when you add a type of your own, and shows it as the tooltip while you choose a type. Two files can use the same name for different things; the explanation tells them apart | `description` |
 | Color | An optional default color. Strata keeps it but doesn't draw with it yet | `color` |
 | List | `span`, `point-marker`, or `mode`: which list the term goes in when you import a pack | `kind` |
 | Pack | The pack it came from, such as `My Pack v1.0.0`. Terms you made in this file have none | `source` |

@@ -25,7 +25,7 @@ export interface VocabPack {
 
 const ID = /^[a-z0-9][a-z0-9-]*$/
 const KINDS = ['span', 'point-marker', 'mode'] as const
-const LIST: Record<(typeof KINDS)[number], keyof Vocabulary> = {
+const LIST: Record<(typeof KINDS)[number], 'spanTypes' | 'pointMarkerTypes' | 'modes'> = {
   span: 'spanTypes',
   'point-marker': 'pointMarkerTypes',
   mode: 'modes',
@@ -109,6 +109,7 @@ export function mergeVocabPack(vocab: Vocabulary, pack: VocabPack): MergeResult 
     spanTypes: [...vocab.spanTypes],
     pointMarkerTypes: [...vocab.pointMarkerTypes],
     modes: [...vocab.modes],
+    ...(vocab.streamTypes ? { streamTypes: vocab.streamTypes } : {}),
   }
   let added = 0
   let updated = 0

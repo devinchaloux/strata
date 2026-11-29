@@ -125,7 +125,7 @@
     "widgets": {
       "type": "array",
       "items": { "$ref": "#/$defs/WidgetBlock" },
-      "description": "The widgets of the work area, top to bottom, each drawn as a block above the shared time ruler. One entry per widget type; a block holds every layer of its type. Absent = segments alone, plus a tempo block if there are tempo layers. A reader adds a block any layer needs, drops duplicates, and keeps an entry whose type it doesn't know."
+      "description": "The widgets of the work area, top to bottom, each drawn as a block above the shared time ruler. One entry per widget type; a block holds every layer of its type. Absent = segments alone, plus a tempo or streams block if there are layers of those types. A reader adds a block any layer needs, drops duplicates, and keeps an entry whose type it doesn't know."
     }
 
   },
@@ -261,6 +261,11 @@
           "type": "array",
           "items": { "$ref": "#/$defs/VocabTerm" },
           "description": "Project-level custom modes (e.g. Renaissance 8-mode/12-mode systems, or any terminology beyond the built-in major/minor/church-mode starter list shipped in code)."
+        },
+        "streamTypes": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/VocabTerm" },
+          "description": "The file's own stream names (a Streams row's or span's type), beyond the built-in list shipped in code. Optional."
         }
       }
     },
@@ -351,8 +356,8 @@
         },
         "type": {
           "type": "string",
-          "enum": ["segmentation", "written-analysis", "tempo"],
-          "description": "Widget type: 'segmentation' (spans that cut the timeline into consecutive segments, drawn as brackets; called the form diagram before format 3), 'written-analysis' (commentary anchored to spans or times) or 'tempo' (the tempo of a layer of bars, read from their lengths). Possible future types: 'energy-contour', 'instrumentation'. A reader that meets a type it doesn't know should keep the layer unchanged."
+          "enum": ["segmentation", "written-analysis", "tempo", "streams"],
+          "description": "Widget type: 'segmentation' (spans that cut the timeline into consecutive segments, drawn as brackets; called the form diagram before format 3), 'written-analysis' (commentary anchored to spans or times) 'tempo' (the tempo of a layer of bars, read from their lengths) or 'streams' (one strand of the sound, on while it sounds, with its prominence and depth). Possible future types: 'energy-contour'. A reader that meets a type it doesn't know should keep the layer unchanged."
         },
         "label": {
           "type": "string",
@@ -439,6 +444,10 @@
         {
           "if": { "properties": { "type": { "const": "tempo" } } },
           "then": { "properties": { "data": { "$ref": "#/$defs/TempoData" } } }
+        },
+        {
+          "if": { "properties": { "type": { "const": "streams" } } },
+          "then": { "properties": { "data": { "$ref": "#/$defs/StreamsData" } } }
         }
       ]
     },
@@ -451,12 +460,86 @@
       "properties": {
         "type": {
           "type": "string",
-          "description": "The widget type the block draws: 'segmentation' or 'tempo'. It holds every layer of that type."
+          "description": "The widget type the block draws: 'segmentation', 'tempo' or 'streams'. It holds every layer of that type."
         },
         "hidden": {
           "type": "boolean",
           "description": "Hidden by the analyst: not drawn, and left out of exports. Absent = shown."
+        },
+        "groups": {
+          "type": "array",
+          "description": "Streams only: optional groups of streams, top to bottom, each drawn as one colour family.",
+          "items": {
+            "type": "object",
+            "required": ["id", "label", "color"],
+            "additionalProperties": false,
+            "properties": {
+              "id": { "type": "string" },
+              "label": { "type": "string" },
+              "color": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" }
+            }
+          }
+        },
+        "steps": {
+          "type": "object",
+          "description": "Streams only: how many steps the prominence and depth controls offer (3 by default, 5, or a custom count). The stored values are always 0 to 1, so files compare whatever count was used.",
+          "required": ["prominence", "depth"],
+          "additionalProperties": false,
+          "properties": {
+            "prominence": { "type": "integer", "minimum": 2, "maximum": 11 },
+            "depth": { "type": "integer", "minimum": 2, "maximum": 11 }
+          }
         }
+      }
+    },
+
+    "StreamsData": {
+      "type": "object",
+      "required": ["type", "group", "spans"],
+      "additionalProperties": false,
+      "description": "One stream: a strand of the sound (an instrument, an effect, a melody), on while it sounds.",
+      "properties": {
+        "type": { "type": ["string", "null"], "description": "What the stream is: a vocabulary id (built in, or one of vocabulary.streamTypes), or null. Rows compare across files by this." },
+        "group": { "type": ["string", "null"], "description": "The id of its group in the Streams block's groups, or null for none." },
+        "spans": {
+          "type": "array",
+          "description": "Stretches where the stream sounds, in time order. They never overlap within a stream.",
+          "items": { "$ref": "#/$defs/StreamSpan" }
+        }
+      }
+    },
+
+    "StreamSpan": {
+      "type": "object",
+      "required": ["id", "startTime", "endTime", "keyframes"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string" },
+        "startTime": { "type": "number", "minimum": 0 },
+        "endTime": { "type": "number", "minimum": 0 },
+        "type": { "type": ["string", "null"], "description": "A refinement of the stream's type for this stretch (snare-roll in a Snare stream), or null." },
+        "label": { "type": ["string", "null"] },
+        "slug": { "type": ["string", "null"], "description": "Reference name for commentary links ([[slug]]), in one namespace with Span.slug and PointMarker.slug." },
+        "annotation": { "type": ["string", "null"] },
+        "notes": { "type": ["string", "null"], "description": "The analyst's working note, shown only in the Inspector." },
+        "keyframes": {
+          "type": "array",
+          "minItems": 1,
+          "description": "How the stretch sounds at moments within it, the first at startTime. A value holds until the next keyframe, or ramps to it.",
+          "items": {
+            "type": "object",
+            "required": ["time", "prominence", "depth"],
+            "additionalProperties": false,
+            "properties": {
+              "time": { "type": "number", "minimum": 0 },
+              "prominence": { "type": "number", "minimum": 0, "maximum": 1, "description": "How much it commands attention: 0 silent, 1 foreground. Drawn as thickness." },
+              "depth": { "type": "number", "minimum": 0, "maximum": 1, "description": "Heard distance: 1 dry and close (front), 0 wet and far (back). Drawn as colour strength." },
+              "ramp": { "type": "boolean", "description": "Ramp evenly to the next keyframe. Absent = hold, then step." }
+            }
+          }
+        },
+        "startApart": { "type": "boolean", "description": "The analyst left the start off a nearby moment on purpose. Omit for false." },
+        "endApart": { "type": "boolean", "description": "The analyst left the end off a nearby moment on purpose (as before a drop). Omit for false." }
       }
     },
 

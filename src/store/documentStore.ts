@@ -194,6 +194,12 @@ interface DocumentState {
   setWidgetHidden: (type: BlockType, hidden: boolean) => void
   // Move a block one place up (-1) or down (+1).
   moveWidget: (type: BlockType, dir: -1 | 1) => void
+  // Add the Streams widget: show its block, or add it empty, just above
+  // Segments. Returns its first stream's id, if it has one.
+  addStreamsWidget: () => string | null
+  // Any Streams edit: a pure function of the document (lib/streams.ts), applied
+  // as one undo step. Null from it changes nothing.
+  applyStreams: (fn: (doc: StrataDocument) => StrataDocument | null) => void
   // A tempo layer's display choices, merged; and which layer it reads.
   setTempoDisplay: (layerId: string, display: Partial<NonNullable<TempoData['display']>>) => void
   setTempoSource: (layerId: string, sourceId: string) => void
@@ -1128,6 +1134,28 @@ const useDocumentStore = create<DocumentState>()(
         const blocks = widgetBlocks(doc)
         const moved = moveBlock(blocks, type, dir)
         if (moved !== blocks) set({ document: { ...doc, widgets: moved, updatedAt: now() } })
+      },
+
+      addStreamsWidget: () => {
+        const doc = get().document
+        if (!doc) return null
+        const blocks = widgetBlocks(doc)
+        if (blocks.some((w) => w.type === 'streams')) {
+          set({ document: { ...doc, widgets: setBlockHidden(blocks, 'streams', false), updatedAt: now() } })
+          return doc.layers.find((l) => l.type === 'streams')?.id ?? null
+        }
+        // An empty block, just above Segments; its first stream is the analyst's to name.
+        const at = blocks.findIndex((w) => w.type === 'segmentation')
+        const widgets = [...blocks.slice(0, at), { type: 'streams' as const }, ...blocks.slice(at)]
+        set({ document: { ...doc, widgets, updatedAt: now() } })
+        return null
+      },
+
+      applyStreams: (fn) => {
+        const doc = get().document
+        if (!doc) return
+        const next = fn(doc)
+        if (next && next !== doc) set({ document: { ...next, updatedAt: now() } })
       },
 
       setTempoDisplay: (layerId, display) => {

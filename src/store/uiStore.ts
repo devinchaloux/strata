@@ -2,7 +2,7 @@ import type { SaveBackTarget } from '@/lib/saveBack'
 import { clampDelayMs } from '@/lib/listeningDelay'
 import { create } from 'zustand'
 import type { YTPlayerState } from '@/lib/youtube'
-import type { Span } from '@/types/strata'
+import type { BlockType, Span } from '@/types/strata'
 import type { MergeConflict } from '@/lib/mergeSpans'
 import type { SnapMode } from '@/lib/beatGrid'
 import { COPY_FIELDS, DEFAULT_COPY_FIELDS, type CopyField } from '@/lib/groupSpans'
@@ -233,6 +233,24 @@ export interface UIState {
   dismissAppMessage: () => void
   setExportOpen: (open: boolean) => void
   setSnapMode: (mode: SnapMode) => void
+  /**
+   * The widget being edited (docs/decisions.md, "The Widget You're Editing"):
+   * its block shows it, and its keys work. A click in a block makes it the one.
+   */
+  activeWidget: BlockType
+  setActiveWidget: (type: BlockType) => void
+  /** Streams: the selected stream (row) and span. Selecting one clears Segments' selection, and back. */
+  streamLayerId: string | null
+  streamSpanId: string | null
+  selectStream: (layerId: string | null, spanId?: string | null) => void
+  /** Streams: where B started a span that a second B will end; null when none is open. */
+  streamPendingStart: number | null
+  setStreamPendingStart: (t: number | null) => void
+  /** Streams: guides from a Segments layer, and which layer (null = the default near phrase length). The switch is remembered in the browser. */
+  streamGuides: boolean
+  setStreamGuides: (on: boolean) => void
+  streamGuideLayerId: string | null
+  setStreamGuideLayerId: (id: string | null) => void
   /** Whether the beat grid's lines and the ruler's bar numbers show. Hiding keeps the grid and its snapping. Remembered in the browser. */
   gridShown: boolean
   setGridShown: (shown: boolean) => void
@@ -331,6 +349,7 @@ export interface UIState {
 
 const SNAP_KEY = 'strata:snapMode'
 const GRID_SHOWN_KEY = 'strata:gridShown'
+const STREAM_GUIDES_KEY = 'strata:streamGuides'
 const CLICK_VOLUME_KEY = 'strata:clickVolume'
 const COLORBLIND_KEY = 'strata:colorblindSafe'
 const LYRICS_KEY = 'strata:showLyrics'
@@ -391,6 +410,8 @@ function readCopyFields(): CopyField[] {
 }
 
 const NO_PICKER_REQUEST = { typePickerPending: false, fillPickerPending: false, copyPickerPending: false }
+// Selecting in Segments makes it the widget being edited, and lets go of Streams' span.
+const SEGMENTS_ACTIVE = { activeWidget: 'segmentation' as BlockType, streamSpanId: null, streamPendingStart: null }
 
 const useUIStore = create<UIState>()((set, get) => ({
   currentTime: 0,
@@ -425,6 +446,12 @@ const useUIStore = create<UIState>()((set, get) => ({
   exportOpen: false,
   snapMode: readSnapPreference(),
   gridShown: readPreference(GRID_SHOWN_KEY) !== 'false',
+  activeWidget: 'segmentation',
+  streamLayerId: null,
+  streamSpanId: null,
+  streamPendingStart: null,
+  streamGuides: readPreference(STREAM_GUIDES_KEY) !== 'false',
+  streamGuideLayerId: null,
   clickOn: false,
   clickVolume: readClickVolume(),
   colorblindSafe: readPreference(COLORBLIND_KEY) === 'on',
@@ -473,7 +500,13 @@ const useUIStore = create<UIState>()((set, get) => ({
   // A new selection drops any picker request not yet taken up (typePickerPending,
   // fillPickerPending), so one can't open a picker on a later span.
   selectSpan: (id) =>
-    set({ selectedSpanIds: id ? [id] : [], selectionAnchorId: id, selectedPointMarkerId: null, ...NO_PICKER_REQUEST }),
+    set({
+      selectedSpanIds: id ? [id] : [],
+      selectionAnchorId: id,
+      selectedPointMarkerId: null,
+      ...NO_PICKER_REQUEST,
+      ...(id ? SEGMENTS_ACTIVE : {}),
+    }),
   toggleSpan: (id) =>
     set((s) => ({
       selectedSpanIds: s.selectedSpanIds.includes(id)
@@ -482,6 +515,7 @@ const useUIStore = create<UIState>()((set, get) => ({
       selectionAnchorId: id,
       selectedPointMarkerId: null,
       ...NO_PICKER_REQUEST,
+      ...SEGMENTS_ACTIVE,
     })),
   setSelection: (ids, anchorId) =>
     set({
@@ -489,9 +523,10 @@ const useUIStore = create<UIState>()((set, get) => ({
       selectionAnchorId: anchorId !== undefined ? anchorId : ids[ids.length - 1] ?? null,
       selectedPointMarkerId: null,
       ...NO_PICKER_REQUEST,
+      ...(ids.length ? SEGMENTS_ACTIVE : {}),
     }),
   clearSelection: () =>
-    set({ selectedSpanIds: [], selectionAnchorId: null, selectedPointMarkerId: null, ...NO_PICKER_REQUEST }),
+    set({ selectedSpanIds: [], selectionAnchorId: null, selectedPointMarkerId: null, streamSpanId: null, ...NO_PICKER_REQUEST }),
   hoverSpan: (id) => set({ hoveredSpanId: id }),
   setActiveLayer: (id) => set({ activeLayerId: id }),
 
@@ -551,6 +586,23 @@ const useUIStore = create<UIState>()((set, get) => ({
   setHelpOpen: (open) => set({ helpOpen: open }),
   shareOpen: false,
   setShareOpen: (open) => set({ shareOpen: open }),
+  setActiveWidget: (activeWidget) => set(activeWidget === 'streams' ? { activeWidget } : { activeWidget, streamPendingStart: null }),
+  selectStream: (streamLayerId, spanId = null) =>
+    set({
+      streamLayerId,
+      streamSpanId: spanId,
+      activeWidget: 'streams',
+      selectedSpanIds: [],
+      selectionAnchorId: null,
+      selectedPointMarkerId: null,
+      ...NO_PICKER_REQUEST,
+    }),
+  setStreamPendingStart: (streamPendingStart) => set({ streamPendingStart }),
+  setStreamGuides: (streamGuides) => {
+    writePreference(STREAM_GUIDES_KEY, String(streamGuides))
+    set({ streamGuides })
+  },
+  setStreamGuideLayerId: (streamGuideLayerId) => set({ streamGuideLayerId }),
   setGridShown: (gridShown) => {
     writePreference(GRID_SHOWN_KEY, String(gridShown))
     set({ gridShown })

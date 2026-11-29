@@ -29,6 +29,7 @@ aren't part of this repository.
 **The file format**
 
 - [A `.strata` file is plain JSON under its own extension.](#file-format)
+- [A saved file is named `[title]_[artist].strata`, and exports start with the same name.](#files-named-by-title-and-artist-2026-11-28)
 - [Times are seconds, stored as recording time; a source's `sourceOffset` converts them to player time at the player.](#source-references)
 - [A span has a stable `id`, a display `label` and a `slug` for links; `label` and `type` are separate fields.](#span-data-model)
 - [A slug is unique in the file, follows its label until the file is saved, and then stays fixed; opening a file fills in missing slugs.](#trust-and-format-integrity-round-1-2026-09-27)
@@ -42,6 +43,8 @@ aren't part of this repository.
 - [Format 2 removed `sharedTimePoints`, `hierarchicalEnforcement` and `confidence`.](#schema-review-three-fields-cut-2026-10-31)
 - [The widget once called the form diagram is segmentation (`type: "segmentation"`, "Segments" on screen); format 3 renamed it.](#segments-not-form-diagram-2026-11-25)
 - [The planned texture and timbre widget is called Streams.](#the-texture-widget-is-called-streams-2026-11-28)
+- [Streams' design (`widgets/streams.md`): thickness is prominence, colour is depth, both stored 0–1 whatever the step count; optional groups; ends attach to moments or are left apart on purpose.](#streams-designed-2026-11-29)
+- [Streams is built (format `type: "streams"`): depth is heard distance, both values take 3, 5 or custom steps, the guides start near phrase length, and stream spans take commentary.](#streams-built-2026-11-29)
 - [The JSON Schema is the published contract; `src/types/strata.ts` mirrors it, and a test checks what the app writes against it.](#file-format-integrity-round-2-2026-09-27)
 - [Every document enters through one reader, which refuses what it can't interpret, names where, and keeps layers it can't draw.](#trust-and-format-integrity-round-1-2026-09-27)
 - [Saved files record the app version that wrote them.](#file-format-integrity-round-2-2026-09-27)
@@ -170,6 +173,7 @@ aren't part of this repository.
 - [The Type picker leads with the layer's types in order of first appearance, then suggests from its library.](#the-type-picker-follows-the-layer-2026-10-01)
 - [A layer can name its library (`Layer.library`).](#quick-entry-2026-10-02)
 - [Packs switch on in the Libraries dialog.](#the-libraries-dialog-2026-10-01)
+- [Adding a type of your own asks for a one-line definition, kept in its `description`; it can stay empty.](#a-definition-for-your-own-types-2026-11-28)
 - [Only released libraries are offered: the beta releases General, Pop/Rock, EDM and Form letters; a file's hidden terms still show.](#a-smaller-first-vocabulary-2026-11-28)
 
 **Commentary and lyrics**
@@ -184,6 +188,7 @@ aren't part of this repository.
 
 **The interface**
 
+- [A click in a block makes it the widget being edited: its frame darkens, an Editing tag shows, and its keys work; other widgets' keys stand down.](#the-widget-youre-editing-2026-11-29)
 - [The Inspector describes the selection; its footer keeps the span verbs everyone uses (Split, Merge, Copy, Paste, Delete).](#where-controls-live-2026-11-26)
 - [Each block has two rows in edit mode, its name and view, then its tools; a tool row holds about six things, and more become named menus whose items say what they do and what they act on.](#where-controls-live-2026-11-26)
 - [Big jobs open as a mode inside their block; `⋯` menus hold settings, never one-off jobs; nothing moves without a named new home.](#where-controls-live-2026-11-26)
@@ -266,17 +271,17 @@ aren't part of this repository.
 
 By area, in the order the entries were made:
 
-**File format and schema:** [File Format](#file-format) · [Span Data Model](#span-data-model) · [File-Level Metadata](#file-level-metadata) · [Schema](#schema) · [Shared Time Point Pool](#shared-time-point-pool) · [Source References](#source-references) · [Schema Finalization (Phase 0.1)](#schema-finalization-phase-01) · [Schema Revision (Phase 0.1 — Session 2)](#schema-revision-phase-01--session-2) · [Schema Changes (Phase 2 prep, 2026-06-20)](#schema-changes-phase-2-prep-2026-06-20) · [Trust and Format Integrity, Round 1 (2026-09-27)](#trust-and-format-integrity-round-1-2026-09-27) · [File Format Integrity, Round 2 (2026-09-27)](#file-format-integrity-round-2-2026-09-27) · [Fill Patterns (2026-10-24)](#fill-patterns-2026-10-24) · [Schema Review: Three Fields Cut (2026-10-31)](#schema-review-three-fields-cut-2026-10-31) · [Public Docs for Analysts; American Spelling; "Live Performance" (2026-11-05)](#public-docs-for-analysts-american-spelling-live-performance-2026-11-05) · [Strata's Version in Help (2026-11-23)](#stratas-version-in-help-2026-11-23) · [The Hypermeter Is Its Own Field (2026-11-26)](#the-hypermeter-is-its-own-field-2026-11-26)
+**File format and schema:** [File Format](#file-format) · [Span Data Model](#span-data-model) · [File-Level Metadata](#file-level-metadata) · [Schema](#schema) · [Shared Time Point Pool](#shared-time-point-pool) · [Source References](#source-references) · [Schema Finalization (Phase 0.1)](#schema-finalization-phase-01) · [Schema Revision (Phase 0.1 — Session 2)](#schema-revision-phase-01--session-2) · [Schema Changes (Phase 2 prep, 2026-06-20)](#schema-changes-phase-2-prep-2026-06-20) · [Trust and Format Integrity, Round 1 (2026-09-27)](#trust-and-format-integrity-round-1-2026-09-27) · [File Format Integrity, Round 2 (2026-09-27)](#file-format-integrity-round-2-2026-09-27) · [Fill Patterns (2026-10-24)](#fill-patterns-2026-10-24) · [Schema Review: Three Fields Cut (2026-10-31)](#schema-review-three-fields-cut-2026-10-31) · [Public Docs for Analysts; American Spelling; "Live Performance" (2026-11-05)](#public-docs-for-analysts-american-spelling-live-performance-2026-11-05) · [Strata's Version in Help (2026-11-23)](#stratas-version-in-help-2026-11-23) · [The Hypermeter Is Its Own Field (2026-11-26)](#the-hypermeter-is-its-own-field-2026-11-26) · [Files Named by Title and Artist (2026-11-28)](#files-named-by-title-and-artist-2026-11-28)
 
 **Drawing and editing segments:** [Merge UX (Phase 0.5)](#merge-ux-phase-05) · [Hierarchical Enforcement](#hierarchical-enforcement) · [Form Diagram Editor — Interaction Model](#form-diagram-editor--interaction-model) · [Merge](#merge) · [Form Diagram Editor (Phase 0.4)](#form-diagram-editor-phase-04) · [Phase 2 Implementation (Form Diagram — Milestone A)](#phase-2-implementation-form-diagram--milestone-a) · [Merge Implementation (Phase 2.5)](#merge-implementation-phase-25) · [Form Diagram Shape Model — Adjoin Rework (2026-06-27)](#form-diagram-shape-model--adjoin-rework-2026-06-27) · [Label Collision Strategy (2026-06-27)](#label-collision-strategy-2026-06-27) · [Phase 2.5 Merge — Interaction Completion (2026-06-30)](#phase-25-merge--interaction-completion-2026-06-30) · [Elision Rendering & Boundary-First Shape Control (2026-07-25)](#elision-rendering--boundary-first-shape-control-2026-07-25) · [Keyboard Navigation of Spans (2026-09-27)](#keyboard-navigation-of-spans-2026-09-27) · [Space Plays, B Marks a Boundary (2026-10-01)](#space-plays-b-marks-a-boundary-2026-10-01) · [Paused Clicks Stay Paused; Open Caps Fill and Join; Issue Links (2026-10-01)](#paused-clicks-stay-paused-open-caps-fill-and-join-issue-links-2026-10-01) · [Quick Type (2026-10-01)](#quick-type-2026-10-01) · [Quick Entry (2026-10-02)](#quick-entry-2026-10-02) · [B in an Empty Stretch; Shift+B; Fit to the Grid (2026-10-02)](#b-in-an-empty-stretch-shiftb-fit-to-the-grid-2026-10-02) · [Hidden Labels Show on Hover and Selection (2026-10-02)](#hidden-labels-show-on-hover-and-selection-2026-10-02) · [Inside Text Keeps Clear of Rounded and Angled Ends (2026-10-02)](#inside-text-keeps-clear-of-rounded-and-angled-ends-2026-10-02) · [Quick Setup From the Tempo; a Plainer Grid Menu and Quick Pick (2026-10-24)](#quick-setup-from-the-tempo-a-plainer-grid-menu-and-quick-pick-2026-10-24) · [Typed Phrase Lengths; Quick Pick Fixes and Drawn Shapes (2026-10-24)](#typed-phrase-lengths-quick-pick-fixes-and-drawn-shapes-2026-10-24) · [Muted Fills; Same Label, Same Fill; Legible Text on Any Fill (2026-10-24)](#muted-fills-same-label-same-fill-legible-text-on-any-fill-2026-10-24) · [To End (2026-10-24)](#to-end-2026-10-24) · [Quick Pick Colours, and a Colour-Blind Safe Switch (2026-10-24)](#quick-pick-colours-and-a-colour-blind-safe-switch-2026-10-24) · [Fill Patterns (2026-10-24)](#fill-patterns-2026-10-24) · [Backspace No Longer Deletes Spans (2026-10-24)](#backspace-no-longer-deletes-spans-2026-10-24) · [Copy and Paste Between Spans (2026-10-24)](#copy-and-paste-between-spans-2026-10-24) · [Copy and Paste Several Spans (2026-10-24)](#copy-and-paste-several-spans-2026-10-24) · [Splitting a Parent (2026-10-31)](#splitting-a-parent-2026-10-31) · [The Track's End Shows; Quick Pick Closes; Filling a Letter Family (2026-11-05)](#the-tracks-end-shows-quick-pick-closes-filling-a-letter-family-2026-11-05) · [The Timeline Stops at the Track's End (2026-11-25)](#the-timeline-stops-at-the-tracks-end-2026-11-25)
 
 **Layers:** [Phase 2 Implementation (Layer Management — 2.4 part 1)](#phase-2-implementation-layer-management--24-part-1) · [Phase 2 Implementation (Layer Management — 2.4 part 2)](#phase-2-implementation-layer-management--24-part-2) · [Color Picker & Layer Defaults (Phase 2.x, 2026-06-30)](#color-picker--layer-defaults-phase-2x-2026-06-30) · [Layer Text Size (2026-09-27)](#layer-text-size-2026-09-27) · [Levels, Not Layers, in the Interface (2026-10-01)](#levels-not-layers-in-the-interface-2026-10-01) · [Group Spans Into Another Layer (2026-10-24)](#group-spans-into-another-layer-2026-10-24) · [Schema Review: Three Fields Cut (2026-10-31)](#schema-review-three-fields-cut-2026-10-31) · [Choosing What Copy to Layer Takes (2026-10-31)](#choosing-what-copy-to-layer-takes-2026-10-31) · [Shared Moments Move Together (2026-11-26)](#shared-moments-move-together-2026-11-26)
 
-**Timeline and beat grid:** [Timeline](#timeline) · [Shared Timeline Axis (Phase 1.6)](#shared-timeline-axis-phase-16) · [Timeline Zoom & Scroll (Phase 2 polish)](#timeline-zoom--scroll-phase-2-polish) · [Beat Grid (2026-09-29)](#beat-grid-2026-09-29) · [Snapping Remembered as a Preference (2026-09-29)](#snapping-remembered-as-a-preference-2026-09-29) · [Getting Around the Timeline (2026-10-01)](#getting-around-the-timeline-2026-10-01) · [Beat Grid Input: Tap Along (2026-10-01)](#beat-grid-input-tap-along-2026-10-01) · [Tap-Along Refinements, Click to Seek, a Visible Pause (2026-10-01)](#tap-along-refinements-click-to-seek-a-visible-pause-2026-10-01) · [Click Track and Beat Matching (2026-10-24)](#click-track-and-beat-matching-2026-10-24) · [Numbering Hypermeter (2026-11-20)](#numbering-hypermeter-2026-11-20) · [The Bar Layer (2026-11-25)](#the-bar-layer-2026-11-25) · [Bars From Phrases, Phrases From Bars (2026-11-25)](#bars-from-phrases-phrases-from-bars-2026-11-25) · [The Tempo Lane (2026-11-25)](#the-tempo-lane-2026-11-25) · [Tempo Becomes Its Own Widget (2026-11-25)](#tempo-becomes-its-own-widget-2026-11-25) · [Normalize (2026-11-25)](#normalize-2026-11-25) · [The Tempo Widget, Settled (2026-11-25)](#the-tempo-widget-settled-2026-11-25) · [Widgets as Blocks (2026-11-25)](#widgets-as-blocks-2026-11-25) · [Segments, Not Form Diagram (2026-11-25)](#segments-not-form-diagram-2026-11-25) · [The Beat Grid From the Bars (2026-11-25)](#the-beat-grid-from-the-bars-2026-11-25) · [The Bars Menu Waits for the Bar Layer (2026-11-26)](#the-bars-menu-waits-for-the-bar-layer-2026-11-26) · [The Hypermeter Is Its Own Field (2026-11-26)](#the-hypermeter-is-its-own-field-2026-11-26) · [Tempo Gets a Tool Row (2026-11-26)](#tempo-gets-a-tool-row-2026-11-26) · [A Strip Under the Layer (2026-11-26)](#a-strip-under-the-layer-2026-11-26) · [Steady Between Ramps (2026-11-26)](#steady-between-ramps-2026-11-26) · [The Tempo Map (2026-11-26)](#the-tempo-map-2026-11-26) · [Re-Tapping Boundaries (2026-11-26)](#re-tapping-boundaries-2026-11-26) · [The Texture Widget Is Called Streams (2026-11-28)](#the-texture-widget-is-called-streams-2026-11-28)
+**Timeline and beat grid:** [Timeline](#timeline) · [Shared Timeline Axis (Phase 1.6)](#shared-timeline-axis-phase-16) · [Timeline Zoom & Scroll (Phase 2 polish)](#timeline-zoom--scroll-phase-2-polish) · [Beat Grid (2026-09-29)](#beat-grid-2026-09-29) · [Snapping Remembered as a Preference (2026-09-29)](#snapping-remembered-as-a-preference-2026-09-29) · [Getting Around the Timeline (2026-10-01)](#getting-around-the-timeline-2026-10-01) · [Beat Grid Input: Tap Along (2026-10-01)](#beat-grid-input-tap-along-2026-10-01) · [Tap-Along Refinements, Click to Seek, a Visible Pause (2026-10-01)](#tap-along-refinements-click-to-seek-a-visible-pause-2026-10-01) · [Click Track and Beat Matching (2026-10-24)](#click-track-and-beat-matching-2026-10-24) · [Numbering Hypermeter (2026-11-20)](#numbering-hypermeter-2026-11-20) · [The Bar Layer (2026-11-25)](#the-bar-layer-2026-11-25) · [Bars From Phrases, Phrases From Bars (2026-11-25)](#bars-from-phrases-phrases-from-bars-2026-11-25) · [The Tempo Lane (2026-11-25)](#the-tempo-lane-2026-11-25) · [Tempo Becomes Its Own Widget (2026-11-25)](#tempo-becomes-its-own-widget-2026-11-25) · [Normalize (2026-11-25)](#normalize-2026-11-25) · [The Tempo Widget, Settled (2026-11-25)](#the-tempo-widget-settled-2026-11-25) · [Widgets as Blocks (2026-11-25)](#widgets-as-blocks-2026-11-25) · [Segments, Not Form Diagram (2026-11-25)](#segments-not-form-diagram-2026-11-25) · [The Beat Grid From the Bars (2026-11-25)](#the-beat-grid-from-the-bars-2026-11-25) · [The Bars Menu Waits for the Bar Layer (2026-11-26)](#the-bars-menu-waits-for-the-bar-layer-2026-11-26) · [The Hypermeter Is Its Own Field (2026-11-26)](#the-hypermeter-is-its-own-field-2026-11-26) · [Tempo Gets a Tool Row (2026-11-26)](#tempo-gets-a-tool-row-2026-11-26) · [A Strip Under the Layer (2026-11-26)](#a-strip-under-the-layer-2026-11-26) · [Steady Between Ramps (2026-11-26)](#steady-between-ramps-2026-11-26) · [The Tempo Map (2026-11-26)](#the-tempo-map-2026-11-26) · [Re-Tapping Boundaries (2026-11-26)](#re-tapping-boundaries-2026-11-26) · [The Texture Widget Is Called Streams (2026-11-28)](#the-texture-widget-is-called-streams-2026-11-28) · [Streams, Designed (2026-11-29)](#streams-designed-2026-11-29) · [Streams, Built (2026-11-29)](#streams-built-2026-11-29) · [The Widget You're Editing (2026-11-29)](#the-widget-youre-editing-2026-11-29)
 
 **Point markers:** [Point Markers](#point-markers) · [Point Markers — Implementation (2026-07-03)](#point-markers--implementation-2026-07-03) · [Point Markers — Redesign (2026-07-04)](#point-markers--redesign-2026-07-04) · [Marker Band, Absent Events, and the Diagram Control Bar (2026-07-24, cont.)](#marker-band-absent-events-and-the-diagram-control-bar-2026-07-24-cont)
 
-**Vocabulary and types:** [Vocabulary](#vocabulary) · [UI Copy Pass & Point Marker Vocabulary (2026-07-24)](#ui-copy-pass--point-marker-vocabulary-2026-07-24) · [Vocabulary Libraries (2026-10-01)](#vocabulary-libraries-2026-10-01) · [A Span's Label Follows Its Type (2026-10-01)](#a-spans-label-follows-its-type-2026-10-01) · [Vocabulary Packs (2026-10-01)](#vocabulary-packs-2026-10-01) · [The Libraries Dialog (2026-10-01)](#the-libraries-dialog-2026-10-01) · [The Type Picker Follows the Layer (2026-10-01)](#the-type-picker-follows-the-layer-2026-10-01) · [Sound Layers Come From a Shared List (2026-10-01)](#sound-layers-come-from-a-shared-list-2026-10-01) · [A Smaller First Vocabulary (2026-11-28)](#a-smaller-first-vocabulary-2026-11-28)
+**Vocabulary and types:** [Vocabulary](#vocabulary) · [UI Copy Pass & Point Marker Vocabulary (2026-07-24)](#ui-copy-pass--point-marker-vocabulary-2026-07-24) · [Vocabulary Libraries (2026-10-01)](#vocabulary-libraries-2026-10-01) · [A Span's Label Follows Its Type (2026-10-01)](#a-spans-label-follows-its-type-2026-10-01) · [Vocabulary Packs (2026-10-01)](#vocabulary-packs-2026-10-01) · [The Libraries Dialog (2026-10-01)](#the-libraries-dialog-2026-10-01) · [The Type Picker Follows the Layer (2026-10-01)](#the-type-picker-follows-the-layer-2026-10-01) · [Sound Layers Come From a Shared List (2026-10-01)](#sound-layers-come-from-a-shared-list-2026-10-01) · [A Smaller First Vocabulary (2026-11-28)](#a-smaller-first-vocabulary-2026-11-28) · [A Definition for Your Own Types (2026-11-28)](#a-definition-for-your-own-types-2026-11-28)
 
 **Commentary and lyrics:** [Written Analysis Widget (2026-09-27)](#written-analysis-widget-2026-09-27) · [Commentary Links to Point Markers (2026-09-27)](#commentary-links-to-point-markers-2026-09-27) · [Commentary on a Stretch of Time (2026-09-27)](#commentary-on-a-stretch-of-time-2026-09-27) · [Hiding Commentary (2026-09-27)](#hiding-commentary-2026-09-27) · [The Commentary Stack (2026-10-01)](#the-commentary-stack-2026-10-01) · [Lyrics Stay in the File; Shared Views Leave Them Out by Default (2026-10-01)](#lyrics-stay-in-the-file-shared-views-leave-them-out-by-default-2026-10-01) · [Shared Links Treat Lyrics Like Any Other View (2026-10-03)](#shared-links-treat-lyrics-like-any-other-view-2026-10-03) · [Lyrics Show in the Editor (2026-10-24)](#lyrics-show-in-the-editor-2026-10-24) · [Fixes From a Real Analysis: Stray Type List, Bar Over the Inspector, Untitled Spans (2026-10-24)](#fixes-from-a-real-analysis-stray-type-list-bar-over-the-inspector-untitled-spans-2026-10-24) · [Commentary in Markdown, Edited in Place (2026-10-24)](#commentary-in-markdown-edited-in-place-2026-10-24) · [One Commentary Editor (2026-11-05)](#one-commentary-editor-2026-11-05)
 
@@ -6755,4 +6760,139 @@ the whole widget, not a row. "Instrumentation" leaves out effects and melodies,
 which aren't instruments.
 **Options turned down.** Texture, Instrumentation, Arrangement, Parts.
 docs/roadmap.md; vision §6.3.
+
+---
+
+## A Definition for Your Own Types (2026-11-28)
+
+*Approved by the maintainer: "yes, go ahead with the definition line."*
+
+**Decision.** When you add a type of your own in the Type picker, Strata asks
+"What does it mean?" in one line before adding it. The answer goes in the
+term's `description`, which the format already has; you can leave it empty
+and add the type without one. Letters (A, B′) ask for nothing: they mean the
+same in every file. The definition shows as the term's tooltip in the picker.
+**Why.** Two analysts can each make a "riser" and mean different things, and
+both files would store the same id and label. A corpus that gathers their
+files needs something to tell the two apart, and a definition is the
+cheapest thing that does. It can only be asked for when the term is made:
+asked later, nobody goes back to fill in fifty terms. It comes before the
+beta because files made then keep whatever they were made with.
+**Who made a term** needs nothing new: a file's own terms share the file's
+optional `analysisAuthor`, and an imported pack's terms record their
+`source`. A field per term was considered and turned down as redundant.
+**No format change.** `description` was already optional on every term.
+TypePicker; `src/test/typePickerDefinition.test.tsx`;
+schema/strata-schema-reference.md.
+
+---
+
+## Files Named by Title and Artist (2026-11-28)
+
+*From the maintainer: "save files need to be in the format of
+[title]_[artist].strata - right now it only saves title".*
+
+**Decision.** The name Strata suggests when saving is `[title]_[artist].strata`,
+for example `opus_eric-prydz.strata`. Each part is lowercase with hyphens
+between its words, accents dropped ("Beyoncé" becomes `beyonce`); an underscore
+separates title from artist, so the two can be told apart; several artists
+join with hyphens. With no artist it is the title alone, and with neither,
+`strata`. Exports start with the same name (`opus_eric-prydz-figure.svg`,
+`opus_eric-prydz-commentary.html`).
+**Why.** Analyses of the same title by different artists (covers, remixes,
+two songs called "Alive") no longer collide in a folder, and a file says what
+it holds before it is opened.
+lib/fileIO.ts (`fileBaseName`); `src/test/fileBaseName.test.ts`.
+
+---
+
+## Streams, Designed (2026-11-29)
+
+*From a design session with the maintainer, with two rounds of sketches on an
+analysis of Eric Prydz's* Opus.
+
+**Decision.** The spec is `widgets/streams.md`; the widget is built after the
+maintainer approves it. What it settles:
+- **Each stream is a layer** (`type: "streams"`), named from the vocabulary,
+  its spans never overlapping. Drawing a span over another opens a new
+  stream of the same type ("Riser 2").
+- **A span carries keyframes of prominence and depth**, each held or ramped.
+  Thickness draws prominence ("how loud or salient"), colour strength draws
+  depth ("front or back of the box", the sound-box's depth axis). The
+  maintainer: "I can read both at once."
+- **Values are stored from 0 to 1.** The steps offered are 3 by default, 5,
+  or a custom count. The maintainer: "Why lock people in?" Storing 0–1 keeps
+  files comparable whatever count each analyst chose.
+- **Groups are optional**, each one colour family, its streams in shades.
+- **Ends attach to moments** (Segments' boundaries and other streams') and
+  move with them; an end near a moment can be **left short** on purpose, as
+  before a drop, which the file records and the near-miss mark respects.
+- **Attached dots and near-miss marks show only while editing; the guides
+  from a Segments layer are a switch**, and ends snap to them.
+**Held.** A second, rhythmic parameter (8ths becoming 16ths), until analyses
+show what it should measure; Moore's functional layers as a second grouping.
+**Why.** AuraLayer, the nearest tool, draws presence with a slope or a
+gradient and leaves names and groups to free text and spacing. Streams keeps
+its proven drawing and adds what a corpus needs: names from the vocabulary,
+groups as data, values that compare across files, and ends tied to the form.
+widgets/streams.md.
+
+---
+
+## The Widget You're Editing (2026-11-29)
+
+*From the maintainer: "We're going to run out of keys if we consider all
+widgets so we need a functional 'I'm editing this widget' feature to give more
+flexibility (and clearly showing it too!)"*
+
+**Decision.** One widget at a time is **the widget being edited**
+(`uiStore.activeWidget`). A click anywhere in a block makes it the one, and so
+does selecting something in it. Its frame takes a 2 px outline in the ink
+colour and an **Editing** tag beside its name; the others keep their plain
+frame. The tag shows only when there is more than one block to tell apart.
+A widget's keys work only while it is the one: while Streams is, B, the
+arrows, R and Delete are Streams' (`widgets/streams/keys.ts`), and Segments'
+B, R and span navigation stand down. Keys that belong to the whole app
+(Space, J, K, L, M, T, undo, save) work whichever widget it is.
+**Why.** Each widget wants the same few keys: B to mark, the arrows to adjust,
+R to refine. Without a single owner they would collide, or each new widget
+would take a rarer key. A visible owner makes the same key mean the obvious
+thing in each block.
+**Rejected.** *A key prefix per widget:* slower to type while listening.
+*Keys by where the mouse is:* invisible, and wrong whenever the pointer rests
+on another block.
+uiStore (`activeWidget`, `setActiveWidget`, `selectStream`); WorkArea;
+StreamsBlock (`EditingTag`); PlayerDock; App; HelpDialog.
+
+---
+
+## Streams, Built (2026-11-29)
+
+*The maintainer, approving the spec and answering its open questions: "Wet and
+dry can work for depth. Yes to same 3/5 divide. Yes, the one you pick (and you
+should be able to switch easily. Bars create granularity but phrases are
+probably better for quick entry)", and "remember that commentary could be
+attached to these as well."*
+
+**Decision.** Streams is built from `widgets/streams.md`, as format layer type
+`streams`, with:
+- **depth as heard distance**, dry and close (front) against wet and far
+  (back), so it stays apart from prominence;
+- **3, 5 or a custom step count** for prominence and depth together, set in the
+  tool row; values stay 0 to 1 in the file;
+- **guides from a Segments layer** picked in the tool row, starting on the
+  visible layer whose median span is nearest 15 seconds (phrase length);
+- **stream spans in the commentary namespace**: they take commentary in the
+  one editor, get slugs from their labels, and join the commentary stack
+  while they play if they have any;
+- **a wider built-in list of stream names** across popular, electronic and
+  orchestral instruments, ten families, still a proposal to review;
+- **an empty block** from Add widget, its first stream named by the analyst.
+**Not yet** (spec §8): attached ends following a moved Segments boundary,
+moving a whole span, changing a stream's type after it is made, reordering
+by dragging.
+lib/streams.ts; widgets/streams/ (StreamsBlock, StreamSpanPanel, figure,
+theme, keys, exportSvg); documentLoad (`readStreamsLayer`); the schema's
+`StreamsData`, `StreamSpan` and the Streams block's `groups` and `steps`;
+`src/test/streams.test.ts`.
 
