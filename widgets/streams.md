@@ -1,0 +1,240 @@
+# Streams Widget
+*Widget type: `"streams"` | draft spec | November 2026*
+
+> **Not built.** This spec is the design, for the maintainer's approval
+> before any code. Recorded in `docs/decisions.md`, "The Texture Widget Is
+> Called Streams" and "Streams, Designed". Open questions are in §9.
+
+A widget that shows **what is sounding**: one row per stream (a kick, a
+synth bass, a lead vocal, a riser, a melody), on while it sounds, drawn as
+its own block on the shared timeline. Segments says where in the form a
+moment is; Streams says what fills it. A stream's span carries how it sounds
+as well as when: how prominent it is, and how far forward in the mix.
+
+"Stream" is auditory scene analysis's term for sounds the ear groups into one
+strand (Bregman). It covers an instrument, an effect and a melody alike, which
+"instrumentation" doesn't.
+
+---
+
+## 1. What it is for
+
+- Instrumentation and texture: which parts play when, and how the texture
+  thickens and thins across a form.
+- Production: risers, sweeps, impacts and drops in and out, aligned with the
+  formal moments they serve.
+- Timbre and mix: what is in front and what is behind.
+- Melody: when a hook or a countermelody is present.
+
+The widget shares the timeline, the playhead, the moments and the vocabulary
+with Segments, so a riser can end exactly where a buildup does and stay there.
+
+## 2. Data
+
+Each stream is a layer (the typed envelope, `widgets/_contract.md` §1.1), as
+each Segments row is. The block holds every `streams` layer, top to bottom.
+
+```ts
+type StreamsLayer = LayerBase & { type: 'streams'; data: StreamsData }
+
+interface StreamsData {
+  /** What the stream is: a vocabulary id (`synth-bass`, `riser`), or null. Rows compare across files by this. */
+  type: string | null
+  /** The group this stream is in (StreamsBlock.groups), or null for none. */
+  group: string | null
+  /** Spans in time order. They never overlap within a stream. */
+  spans: StreamSpan[]
+}
+
+interface StreamSpan {
+  id: string
+  startTime: number          // seconds, recording time
+  endTime: number
+  /** A refinement of the stream's type for this stretch (`snare-roll` in a Snare row), or null. */
+  type: string | null
+  label: string | null       // free text, as on a Segments span
+  annotation?: string | null
+  /**
+   * How the stretch sounds, at moments within it. At least one; the first
+   * sits at startTime. A value holds until the next keyframe, or ramps to it.
+   */
+  keyframes: StreamKeyframe[]
+  /** The analyst chose to leave this end off a nearby moment (§5.3). */
+  startApart?: boolean
+  endApart?: boolean
+}
+
+interface StreamKeyframe {
+  time: number               // seconds, within the span
+  /** How much it commands attention: 0 (silent) to 1 (foreground). Drawn as thickness. */
+  prominence: number
+  /** How far forward it sits in the mix: 0 (far back) to 1 (front). Drawn as colour strength. */
+  depth: number
+  /** Ramp evenly to the next keyframe. Absent = hold, then step. */
+  ramp?: boolean
+}
+```
+
+The block's own entry in `StrataDocument.widgets` carries what belongs to all
+streams:
+
+```ts
+interface StreamsBlock extends WidgetBlock {
+  type: 'streams'
+  /** Optional groups, top to bottom. */
+  groups?: Array<{ id: string; label: string; color: string }>
+  /** How many steps the controls offer. The data is always 0–1. Absent = 3 each. */
+  steps?: { prominence: number; depth: number }
+}
+```
+
+**Why 0 to 1.** The analyst chooses how many steps to work in: 3 by default,
+5 as the next option, or a custom count (§5.4). The file stores the value
+between 0 and 1 whatever the count, so "middle of three" in one file and "3
+of 5" in another are both 0.5, and analyses compare across choices.
+
+**What isn't stored.** Whether an end is attached to a moment (§5.2) is
+worked out from where the moments are, as the shared time-point pool is
+(`widgets/_contract.md` §1.3). Groups' shades per stream are derived from the
+group's colour.
+
+A format change: `fileFormatVersion` stays, since nothing existing changes
+meaning; the schema, `src/types/strata.ts` and
+`schema/strata-schema-reference.md` gain the new layer type together.
+
+## 3. Vocabulary
+
+A stream's type and a span's type are vocabulary ids, like Segments' types,
+from a library of their own (`kind: 'stream'`) with the file's own terms
+alongside ("Sound Layers Come From a Shared List"). Typing a new one asks for
+its one-line definition ("A Definition for Your Own Types").
+
+The built-in list is a music-theory decision and starts small, as the first
+vocabulary did. A proposal to review (§9):
+
+| Group | Terms |
+|---|---|
+| Drums | Kick, Snare, Hi-hat, Cymbal, Claps, Percussion |
+| Bass | Bass, Synth bass, Sub-bass |
+| Synths | Lead, Arpeggio, Pad, Pluck, Stab, Drone |
+| Keys and strings | Piano, Keys, Strings, Guitar |
+| Voice | Lead vocal, Backing vocals, Vocal chop |
+| Effects | Riser, Downlifter, Sweep, Impact, Siren, Noise, Snare roll, Filter sweep |
+
+## 4. Drawing
+
+Each stream is a row: its name in the header column, then its spans on the
+timeline.
+
+- **Thickness is prominence.** A silent stretch has no bar; a foreground one
+  is the thickest.
+- **Colour strength is depth.** Front is the group's full colour; back is a
+  pale tint of it.
+- **Both read at once.** A loud part far back is thick and pale; a quiet part
+  up front is thin and dark.
+- **A ramp tapers** (thickness) and **fades** (colour) across its stretch. A
+  fade in or out is a ramp to or from silence.
+- **Groups** (optional): a heading row with a fold arrow, and a coloured bar
+  down the left of its rows. Each group is one colour family; its streams
+  take shades of it. Colours can be changed per group.
+- **Guides** (a switch, off by default, remembered per viewer): faint dashed
+  lines from one chosen Segments layer's boundaries down through the
+  streams. While on, a stream's ends snap to them.
+- **While editing only:** a dot on each end attached to a moment, and the
+  near-miss mark (§5.3).
+
+The reading view, embeds and exports show the streams without the editing
+marks. Export adds Streams as a part of the stacked figure
+(`widgets/exportFigure.tsx`), as Tempo was added.
+
+## 5. Editing
+
+### 5.1 Making spans
+
+The same gestures as Segments where they mean the same thing: **B** marks a
+boundary in the selected stream at the playhead, a drag moves one, merge and
+split work as there. A new span starts at the middle step of each scale.
+
+**An overlapping span opens a new row.** Drawing a span over one already in
+the stream (a second riser while the first still rises) puts it in a new
+stream with the same type and group, named with the next number ("Riser 2").
+Within a stream, spans never overlap, so each stays a clean span to query.
+
+### 5.2 Attached and free ends
+
+The moments are every boundary of every Segments layer, and of every other
+stream. A stream end on a moment is **attached**: it moves with it, as
+Segments' shared moments do ("Shared Moments Move Together"). A riser's end
+on the buildup's end stays there when the buildup moves. An end anywhere else
+is **free**. **Alt-drag** moves an attached end alone.
+
+Order doesn't matter. Starting with Streams and adding Segments later, the
+new layer's boundaries snap to the moments the streams already make.
+
+### 5.3 Near misses, and ending short on purpose
+
+An end within half a second of a moment, and not on it, gets the amber mark
+Segments uses. Its menu offers:
+
+- **Move onto the line**, which attaches it;
+- **Leave it short**, which records the end as apart on purpose
+  (`startApart` / `endApart`) and removes the mark for good. A break before a
+  drop is the usual reason.
+
+### 5.4 Prominence and depth
+
+Select a span (or several), place the playhead, and use the block's tool
+row (as Tempo has one): **Prominence** and **Depth**, each a row of step
+buttons, set the value at the playhead, adding a keyframe there if there is
+none, and **Ramp** turns on a ramp from the keyframe before the playhead to
+the next. The Inspector lists the keyframes (time, prominence, depth, ramp),
+editable by typing.
+
+Keys come at build time, from ones still free: the arrows move between
+spans and layers, R re-taps a boundary, and the brackets nudge the
+metronome while beat matching.
+
+**Steps:** the block's ⋯ menu sets the steps for prominence and depth: **3**
+(background, middle, foreground; back, middle, front), **5**, or **Custom**.
+Changing the count moves no value: each keyframe keeps its 0–1 value and
+shows at the nearest step.
+
+### 5.5 Groups
+
+**Group** in a stream's ⋯ menu puts it in a group, new or existing. A group's
+heading row folds its streams, takes a name and a colour, and can be
+reordered as one. Groups are optional: a stream with none sits on its own.
+
+## 6. Queries this makes possible
+
+- How long is the kick out before each drop, across the corpus?
+- Which streams are present at every climax?
+- Does the lead move forward (depth) through a buildup, or get louder
+  (prominence), or both?
+- How often do the two vocalists of a duo overlap?
+
+## 7. Interop
+
+An importer for AuraLayer files is a possible later bridge: each layer
+becomes a stream, its 0–10 presence becomes prominence, and its blank
+spacer rows become groups. It reads the file only; nothing of AuraLayer's
+code (AGPL v3) is used.
+
+## 8. Not in the first version
+
+- A second parameter for rhythm or activity (8ths becoming 16ths). Held until
+  analyses show what it should measure; keyframes have room for it.
+- Functional layers (Moore's explicit beat, functional bass and so on) as a
+  second way to group.
+- Filling rows from stems or audio.
+- Pitch, register or stereo position.
+
+## 9. Open questions
+
+- **The built-in stream list** (§3): which terms, under which groups.
+- **What depth measures:** heard distance (dry and close against wet and far)
+  or place in the balance. Heard distance keeps it apart from prominence.
+- **Prominence's steps:** whether they follow depth's (3, 5, custom), as this
+  spec assumes.
+- **The guides' layer:** which Segments layer they come from by default
+  (the top one, or the one the analyst picks).
