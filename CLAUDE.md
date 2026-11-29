@@ -95,7 +95,13 @@ npm run lint && npm run test:run && npm run build
 ```
 
 After a change to a gesture, also run the browser tests (`npm run test:e2e`,
-in `e2e/`). They drive the editor in Chromium and run locally, not in CI.
+in `e2e/`). They drive the editor in Chromium; CI runs them again on a pull
+request that changes the app.
+
+**Releasing** follows the checklist in `docs/developers.md` → Releasing. Two
+rules matter most: a format change adds a sample file to `src/test/compat/`,
+and a release bumps the version with its notes in `src/lib/releases.ts` and
+`CHANGELOG.md`.
 
 A comment marked `TEMPORARY` is a merge blocker; CI fails on one.
 
