@@ -1,290 +1,43 @@
+/**
+ * The document store: the open analysis, every action that edits it, and the
+ * undo history (zundo). Actions build a new document and write it with `set`.
+ * One rule runs on every write, so look for it before chasing a stream end
+ * that moved on its own: store/followMoments.ts. Pure helpers the actions use
+ * live in store/documentOps.ts; the rules themselves in src/lib/.
+ */
 import { create } from 'zustand'
 import { temporal } from 'zundo'
-import type { StrataDocument, Layer, LayerBase, Span, PointMarker, GridSegment, Hypermeter, VocabTerm, BlockType, TempoData, TempoLayer } from '@/types/strata'
+import type { StrataDocument, Span, GridSegment, TempoLayer } from '@/types/strata'
 import { moveBlock, setBlockHidden, widgetBlocks } from '@/lib/widgets'
-import { followMoments } from '@/lib/streams'
+import { withFollowingMoments } from './followMoments'
 import { segmentSpans, newSegmentLayer } from '@/lib/layers'
-import { groupUpTarget, placeSpan, copyOfSpan, layerAbove, DEFAULT_COPY_FIELDS, type CopyField } from '@/lib/groupSpans'
-import { applyMoves, boundaryMoves, followLinks, repairParentLinks, splitTimeNearChildren, relinkToPieces, type Move } from '@/lib/linkedBoundaries'
+import { groupUpTarget, placeSpan, copyOfSpan, layerAbove, DEFAULT_COPY_FIELDS } from '@/lib/groupSpans'
+import { splitTimeNearChildren, relinkToPieces, type Move } from '@/lib/linkedBoundaries'
 import { nearMissesBetween } from '@/lib/nearMisses'
-import { sortedSegments, segmentAt, segmentEnd, extendBack, snapToGrid, barTiling, barLength } from '@/lib/beatGrid'
-import { barNumberLabels, boundaryOnBar, countRun, countsByGroups, elideCounts, numberedGridBars, parseHypermeter, phraseRuns, placeOf, splitEvenly } from '@/lib/hypermeter'
+import { sortedSegments, segmentAt, segmentEnd, extendBack, snapToGrid, barTiling } from '@/lib/beatGrid'
+import { barNumberLabels, countRun, countsByGroups, elideCounts, numberedGridBars, parseHypermeter, phraseRuns, placeOf, splitEvenly } from '@/lib/hypermeter'
 import { roundTempo, segmentForAdjusting, tempoThroughDownbeat } from '@/lib/metronome'
-import { normalizePlan, runTimes, type NormalizeMode } from '@/lib/normalize'
-import { detectTempoMap, rampsPlan, type MapPiece } from '@/lib/tempoMap'
+import { normalizePlan, runTimes } from '@/lib/normalize'
+import { detectTempoMap, rampsPlan } from '@/lib/tempoMap'
 import { gridFromBars as makeGridFromBars, spliceGrid } from '@/lib/gridFromBars'
 import { beatsPerBarAt } from '@/lib/tempoLane'
 import { shiftAllTimes } from '@/lib/listeningDelay'
 import type { SegmentationData } from '@/types/strata'
-import { mergeVocabPack, type MergeResult, type VocabPack } from '@/lib/vocabPack'
-import { placeBoundaryInSpans, setSpanEdge, findOverlaps, endSpanAtTime, snapSpansToGrid, rippleSpanEnd, extendSpanToEnd, MIN_SPAN_WIDTH } from '@/lib/spanEdit'
+import { mergeVocabPack } from '@/lib/vocabPack'
+import { placeBoundaryInSpans, setSpanEdge, endSpanAtTime, snapSpansToGrid, extendSpanToEnd, MIN_SPAN_WIDTH } from '@/lib/spanEdit'
 import { groupingHandleSet, breakHistoryGroup } from '@/store/history'
 import { slugify, uniqueSlug, slugsInUse, allSpans, resolveSlugCollisions } from '@/lib/slug'
 import {
   setSpanCommentary as withSpanCommentary,
   setRangeCommentary as withRangeCommentary,
   setBlockText as withBlockText,
-  reanchorOrphans,
   blockForSpan,
 } from '@/widgets/written-analysis/commentary'
+import type { DocumentState, GroupTarget } from './documentTypes'
+import { afterRemoval, groupBoundaryOnBar, markerSlug, mapLayer, mapSegmentSpans, newSegmentAt, now, patchSpans, pickedOnOneLayer, relabelSpans, rippleByBars, slugBearingIds, withBarRole, withBoundaryMoves, withHypermeter, withLinks, writeHypermeter } from './documentOps'
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
-type DocumentMeta = Pick<
-  StrataDocument,
-  | 'title'
-  | 'artist'
-  | 'context'
-  | 'duration'
-  | 'source'
-  | 'composer'
-  | 'work'
-  | 'derivativeOf'
-  | 'notes'
-  | 'bpm'
-  | 'timeSignature'
-  | 'homeKey'
-  | 'project'
-  | 'analysisAuthor'
-  | 'showCadenceCaptions'
->
-
-/** Where groupSpans puts its span: an existing layer, or a new one above (or below) the sources. */
-export type GroupTarget = { layerId: string } | { newLayer: string; below?: boolean }
-
-interface DocumentState {
-  document: StrataDocument | null
-  // Serialized snapshot of the document at the time of last save.
-  // null = document has never been saved (treat as dirty if document exists).
-  // isDirty is computed from this — see selectIsDirty below.
-  savedSnapshot: string | null
-  // Monotonic counter bumped on every loadDocument. Lets view-state effects
-  // (e.g. the timeline's auto-fit-on-load) fire once per *load* — including
-  // reloading the same document or a different one of identical duration —
-  // rather than keying on a value like duration that can collide. Excluded from
-  // undo history (partialize) and from dirty/save comparisons (document-only).
-  loadId: number
-  // Ids of spans whose slug has been saved to a file, and so may be referenced
-  // by an embed: their slug no longer follows label edits (see lib/slug.ts).
-  // Set on load and on save; not document data, not in undo history.
-  frozenSlugIds: Set<string>
-
-  // Document lifecycle
-  loadDocument: (doc: StrataDocument) => void
-  clearDocument: () => void
-  updateMeta: (patch: Partial<DocumentMeta>) => void
-  markSaved: () => void
-
-  // Layer actions
-  addLayer: (layer: Layer) => void
-  // Envelope fields only (label, visibility, colours…); a layer's data changes
-  // through the span and commentary actions, which enforce its invariants.
-  updateLayer: (id: string, patch: Partial<Omit<LayerBase, 'id'>>) => void
-  removeLayer: (id: string) => void
-  // Reorder: given the layer ids in their new top-to-bottom display order,
-  // reassign the displayOrder values those layers already hold (top gets the
-  // highest). Permutes only among the passed layers; any others are untouched.
-  reorderLayers: (idsTopToBottom: string[]) => void
-
-  // Span actions
-  addSpan: (layerId: string, span: Span) => void
-  updateSpan: (layerId: string, spanId: string, patch: Partial<Omit<Span, 'id'>>) => void
-  // Bulk edit: apply one patch to many spans (the set may span multiple layers).
-  // A single store write = one undo step. Used by the multi-select metadata panel.
-  updateSpans: (spanIds: string[], patch: Partial<Omit<Span, 'id'>>) => void
-  // Label edits go through these, not updateSpan, because a label change may
-  // carry a slug change: an unfrozen slug follows the label, kept unique.
-  setSpanLabels: (spanIds: string[], label: string | null) => void
-  // Explicitly re-derive a span's slug from its current label, frozen or not.
-  regenerateSlug: (spanId: string) => void
-  // Written analysis: set or clear (empty text) a span's commentary. The first
-  // commentary creates the document's written-analysis layer.
-  setSpanCommentary: (spanId: string, text: string) => void
-  // Commentary on a stretch of time rather than one span (empty text clears).
-  setRangeCommentary: (start: number, end: number, text: string) => void
-  // Edit (or, with empty text, remove) one commentary block by id.
-  setCommentaryText: (blockId: string, text: string) => void
-  removeSpan: (layerId: string, spanId: string) => void
-  mergeSpans: (layerId: string, spanIds: string[], result: Span) => void
-  // B (boundary) / Split: place a boundary at `time`, splitting the containing span
-  // (or filling the gap it falls in — an empty layer is one gap). No-op if the
-  // cut isn't valid. Splitting a parent moves the cut onto a boundary between
-  // its children within half a second, and each child then belongs to the half
-  // that holds most of it.
-  placeBoundary: (layerId: string, time: number) => void
-  // A span run on to the end of the track, the later spans in its layer
-  // removed (lib/spanEdit.ts, extendSpanToEnd). One undo step.
-  extendToEnd: (layerId: string, spanId: string) => void
-  // Shift+B: the span under `time` ends there, leaving the rest empty.
-  endSpanAt: (layerId: string, time: number) => void
-  // Move every boundary in a layer to the nearest bar or beat. One undo step;
-  // returns how many boundaries moved.
-  snapLayerToGrid: (layerId: string, unit: 'bar' | 'beat') => number
-  // Quick setup: tile a layer with a span every `barsPer` bars from the bar
-  // line at `start` to where the grid stops (lib/beatGrid.ts, barTiling). With
-  // no grid at `start`, one is started there at the document's tempo and
-  // meter. One undo step; returns how many spans it made (0 when there is no
-  // tempo to go on, or the layer already has spans in that stretch).
-  fillLayerWithBars: (layerId: string, start: number, barsPer: number) => number
-  // Hypermeter and the bar layer (lib/hypermeter.ts). Counts go into each
-  // span's hypermeter, never into its annotation. Each is one undo step.
-  // Fill the bar layer, while it is empty, with one span per bar of the grid:
-  // labels are the grid's bar numbers, hypermeter counted 1 to `group` and
-  // round again. Returns how many spans it made (0 when the layer isn't the
-  // bar layer, has spans, or there is no grid).
-  numberBars: (layerId: string, group: number) => number
-  // Recount the given spans of a layer 1 to `group`, in time order.
-  renumberSpans: (layerId: string, spanIds: string[], group: number) => void
-  // Make a span the elided bar ("4=1") and count on from 2 after it, until a
-  // span with no hypermeter.
-  elideSpan: (layerId: string, spanId: string, group: number) => void
-  // Make a layer the bar layer, or an ordinary one again. Turning it on takes
-  // the role from any other layer; where every label is empty or a count, the
-  // counts move into the spans' hypermeter (where it is empty) and the labels
-  // become bar numbers from 1.
-  setBarLayer: (layerId: string, on: boolean) => void
-  // Label a layer's spans (or only `spanIds`) with bar numbers from `first`, in time order.
-  numberBarLayer: (layerId: string, first: number, spanIds?: string[]) => void
-  // Count the bars of a layer (or only `spanIds`): by the spans of layer
-  // `byLayerId` (each group counts from 1 to its end), or in groups of `group`
-  // from the first when it is null. Returns how many bars it counted.
-  countBars: (layerId: string, byLayerId: string | null, group: number, spanIds?: string[]) => number
-  // Mark elided the boundary another layer has on this bar (lib/hypermeter.ts
-  // boundaryOnBar): the end of the span that ends there. The nearest layer
-  // above with one there is used. Returns that layer's id, or null if none has one.
-  elideGroupBoundary: (layerId: string, spanId: string) => string | null
-  // Quick setup between phrases and bars, for any selected run (a chunk of the
-  // recording or all of it). One undo step each.
-  // Split each selected span into `barsEach` equal bars on the bar layer (null
-  // when there is none; the analyst identifies it first): each bar's parent
-  // is its phrase, its hypermeter its count, its label its bar number, going on
-  // from the bar before. Refused ('occupied') when the bar layer already has
-  // bars in that stretch.
-  splitIntoBars: (spanIds: string[], barsEach: number) => { made: number; layerId: string } | 'occupied' | null
-  // Make phrases from selected counted bars: one starts at the first bar and at
-  // every bar counted 1 (lib/hypermeter.ts phraseRuns), on the layer just
-  // above theirs when it has nothing in that stretch, else on a new "Phrases"
-  // layer there. The bars become the phrases' children; a phrase that starts
-  // on an elided bar ("4=1") marks the end of the one before it elided.
-  phrasesFromCount: (spanIds: string[]) => { made: number; layerId: string } | null
-  // Normalize a run of selected bars that follow one another (lib/normalize.ts):
-  // 'steady' makes them equal, 'smooth' fits a smooth tempo curve with
-  // smoothing 10^logLambda. The run's two ends stay; boundaries linked to
-  // parents or children carry their moves. With `intoNewLayer`, the bars are
-  // copied, normalized, to a layer "<name> (normalized)" just below (reused
-  // when it is free there) and the originals stay as tapped. One undo step;
-  // null when the spans don't follow one another or are too few.
-  normalizeBars: (
-    spanIds: string[],
-    mode: NormalizeMode,
-    logLambda: number,
-    intoNewLayer: boolean,
-    /** For 'ramps': the tempo map, as pieces with boundary indices into the run (detectTempoMap proposes it). */
-    pieces?: MapPiece[],
-  ) => { moved: number; layerId: string } | null
-  // Widgets as blocks (lib/widgets.ts). One undo step each.
-  // Add the tempo widget: a tempo layer reading the bar layer, and its block
-  // (just below the Segments block), or show the block if it is there. Returns
-  // the tempo layer's id, or null when there is no bar layer to read.
-  addTempoWidget: () => string | null
-  // Remove a widget: its block and every layer of its type. The Segments block
-  // can't be removed.
-  removeWidget: (type: BlockType) => void
-  setWidgetHidden: (type: BlockType, hidden: boolean) => void
-  // Move a block one place up (-1) or down (+1).
-  moveWidget: (type: BlockType, dir: -1 | 1) => void
-  // Add the Streams widget: show its block, or add it empty, just above
-  // Segments. Returns its first stream's id, if it has one.
-  addStreamsWidget: () => string | null
-  // Any Streams edit: a pure function of the document (lib/streams.ts), applied
-  // as one undo step. Null from it changes nothing.
-  applyStreams: (fn: (doc: StrataDocument) => StrataDocument | null) => void
-  // A tempo layer's display choices, merged; and which layer it reads.
-  setTempoDisplay: (layerId: string, display: Partial<NonNullable<TempoData['display']>>) => void
-  setTempoSource: (layerId: string, sourceId: string) => void
-  // The beat grid from marked bars (lib/gridFromBars.ts): the given bars, or
-  // with null every bar of the bar layer, become grid stretches at their own
-  // tempos, replacing the grid over the stretch they cover. One undo step;
-  // returns how many stretches and bars, or null with no bars.
-  gridFromBars: (spanIds: string[] | null) => { stretches: number; bars: number } | null
-  // A span one or more bars longer or shorter, every later boundary in its
-  // layer moving with it (lib/spanEdit.ts, rippleSpanEnd).
-  resizeSpanByBars: (layerId: string, spanId: string, bars: number) => void
-  // Group spans into one span on another layer, covering them all; one span
-  // is copied there whole (Copy to layer; lib/groupSpans.ts). Grouped spans
-  // become the new span's children (parentId); of a span and its copy, the
-  // one on the higher layer is the parent. Either way their shared boundaries
-  // move together. The target is a form layer (not one of theirs, not locked)
-  // or a new layer, named, made just above the highest of theirs (or, with
-  // `below`, just below the lowest). Spans already in that stretch are cut
-  // back or replaced. A copy takes only the chosen parts (`fields`; lyrics,
-  // notes and commentary are off unless chosen). One undo step; returns the
-  // new span's id, or null.
-  groupSpans: (spanIds: string[], target: GroupTarget, fields?: CopyField[]) => string | null
-  // groupSpans into the layer just above theirs, or a new one there if none;
-  // null, doing nothing, if that layer has spans in the way (groupUpTarget).
-  groupIntoLayerAbove: (spanIds: string[]) => string | null
-  // The same, to a length typed in bars ("this phrase is 2 bars"): the span
-  // becomes exactly that long and every later boundary moves by the difference.
-  setSpanBars: (layerId: string, spanId: string, bars: number) => void
-  // Numeric time entry: move one edge of a span. A touching neighbour's edge
-  // moves with it; otherwise the edge stops at the gap's far side.
-  setSpanEdge: (layerId: string, spanId: string, edge: 'start' | 'end', time: number) => void
-  // Boundary drag: move the shared boundary between two adjacent spans to `time`,
-  // clamped so neither span shrinks below `minWidth` seconds (hard-stop). The
-  // caller passes a zoom-aware minWidth; the store still floors it at the data
-  // minimum (MIN_SPAN_WIDTH).
-  // Near misses (lib/nearMisses.ts): move the boundary at `from` in a layer to
-  // `to` (onto another layer's line), or every near miss of a layer onto
-  // another's lines. Edges sharing the moved boundaries move too. One undo
-  // step; returns how many boundaries moved (0 when one would collapse a span
-  // or overlap, and nothing changes).
-  moveBoundaryTo: (layerId: string, from: number, to: number) => number
-  lineUpWith: (layerId: string, ontoLayerId: string) => number
-  setAdjacentBoundary: (
-    layerId: string,
-    leftSpanId: string,
-    rightSpanId: string,
-    time: number,
-    minWidth?: number,
-  ) => void
-
-  // Point marker actions
-  addPointMarker: (marker: PointMarker) => void
-  updatePointMarker: (id: string, patch: Partial<Omit<PointMarker, 'id'>>) => void
-  /** Add a term to the file's own vocabulary, unless one with its id is already there. */
-  addVocabTerm: (list: 'spanTypes' | 'pointMarkerTypes', term: VocabTerm) => void
-  /** Merge a vocabulary pack's terms into the file (lib/vocabPack.ts). One undo step. */
-  importVocabPack: (pack: VocabPack) => MergeResult | null
-  removePointMarker: (id: string) => void
-
-  // Beat grid (lib/beatGrid.ts). startGridAt begins a segment on the downbeat
-  // at `time`; one already running there simply ends at it, so the same action
-  // picks the grid up after a free stretch, changes tempo, or renumbers.
-  startGridAt: (time: number) => void
-  // The segment running at `time` stops there; a free stretch follows.
-  endGridAt: (time: number) => void
-  updateGridSegment: (id: string, patch: Partial<Omit<GridSegment, 'id'>>) => void
-  // Tap-along: lay (or, with `id`, refine) a segment from a run of taps whose
-  // first fell on a downbeat. Returns the segment's id for the next tap.
-  layGridFromTaps: (start: number, bpm: number, id?: string | null) => string | null
-  removeGridSegment: (id: string) => void
-  // Beat matching against the click track (lib/metronome.ts). Each acts on
-  // the grid row at `time` (or the last before it). Tempo steps keep the row's
-  // first downbeat in place; a nudge moves the whole row earlier or later;
-  // pinning sets the tempo so the downbeat nearest `time` lands on it, and
-  // returns the new tempo and how many bars in that downbeat is (null if
-  // `time` is under a bar from the row's start).
-  stepGridTempo: (time: number, deltaBpm: number) => void
-  nudgeGrid: (time: number, seconds: number) => void
-  pinDownbeat: (time: number) => { bpm: number; bars: number } | null
-  // Every time in the document moved by `seconds`, as one undo step
-  // (lib/listeningDelay.ts shiftAllTimes): the repair for an analysis marked
-  // by ear with the headphones' delay uncorrected. Returns why it couldn't, or null.
-  shiftAllTimes: (seconds: number) => string | null
-}
+export type { GroupTarget }
+export { groupBoundaryOnBar }
 
 // ---------------------------------------------------------------------------
 // Derived selector
@@ -302,246 +55,15 @@ export const selectIsDirty = (state: DocumentState): boolean => {
 }
 
 // ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-function now(): string {
-  return new Date().toISOString()
-}
-
-function mapLayer(layers: Layer[], id: string, fn: (layer: Layer) => Layer): Layer[] {
-  return layers.map((l) => (l.id === id ? fn(l) : l))
-}
-
-// Every span write funnels through here, which is where the tiling invariant
-// is enforced: a write that would make two spans in one layer overlap is
-// dropped and the layer is returned unchanged (docs/decisions.md, 2026-09-27).
-// Gestures already respect the invariant; this catches any caller that doesn't.
-function mapSegmentSpans(layer: Layer, fn: (spans: Span[]) => Span[]): Layer {
-  if (layer.type !== 'segmentation') return layer
-  const data = layer.data as SegmentationData
-  const next = fn(data.spans)
-  // Untouched layers keep their identity, so memoized layers don't re-render:
-  // on a large analysis a one-span edit used to redraw every layer.
-  if (next === data.spans) return layer
-  if (findOverlaps(next).length > findOverlaps(data.spans).length) return layer
-  return { ...layer, data: { ...data, spans: next } }
-}
-
-/** Apply a per-span patch function to every span whose id is in `ids`. */
-function patchSpans(doc: StrataDocument, ids: Set<string>, fn: (s: Span) => Span): StrataDocument {
-  return {
-    ...doc,
-    layers: doc.layers.map((l) =>
-      mapSegmentSpans(l, (spans) => (spans.some((s) => ids.has(s.id)) ? spans.map((s) => (ids.has(s.id) ? fn(s) : s)) : spans)),
-    ),
-  }
-}
-
-/**
- * The layers with `layerId` made the bar layer (on) or an ordinary one (off):
- * a document has at most one bar layer, so turning it on takes it from any other.
- */
-function withBarRole(layers: Layer[], layerId: string, on: boolean): Layer[] {
-  return layers.map((l) => {
-    if (l.id === layerId && on) return { ...l, role: 'bars' as const }
-    // Off: only this layer loses the role. On: every other layer does.
-    if (l.role !== 'bars' || (!on && l.id !== layerId)) return l
-    const rest = { ...l }
-    delete rest.role
-    return rest
-  })
-}
-
-/**
- * The selected spans when they all sit on one unlocked form layer, sorted by
- * time; null otherwise.
- */
-function pickedOnOneLayer(doc: StrataDocument | null, spanIds: string[]): { layer: Layer; spans: Span[] } | null {
-  if (!doc || !spanIds.length) return null
-  const layer = doc.layers.find((l) => l.type === 'segmentation' && segmentSpans(l).some((s) => spanIds.includes(s.id)))
-  if (!layer || layer.locked) return null
-  const spans = segmentSpans(layer).filter((s) => spanIds.includes(s.id))
-  if (spans.length !== spanIds.length) return null
-  return { layer, spans: [...spans].sort((a, b) => a.startTime - b.startTime) }
-}
-
-/**
- * Write `counts` as the hypermeter of `spans`, one to one; a null count clears
- * it. Annotations are never touched. Null when nothing changes.
- */
-function writeHypermeter(doc: StrataDocument, spans: Span[], counts: Array<Hypermeter | null | undefined>): StrataDocument | null {
-  const same = (a: Hypermeter | null | undefined, b: Hypermeter | null | undefined) =>
-    (a?.count ?? null) === (b?.count ?? null) && (a?.becomes ?? null) === (b?.becomes ?? null)
-  const changed = new Map<string, Hypermeter | null>()
-  spans.forEach((s, k) => {
-    if (!same(s.hypermeter, counts[k])) changed.set(s.id, counts[k] ?? null)
-  })
-  if (!changed.size) return null
-  return patchSpans(doc, new Set(changed.keys()), (s) => withHypermeter(s, changed.get(s.id) ?? null))
-}
-
-/** `span` with hypermeter `h`, or without the field when `h` is null. */
-function withHypermeter(span: Span, h: Hypermeter | null): Span {
-  if (h) return { ...span, hypermeter: h }
-  const rest = { ...span }
-  delete rest.hypermeter
-  return rest
-}
-
-/**
- * The boundary a layer above `layerId` has on one of its bars, nearest layer
- * first (lib/hypermeter.ts boundaryOnBar), or null when none has one there.
- */
-export function groupBoundaryOnBar(
-  doc: StrataDocument,
-  layerId: string,
-  spanId: string,
-): { layer: Layer; boundary: { before: Span; after: Span } } | null {
-  const layer = doc.layers.find((l) => l.id === layerId)
-  const bar = layer && segmentSpans(layer).find((s) => s.id === spanId)
-  if (!layer || !bar) return null
-  const above = doc.layers
-    .filter((l) => l.type === 'segmentation' && l.displayOrder > layer.displayOrder)
-    .sort((a, b) => a.displayOrder - b.displayOrder)
-  for (const l of above) {
-    const boundary = boundaryOnBar([bar.startTime, bar.endTime], [...segmentSpans(l)].sort((a, b) => a.startTime - b.startTime))
-    if (boundary) return { layer: l, boundary }
-  }
-  return null
-}
-
-/** Span and marker ids that currently carry a slug — the set that becomes frozen on save. */
-function slugBearingIds(doc: StrataDocument | null): Set<string> {
-  return new Set(doc ? [...allSpans(doc), ...doc.pointMarkers].filter((s) => s.slug).map((s) => s.id) : [])
-}
-
-/**
- * A marker's slug after a label write: follows the label unless frozen (saved
- * and so maybe linked to), unique across spans and markers.
- */
-function markerSlug(doc: StrataDocument, marker: PointMarker, frozen: Set<string>): string | null | undefined {
-  if (frozen.has(marker.id) && marker.slug) return marker.slug
-  const base = marker.label ? slugify(marker.label) : null
-  return base ? uniqueSlug(base, slugsInUse(doc, new Set([marker.id]))) : null
-}
-
-/**
- * Write labels to spans, each slug following its new label (unless frozen),
- * unique and assigned in time order, as setSpanLabels does for one label.
- */
-function relabelSpans(doc: StrataDocument, labels: Map<string, string | null>, frozen: Set<string>): StrataDocument {
-  const taken = slugsInUse(doc, new Set([...labels.keys()].filter((id) => !frozen.has(id))))
-  const slugFor = new Map<string, string | null>()
-  const order = allSpans(doc).filter((s) => labels.has(s.id)).sort((a, b) => a.startTime - b.startTime)
-  for (const s of order) {
-    if (frozen.has(s.id)) continue
-    const label = labels.get(s.id)
-    const base = label ? slugify(label) : null
-    const slug = base ? uniqueSlug(base, taken) : null
-    if (slug) taken.add(slug)
-    slugFor.set(s.id, slug)
-  }
-  return patchSpans(doc, new Set(labels.keys()), (s) =>
-    slugFor.has(s.id) ? { ...s, label: labels.get(s.id), slug: slugFor.get(s.id)! } : { ...s, label: labels.get(s.id) },
-  )
-}
-
-/**
- * A grid segment starting on the downbeat at `time`. It carries on the tempo
- * and meter of the segment running there, else of the last one before; the
- * document's tempo and meter are the first default.
- */
-function newSegmentAt(doc: StrataDocument, segs: GridSegment[], time: number): GridSegment {
-  const running = segmentAt(segs, time, doc.duration)?.seg
-  const before = [...segs].reverse().find((g) => g.start < time)
-  const model = running ?? before
-  const beatUnit = model?.beatUnit ?? doc.timeSignature?.denominator
-  return {
-    id: crypto.randomUUID(),
-    start: time,
-    bpm: model?.bpm ?? doc.bpm ?? 120,
-    beatsPerBar: model?.beatsPerBar ?? doc.timeSignature?.numerator ?? 4,
-    ...(beatUnit ? { beatUnit } : {}),
-    // A split segment's own stopping point now belongs to the new one.
-    ...(running?.end != null && running.end > time ? { end: running.end } : {}),
-  }
-}
-
-/**
- * `next` with the boundary moves an edit made in `layerId` carried to linked
- * parent and child spans in other layers (lib/linkedBoundaries.ts).
- */
-function withLinks(prev: StrataDocument, next: StrataDocument, layerId: string): StrataDocument {
-  const before = prev.layers.find((l) => l.id === layerId)
-  const after = next.layers.find((l) => l.id === layerId)
-  if (!before || !after) return next
-  return followLinks(next, layerId, boundaryMoves(segmentSpans(before), segmentSpans(after)))
-}
-
-/**
- * The document with a span's end moved by `delta(barLength, span)` seconds and
- * every later boundary in its layer with it (lib/spanEdit.ts, rippleSpanEnd),
- * the bar being the one the span ends in. Null when the span isn't on the grid
- * or nothing would change.
- */
-function rippleByBars(
-  doc: StrataDocument,
-  layerId: string,
-  spanId: string,
-  delta: (barLen: number, span: Span) => number,
-): StrataDocument | null {
-  const layer = doc.layers.find((l) => l.id === layerId)
-  const span = layer && segmentSpans(layer).find((x) => x.id === spanId)
-  if (!layer || !span) return null
-  const hit = segmentAt(sortedSegments(doc.beatGrid), Math.max(span.startTime, span.endTime - 1e-3), doc.duration)
-  if (!hit) return null
-  const next = rippleSpanEnd(segmentSpans(layer), spanId, delta(barLength(hit.seg), span), doc.duration)
-  if (!next) return null
-  const moved = withLinks(doc, { ...doc, layers: mapLayer(doc.layers, layerId, (l) => mapSegmentSpans(l, () => next)), updatedAt: now() }, layerId)
-  // A span pushed past the layer's end is dropped.
-  return afterRemoval(doc, moved)
-}
-
-/**
- * The tidy-up after an edit that may have removed spans: their commentary is
- * kept (re-anchored to a merged span or to their old times), and their
- * children are handed to the merged span or unlinked (lib/linkedBoundaries.ts).
- */
-/**
- * The document with boundaries in one layer moved ([from, to] each, all at
- * once), and every edge sharing them in other layers with them; null when a
- * move would collapse a span or make two overlap, or moves nothing.
- */
-function withBoundaryMoves(doc: StrataDocument, layerId: string, moves: Move[]): StrataDocument | null {
-  const layer = doc.layers.find((l) => l.id === layerId)
-  if (!layer || layer.type !== 'segmentation' || !moves.length) return null
-  const spans = applyMoves(segmentSpans(layer), moves)
-  if (!spans) return null
-  const next = { ...doc, layers: mapLayer(doc.layers, layerId, (l) => mapSegmentSpans(l, () => spans)), updatedAt: now() }
-  return withLinks(doc, next, layerId)
-}
-
-function afterRemoval(prev: StrataDocument, next: StrataDocument): StrataDocument {
-  return repairParentLinks(reanchorOrphans(prev, next))
-}
-
-// ---------------------------------------------------------------------------
 // Store
 // ---------------------------------------------------------------------------
 
 const useDocumentStore = create<DocumentState>()(
   temporal(
     (rawSet, get) => {
-      // Every edit passes through here: a stream end on a Segments boundary
-      // moves where the boundary went (lib/streams.ts followMoments). Loading a
-      // document (which bumps loadId) is not an edit, and undo bypasses this.
-      const set: typeof rawSet = ((partial: unknown, replace?: boolean) =>
-        rawSet((s: DocumentState) => {
-          const p = (typeof partial === 'function' ? (partial as (st: DocumentState) => Partial<DocumentState>)(s) : partial) as Partial<DocumentState>
-          if (p && p.document && s.document && !('loadId' in p)) return { ...p, document: followMoments(s.document, p.document) }
-          return p
-        }, replace as false)) as typeof rawSet
+      // Every write runs the store's one standing rule: attached stream ends
+      // follow their boundary (store/followMoments.ts).
+      const set = withFollowingMoments<DocumentState, typeof rawSet>(rawSet)
       return {
       document: null,
       savedSnapshot: null,

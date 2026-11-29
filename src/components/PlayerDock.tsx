@@ -21,6 +21,8 @@ import { MetronomePopover } from './MetronomePopover'
 import { newGestureKey, withHistoryGroup } from '@/store/history'
 import { SeekBar } from './SeekBar'
 import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip'
+import { isTypingTarget } from '@/lib/typing'
+import { registerKeys, SEGMENTS_KEYS, STREAMS_KEYS } from '@/store/keyRouter'
 
 // ---------------------------------------------------------------------------
 // Icons (inline SVG — no dependency on lucide-react)
@@ -334,8 +336,7 @@ export function PlayerDock() {
         }
       }
     }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
+    return registerKeys('app', onKeyDown)
   }, [])
 
   // Space plays and pauses; B places a boundary at the playhead on the active
@@ -347,19 +348,14 @@ export function PlayerDock() {
     function onKeyDown(e: KeyboardEvent) {
       if (e.code !== 'Space') return
       if (e.metaKey || e.ctrlKey || e.altKey) return
-      const el = e.target as HTMLElement | null
-      const tag = el?.tagName
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el?.isContentEditable) {
-        return
-      }
+      if (isTypingTarget(e.target)) return
       e.preventDefault()
       const ui = useUIStore.getState()
       if (ui.playerStatus !== 'ready') return
       if (ui.playbackState === 'playing') engineRef.current.pause()
       else engineRef.current.play()
     }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
+    return registerKeys('app', onKeyDown)
   }, [])
 
   // R re-taps: the nearest boundary on the active layer moves to the average
@@ -372,8 +368,6 @@ export function PlayerDock() {
       if (isInputFocused()) return
       const ui = useUIStore.getState()
       if (ui.playerStatus !== 'ready' || !ui.activeLayerId || ui.readingView) return
-      // R is Streams' while Streams is being edited (widgets/streams/keys.ts).
-      if (ui.activeWidget === 'streams') return
       e.preventDefault()
       const t = engineRef.current.now()
       const doc = useDocumentStore.getState().document
@@ -398,8 +392,7 @@ export function PlayerDock() {
       const ms = Math.round((at - target.time) * 1000)
       ui.showToast(`${name} · ${taps.length} ${taps.length === 1 ? 'tap' : 'taps'} · ${ms > 0 ? '+' : ms < 0 ? '−' : '±'}${Math.abs(ms)} ms`)
     }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
+    return registerKeys(SEGMENTS_KEYS, onKeyDown)
   }, [])
 
   useEffect(() => {
@@ -409,28 +402,25 @@ export function PlayerDock() {
       if (isInputFocused()) return
       const ui = useUIStore.getState()
       if (ui.playerStatus !== 'ready' || !ui.activeLayerId || ui.readingView) return
-      // B is Streams' while Streams is being edited (widgets/streams/keys.ts).
-      if (ui.activeWidget === 'streams') return
       e.preventDefault()
       const t = snapToActiveGrid(engineRef.current.now())
       // Shift+B ends the span under the playhead there instead of splitting it.
       if (e.shiftKey) useDocumentStore.getState().endSpanAt(ui.activeLayerId, t)
       else useDocumentStore.getState().placeBoundary(ui.activeLayerId, t)
     }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
+    return registerKeys(SEGMENTS_KEYS, onKeyDown)
   }, [])
 
-  // Streams' keys, while Streams is the widget being edited: B to start and
-  // end a span, the arrows for prominence and depth, R for a ramp, Delete.
-  // Read with the player's own clock, as B is for Segments.
+  // Streams' keys, while Streams is the widget being edited (the router runs
+  // them only then): B to start and end a span, the arrows for prominence
+  // and depth, R for a ramp, Delete. Read with the player's own clock, as B
+  // is for Segments.
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       const ui = useUIStore.getState()
       handleStreamsKey(e, () => (ui.playerStatus === 'ready' ? engineRef.current.now() : ui.currentTime))
     }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
+    return registerKeys(STREAMS_KEYS, onKeyDown)
   }, [])
 
   // M — place a point marker at the current playhead (document-level, so no
@@ -444,8 +434,7 @@ export function PlayerDock() {
       e.preventDefault()
       placeMarkerAtPlayhead()
     }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
+    return registerKeys('app', onKeyDown)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -488,8 +477,7 @@ export function PlayerDock() {
         })
       }
     }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
+    return registerKeys('app', onKeyDown)
   }, [])
 
   // ── Metronome (lib/metronome.ts) ──────────────────────────────────────────
@@ -532,8 +520,7 @@ export function PlayerDock() {
       e.preventDefault()
       beatMatch(action, engineRef.current.now())
     }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
+    return registerKeys('app', onKeyDown)
   }, [])
 
   // "Locate" flow: a local-source document was opened but the browser can't

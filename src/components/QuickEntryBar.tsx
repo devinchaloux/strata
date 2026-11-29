@@ -31,6 +31,7 @@
  * (whose click clears the selection: React events bubble through portals).
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { registerKeys, SEGMENTS_KEYS } from '@/store/keyRouter'
 import { createPortal } from 'react-dom'
 import { useDocumentStore } from '@/store/documentStore'
 import { useUIStore } from '@/store/uiStore'
@@ -278,8 +279,7 @@ export function QuickEntryBar({
         more()
       }
     }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
+    return registerKeys(SEGMENTS_KEYS, onKeyDown)
   }, [showing, options, more])
 
   // Where the container sits on screen, and the bar's own width (to keep it

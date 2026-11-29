@@ -5,6 +5,7 @@
  * tempo part writes its scale. ../exportFigure.tsx puts it with the others.
  */
 import { StreamsFigure } from './figure'
+import { escapeXml } from '@/lib/xml'
 import { streamsLayout } from './theme'
 import type { FigurePart } from '../segmentation/exportSvg'
 import type { StrataDocument } from '@/types/strata'
@@ -12,8 +13,6 @@ import type { StrataDocument } from '@/types/strata'
 const LABEL_COLOR = '#334155'
 const GROUP_COLOR = '#64748b'
 
-const escapeXml = (s: string) =>
-  s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
 
 function tab(text: string, y: number, color: string, weight = 400): string {
   const w = text.length * 5.8 + 6

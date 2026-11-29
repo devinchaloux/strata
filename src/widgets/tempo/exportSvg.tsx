@@ -8,6 +8,7 @@
  * `react-dom/server` is imported on demand, as for the Segments export.
  */
 import { DeviationLines, TempoLines } from './figure'
+import { escapeXml } from '@/lib/xml'
 import { PRINT_TEMPO_THEME, bandTops, tempoRowHeight, viewHasLines } from './theme'
 import { deviationRange, tempoView, tempoY, type TempoView } from '@/lib/tempoLane'
 import type { FigurePart } from '../segmentation/exportSvg'
@@ -22,9 +23,6 @@ export function exportTempoLayers(doc: StrataDocument, layerIds?: string[]): Tem
     .filter((l): l is TempoLayer => l.type === 'tempo' && (layerIds ? layerIds.includes(l.id) : l.visibility))
     .sort((a, b) => b.displayOrder - a.displayOrder)
 }
-
-const escapeXml = (s: string) =>
-  s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
 
 /** A scale label on a white tab, as the editor shows it over the drawing. */
 function label(text: string, x: number, top: number): string {

@@ -7,6 +7,7 @@
  * the margins, the clip to the range, the gaps between parts and the axis.
  */
 import { exportLayers, segmentsFigurePart, type FigurePart, type SvgExportOptions } from './segmentation/exportSvg'
+import { escapeXml } from '@/lib/xml'
 import { exportTempoLayers, tempoFigurePart } from './tempo/exportSvg'
 import { streamsFigurePart } from './streams/exportSvg'
 import { PRINT_THEME } from './segmentation/theme'
@@ -53,8 +54,6 @@ function axisLabel(t: number): string {
   return `${m}:${String(s).padStart(2, '0')}`
 }
 
-const escapeXml = (s: string) =>
-  s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
 
 /** The range clamped to the track, never empty. */
 function clampRange(doc: StrataDocument, opts: SvgExportOptions): [number, number] {

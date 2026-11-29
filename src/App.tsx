@@ -1,4 +1,5 @@
 import { Toast } from '@/components/Toast'
+import { registerKeys } from '@/store/keyRouter'
 import { NamedMenu } from '@/components/NamedMenu'
 import { useCallback, useEffect, useRef, useState, useLayoutEffect } from 'react'
 import { useStore } from 'zustand'
@@ -43,6 +44,7 @@ import { spanNeighbour, firstSpan, spanRange } from '@/lib/spanNav'
 import { segmentSpans } from '@/lib/layers'
 import { newGestureKey, withHistoryGroup } from '@/store/history'
 import { computePps, scrollableWidth, clampScrollOffset } from '@/lib/timeline'
+import { isTypingTarget } from '@/lib/typing'
 
 // ---------------------------------------------------------------------------
 // Toolbar button
@@ -275,8 +277,7 @@ function RecoveryModal({
 /** Handles the key if it's a span-navigation key in the right context; returns whether it did. */
 function navigateSpans(e: KeyboardEvent): boolean {
   const el = e.target as HTMLElement | null
-  const tag = el?.tagName
-  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el?.isContentEditable) return false
+  if (isTypingTarget(el)) return false
   // Menus and dialogs use the arrows themselves.
   if (el?.closest('[role="menu"], [role="dialog"], [role="alertdialog"], [role="listbox"]')) return false
   if (e.metaKey || e.ctrlKey || e.altKey) return false
@@ -580,10 +581,7 @@ export default function App() {
       // Escape — deselect all spans (skip when focus is inside a text field so
       // Escape can still cancel an edit without collapsing the panel).
       if (e.key === 'Escape') {
-        const el = e.target as HTMLElement | null
-        const tag = el?.tagName
-        const inField =
-          tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el?.isContentEditable
+        const inField = isTypingTarget(e.target)
         if (!inField) {
           if (useUIStore.getState().readingView) useUIStore.getState().setReadingView(false)
           clearSelection()
@@ -596,10 +594,7 @@ export default function App() {
       // of them onto the selection (store/spanClipboard.ts). Not in a text field,
       // and not over selected page text, where the usual copy and paste apply.
       if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && (e.key === 'c' || e.key === 'v')) {
-        const el = e.target as HTMLElement | null
-        const tag = el?.tagName
-        const inField =
-          tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el?.isContentEditable
+        const inField = isTypingTarget(e.target)
         const ui = useUIStore.getState()
         const textSelected = !!window.getSelection()?.toString()
         if (!inField && !textSelected && !ui.readingView && ui.selectedSpanIds.length) {
@@ -611,10 +606,7 @@ export default function App() {
 
       // ? — the help dialog, from anywhere but a text field.
       if (e.key === '?') {
-        const el = e.target as HTMLElement | null
-        const tag = el?.tagName
-        const inField =
-          tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el?.isContentEditable
+        const inField = isTypingTarget(e.target)
         if (!inField) {
           e.preventDefault()
           setHelpOpen(true)
@@ -632,10 +624,7 @@ export default function App() {
       // step, from anywhere but a text field. Not Backspace: erasing text, a
       // press that lands just outside the field deleted the whole span.
       if (e.key === 'Delete' && !reading && !e.metaKey && !e.ctrlKey && !e.altKey) {
-        const el = e.target as HTMLElement | null
-        const tag = el?.tagName
-        const inField =
-          tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el?.isContentEditable
+        const inField = isTypingTarget(e.target)
         if (inField) return
         const ui = useUIStore.getState()
         const store = useDocumentStore.getState()
@@ -667,10 +656,7 @@ export default function App() {
       // Undo / redo. Inside a text field, let the browser handle native text
       // undo instead of walking the document history.
       if (e.key === 'z' || e.key === 'Z') {
-        const el = e.target as HTMLElement | null
-        const tag = el?.tagName
-        const inField =
-          tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el?.isContentEditable
+        const inField = isTypingTarget(e.target)
         if (inField) return
         e.preventDefault()
         const temporal = useDocumentStore.temporal.getState()
@@ -702,8 +688,7 @@ export default function App() {
         else saveFile()
       }
     }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
+    return registerKeys('app', onKeyDown)
   }, [clearSelection, selectPointMarker, guardedNew, guardedOpen, saveFile, saveFileAs, saveTarget, saveToHost, setHelpOpen])
 
   return (
