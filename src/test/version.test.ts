@@ -19,4 +19,9 @@ describe('versionLabel', () => {
     expect(url.searchParams.get('topic')).toBe('Strata')
     expect(url.searchParams.get('context')).toContain(versionLabel())
   })
+
+  it('puts an error message first, so the site keeps it', () => {
+    const context = new URL(feedbackUrl('Error: boom')).searchParams.get('context') ?? ''
+    expect(context.startsWith('Error: boom · Strata · ')).toBe(true)
+  })
 })

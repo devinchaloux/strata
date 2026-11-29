@@ -1,3 +1,4 @@
+import { LATEST } from '@/lib/releases'
 import type { SaveBackTarget } from '@/lib/saveBack'
 import { clampDelayMs } from '@/lib/listeningDelay'
 import { create } from 'zustand'
@@ -337,6 +338,8 @@ export interface UIState {
   /** How Strata works is open. It takes the YouTube player off the page until it closes (docs/decisions.md, "Help Is a Page"). */
   helpOpen: boolean
   setHelpOpen: (open: boolean) => void
+  /** The release whose notes this browser has seen in Help; the Help menu shows a dot until it's the latest. */
+  whatsNewSeen: string | null
   shareOpen: boolean
   setShareOpen: (open: boolean) => void
   requestSeek: (time: number, play?: boolean) => void
@@ -358,6 +361,7 @@ const QUICK_KEY = 'strata:quickEntry'
 const DELAY_MS_KEY = 'strata:listeningDelayMs'
 const DELAY_ON_KEY = 'strata:listeningDelayOn'
 const KEEP_PITCH_KEY = 'strata:keepPitch'
+const WHATS_NEW_KEY = 'strata:whatsNewSeen'
 
 // Preferences live in this browser's storage; a blocked store (a private
 // window) just means the default each visit.
@@ -583,7 +587,12 @@ const useUIStore = create<UIState>()((set, get) => ({
   clearRetap: (key) => set((s) => ({ retaps: Object.fromEntries(Object.entries(s.retaps).filter(([k]) => k !== key)) })),
   requestPlay: (play) => set((s) => ({ playRequest: { play, n: (s.playRequest?.n ?? 0) + 1 } })),
   helpOpen: false,
-  setHelpOpen: (open) => set({ helpOpen: open }),
+  // Opening Help shows What's new at the top, so it counts as seeing it.
+  setHelpOpen: (open) => {
+    if (open) writePreference(WHATS_NEW_KEY, LATEST.version)
+    set(open ? { helpOpen: true, whatsNewSeen: LATEST.version } : { helpOpen: false })
+  },
+  whatsNewSeen: readPreference(WHATS_NEW_KEY),
   shareOpen: false,
   setShareOpen: (open) => set({ shareOpen: open }),
   setActiveWidget: (activeWidget) => set(activeWidget === 'streams' ? { activeWidget } : { activeWidget, streamPendingStart: null }),

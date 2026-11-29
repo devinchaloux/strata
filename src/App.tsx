@@ -18,6 +18,7 @@ import { LinkSourceDialog } from '@/components/LinkSourceDialog'
 import { ExportDialog } from '@/components/ExportDialog'
 import { LibrariesDialog } from '@/components/LibrariesDialog'
 import { feedbackUrl, reportIssueUrl } from '@/lib/issues'
+import { LATEST } from '@/lib/releases'
 import { ReadingHeader } from '@/components/ReadingHeader'
 import { ShareDialog } from '@/components/ShareDialog'
 import { fetchSharedAnalysis, srcParam } from '@/lib/shareLink'
@@ -418,6 +419,7 @@ export default function App() {
 
   const helpOpen = useUIStore((s) => s.helpOpen)
   const setHelpOpen = useUIStore((s) => s.setHelpOpen)
+  const whatsNewUnseen = useUIStore((s) => s.whatsNewSeen !== LATEST.version)
 
   // Unsaved-changes guard: New / Open / Demo all discard the current document.
   // When dirty, the action is held here and only run if the analyst confirms.
@@ -834,13 +836,16 @@ export default function App() {
           <NamedMenu
             align="end"
             trigger={
-              <button type="button" className={APP_MENU} aria-label="Help" title="Help">
+              <button type="button" className={cn(APP_MENU, 'relative')} aria-label={whatsNewUnseen ? 'Help (what’s new)' : 'Help'} title="Help">
                 <CircleHelp size={14} aria-hidden />
+                {/* A new release's notes are waiting in Help. */}
+                {whatsNewUnseen && <span className="absolute right-0.5 top-0.5 h-1.5 w-1.5 rounded-full bg-primary" aria-hidden />}
                 <ChevronDown size={12} aria-hidden />
               </button>
             }
             items={[
               { name: 'How Strata works', hint: 'The guide and every shortcut.', shortcut: '?', onSelect: () => setHelpOpen(true) },
+              { name: whatsNewUnseen ? `What’s new in ${LATEST.version} •` : 'What’s new', hint: 'What changed in the latest release.', onSelect: () => setHelpOpen(true) },
               {
                 name: 'Send feedback',
                 hint: 'Tell us what worked and what didn’t. No account needed.',

@@ -35,7 +35,7 @@ const git = (...args) => execFileSync('git', ['-C', REPO, ...args], { encoding: 
 // ── What counts as source ────────────────────────────────────────────────────
 const SOURCE_DIRS = ['src/', 'api/', 'schema/', 'docs/', 'widgets/', 'public/', '.github/', '.claude/', 'scripts/', 'e2e/']
 const ROOT_FILES = new Set([
-  'CLAUDE.md', 'README.md', 'LICENSE', 'CONTRIBUTING.md', 'CONTRIBUTING-VOCAB.md', '.gitignore',
+  'CLAUDE.md', 'README.md', 'CHANGELOG.md', 'LICENSE', 'CONTRIBUTING.md', 'CONTRIBUTING-VOCAB.md', '.gitignore',
   'package.json', 'package-lock.json', 'index.html', 'components.json', 'vite.config.ts',
   'tsconfig.json', 'tsconfig.node.json', 'postcss.config.js', 'eslint.config.js',
   'playwright.config.ts',

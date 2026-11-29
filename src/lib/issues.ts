@@ -20,11 +20,13 @@ const CONTACT = 'https://devinchaloux.com/contact'
 
 /**
  * The site's contact form with Strata picked as the topic and the version and
- * browser in a hidden field its email carries.
+ * browser in a hidden field its email carries; `extra` (an error message)
+ * goes in front of them.
  */
-export function feedbackUrl(): string {
+export function feedbackUrl(extra?: string): string {
   const browser = typeof navigator !== 'undefined' ? navigator.userAgent : ''
-  const context = ['Strata', versionLabel(), browser].filter(Boolean).join(' · ')
+  // An error message goes first: the site keeps only the first 300 characters.
+  const context = [extra, 'Strata', versionLabel(), browser].filter(Boolean).join(' · ')
   return `${CONTACT}?${new URLSearchParams({ topic: 'Strata', context })}`
 }
 
