@@ -4,7 +4,7 @@
  * prominence and colour strength is depth (widgets/streams.md §4).
  */
 import type { StrataDocument, StreamSpan, StreamsGroup, StreamsLayer } from '@/types/strata'
-import { normalizeKeyframes, orderedStreams, streamColor, streamGroups } from '@/lib/streams'
+import { DEPTH_SHOWN, normalizeKeyframes, orderedStreams, streamColor, streamGroups } from '@/lib/streams'
 
 export const STREAM_ROW_H = 26
 export const STREAM_GROUP_H = 22
@@ -59,8 +59,13 @@ export function prominencePath(span: StreamSpan): Array<[number, number]> {
   return pts
 }
 
-/** Gradient stops for a span's depth, as offsets 0–1 along it: holds step, ramps blend. */
-export function depthStops(span: StreamSpan): Array<{ offset: number; opacity: number }> {
+/**
+ * Gradient stops for a span's depth, as offsets 0–1 along it: holds step,
+ * ramps blend. While depth is set aside (DEPTH_SHOWN), a span draws at full
+ * strength from end to end; the gradient comes back when it is turned on.
+ */
+export function depthStops(span: StreamSpan, shown = DEPTH_SHOWN): Array<{ offset: number; opacity: number }> {
+  if (!shown) return [{ offset: 0, opacity: inkOpacity(1) }, { offset: 1, opacity: inkOpacity(1) }]
   const ks = normalizeKeyframes(span)
   const len = Math.max(1e-6, span.endTime - span.startTime)
   const at = (t: number) => Math.max(0, Math.min(1, (t - span.startTime) / len))

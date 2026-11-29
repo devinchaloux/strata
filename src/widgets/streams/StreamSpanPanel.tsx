@@ -13,7 +13,7 @@ import { inputClass } from '@/components/Field'
 import { analysisLayers } from '@/lib/layers'
 import { slugsInUse } from '@/lib/slug'
 import { formatClock } from '@/lib/youtube'
-import { blockSteps, findStreamSpan, labelStreamSpan, normalizeKeyframes, stepName, toStep, updateStreamSpan } from '@/lib/streams'
+import { DEPTH_SHOWN, blockSteps, findStreamSpan, labelStreamSpan, normalizeKeyframes, stepName, toStep, updateStreamSpan } from '@/lib/streams'
 import { blockForSpan } from '@/widgets/written-analysis/commentary'
 
 export function StreamSpanPanel({ spanId }: { spanId: string }) {
@@ -55,7 +55,7 @@ export function StreamSpanPanel({ spanId }: { spanId: string }) {
             <tr className="text-left text-[11px] text-muted-foreground">
               <th className="font-normal">At</th>
               <th className="font-normal">Prominence</th>
-              <th className="font-normal">Depth</th>
+              {DEPTH_SHOWN && <th className="font-normal">Depth</th>}
               <th className="font-normal" title="Ramp to the next">Ramp</th>
               <th />
             </tr>
@@ -65,7 +65,7 @@ export function StreamSpanPanel({ spanId }: { spanId: string }) {
               <tr key={`${k.time}-${i}`}>
                 <td className="tabular-nums">{formatClock(k.time)}</td>
                 <td>{stepName('prominence', toStep(k.prominence, steps.prominence), steps.prominence)}</td>
-                <td>{stepName('depth', toStep(k.depth, steps.depth), steps.depth)}</td>
+                {DEPTH_SHOWN && <td>{stepName('depth', toStep(k.depth, steps.depth), steps.depth)}</td>}
                 <td>
                   <input
                     type="checkbox"
@@ -91,7 +91,7 @@ export function StreamSpanPanel({ spanId }: { spanId: string }) {
             ))}
           </tbody>
         </table>
-        <span className="text-[11px] text-muted-foreground">To set a value, put the playhead there and press ↑/↓ (Shift for depth), or use the tool row.</span>
+        <span className="text-[11px] text-muted-foreground">{DEPTH_SHOWN ? 'To set a value, put the playhead there and press ↑/↓ (Shift for depth), or use the tool row.' : 'To set a value, put the playhead there and press ↑/↓, use the tool row, or paint it section by section.'}</span>
       </div>
 
       <div className="flex flex-col gap-1">

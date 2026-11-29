@@ -70,6 +70,17 @@ export function searchStreamTerms(query: string, own: VocabTerm[] = []): Array<S
     .map(({ x }) => x)
 }
 
+// ── Depth, set aside ──
+
+/**
+ * Whether depth shows (docs/decisions.md, "Streams From the Sections"). The
+ * maintainer set it aside on 2026-11-29 until real analyses say what it
+ * should stand for: with this off, no control, key or menu offers it, and
+ * streams draw at full colour strength. The data, the gradient drawing and
+ * the format keep it, so turning this back on restores it as it was.
+ */
+export const DEPTH_SHOWN = false
+
 // ── Steps ──
 
 /** The step counts offered: 3 by default, 5, or a custom count (2–11). */

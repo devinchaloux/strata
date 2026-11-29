@@ -247,11 +247,24 @@ export interface UIState {
   /** Streams: where B started a span that a second B will end; null when none is open. */
   streamPendingStart: number | null
   setStreamPendingStart: (t: number | null) => void
-  /** Streams: guides from a Segments layer, and which layer (null = the default near phrase length). The switch is remembered in the browser. */
+  /**
+   * Streams: guides from one or more Segments layers (null = the default, the
+   * layer nearest phrase length; lib/streamPaint.ts guideLayers). The switch
+   * is remembered in the browser. With it on, stream ends snap to the guides.
+   */
   streamGuides: boolean
   setStreamGuides: (on: boolean) => void
-  streamGuideLayerId: string | null
-  setStreamGuideLayerId: (id: string | null) => void
+  streamGuideLayerIds: string[] | null
+  setStreamGuideLayerIds: (ids: string[] | null) => void
+  /**
+   * Streams' paint mode (docs/decisions.md, "Streams From the Sections"):
+   * 'spans' fills or clears the cell between two guide lines in the chosen
+   * stream; 'value' sets prominence to `streamPaintStep` for a cell inside a
+   * span; null is off.
+   */
+  streamPaint: 'spans' | 'value' | null
+  streamPaintStep: number
+  setStreamPaint: (mode: 'spans' | 'value' | null, step?: number) => void
   /** Whether the beat grid's lines and the ruler's bar numbers show. Hiding keeps the grid and its snapping. Remembered in the browser. */
   gridShown: boolean
   setGridShown: (shown: boolean) => void
@@ -455,7 +468,9 @@ const useUIStore = create<UIState>()((set, get) => ({
   streamSpanId: null,
   streamPendingStart: null,
   streamGuides: readPreference(STREAM_GUIDES_KEY) !== 'false',
-  streamGuideLayerId: null,
+  streamGuideLayerIds: null,
+  streamPaint: null,
+  streamPaintStep: 2,
   clickOn: false,
   clickVolume: readClickVolume(),
   colorblindSafe: readPreference(COLORBLIND_KEY) === 'on',
@@ -611,7 +626,8 @@ const useUIStore = create<UIState>()((set, get) => ({
     writePreference(STREAM_GUIDES_KEY, String(streamGuides))
     set({ streamGuides })
   },
-  setStreamGuideLayerId: (streamGuideLayerId) => set({ streamGuideLayerId }),
+  setStreamGuideLayerIds: (streamGuideLayerIds) => set({ streamGuideLayerIds }),
+  setStreamPaint: (streamPaint, step) => set(step === undefined ? { streamPaint } : { streamPaint, streamPaintStep: step }),
   setGridShown: (gridShown) => {
     writePreference(GRID_SHOWN_KEY, String(gridShown))
     set({ gridShown })

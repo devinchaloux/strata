@@ -142,19 +142,23 @@ timeline.
   is the thickest.
 - **Colour strength is depth:** heard distance, dry and close against wet
   and far. Front is the group's full colour; back is a pale tint of it.
-- **Both read at once.** A loud part far back is thick and pale; a quiet part
-  up front is thin and dark.
+  **Set aside since 2026-11-29:** streams draw at full strength and no
+  control offers depth, until analyses show what it should stand for
+  (`DEPTH_SHOWN` in lib/streams.ts restores it; the data stays).
+- **Both read at once** (while depth shows). A loud part far back is thick
+  and pale; a quiet part up front is thin and dark.
 - **A ramp tapers** (thickness) and **fades** (colour) across its stretch. A
   fade in or out is a ramp to or from silence.
 - **Groups** (optional): a heading row with a fold arrow, and a coloured bar
   down the left of its rows. Each group is one colour family; its streams
   take shades of it. Colours can be changed per group.
 - **Guides** (a switch, remembered per viewer): faint dashed lines from one
-  Segments layer's boundaries down through the streams, with a menu beside
-  the switch to change the layer in one click. It starts on the layer whose
-  spans are nearest phrase length, about 8 to 30 seconds: bars are finer than
-  quick entry needs, and sections coarser. While on, a stream's ends snap to
-  them.
+  or more Segments layers' boundaries down through the streams, chosen with
+  checkboxes in the block's ⋯. They start on the layer whose spans are
+  nearest phrase length, about 8 to 30 seconds: bars are finer than quick
+  entry needs, and sections coarser. While on, a stream's ends snap to them
+  and to other streams' ends, and to nothing else: 12 px for a drag, 0.35 s
+  for a tap ("Streams From the Sections").
 - **While editing only:** a dot on each end attached to a moment, and the
   near-miss mark (§5.3).
 
@@ -169,6 +173,9 @@ marks. Export adds Streams as a part of the stacked figure
 The same gestures as Segments where they mean the same thing: **B** marks a
 boundary in the selected stream at the playhead, a drag moves one, merge and
 split work as there. A new span starts at the middle step of each scale.
+**Split** (S) cuts the selected span at the playhead, and **Split at guides**
+at every guide line inside it; the first piece keeps the span's id, label,
+slug and commentary.
 
 **An overlapping span opens a new row.** Drawing a span over one already in
 the stream (a second riser while the first still rises) puts it in a new
@@ -206,6 +213,10 @@ Segments uses. Its menu offers:
 
 ### 5.4 Prominence and depth
 
+**Prominence** (working text, the maintainer's to confirm): how much a
+stream stands out, by its level and how much it draws the ear. **Depth** is
+set aside for now (§4).
+
 Select a span, place the playhead, and use the block's tool row or its keys
 (§5.6): each sets the value at the playhead, adding a keyframe there if there
 is none. **Ramp** turns on a ramp from the keyframe before the playhead to
@@ -238,8 +249,10 @@ and every other block shows its name plainly. While Streams is the one:
 |---|---|
 | B | Starts a span in the selected stream at the playhead; B again ends it. Tap along while it plays. A span that would overlap opens a new row (§5.1). |
 | ↑ / ↓ | Prominence up or down a step at the playhead |
-| Shift+↑ / Shift+↓ | Depth up or down a step |
+| Shift+↑ / Shift+↓ | Depth up or down a step (while depth shows) |
 | R | Ramp from the keyframe before the playhead to the next, on or off |
+| S | Split the selected span at the playhead |
+| P | Paint spans by section, on or off; Escape stops (§5.8) |
 | Delete | Deletes the selected span |
 | Escape | Clears the selection |
 
@@ -251,6 +264,18 @@ A stream span takes commentary as a Segments span does: written in the
 Inspector while it is selected, it surfaces while the span plays, and a
 `[[slug]]` link in any commentary can point to it. Stream spans share the
 document's one slug namespace.
+
+### 5.8 Painting from the sections
+
+The guide lines cut the track into cells. **Paint › Spans** (or P) fills a
+stream cell by cell: a click fills the cell under it, a drag every cell it
+crosses, and starting on a filled cell clears instead. A fill joins the
+spans it touches, but stops against one with a label, an annotation or
+commentary. A clear cuts back spans across its edges and splits one across
+it. **Paint's numbers** set prominence for exactly the cells clicked or
+dragged inside a span. Each click or drag is one undo step. With no guides
+(no Segments layer with spans), Paint doesn't show. `lib/streamPaint.ts`;
+docs/decisions.md, "Streams From the Sections".
 
 ## 6. Queries this makes possible
 
@@ -285,6 +310,9 @@ and export. Left for later:
 ## 9. Open questions
 
 - **The built-in stream list** (§3): which terms stay, and under which groups.
+- **What prominence means** (§5.4): the working text is the maintainer's to
+  confirm or reword.
+- **What depth should stand for**, before it comes back (§4).
 - **Group colours:** the first set gives each group one family; whether
   analysts need a custom colour per stream as well.
 
