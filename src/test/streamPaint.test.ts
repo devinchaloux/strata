@@ -153,3 +153,45 @@ describe('where a new Streams block goes', () => {
     expect(widgetBlocks({ ...doc, widgets: [] }).map((w) => w.type)).toEqual(['segmentation', 'streams'])
   })
 })
+
+// snapToMoment once never snapped: it started from `t` itself, at distance 0,
+// so no moment could be nearer.
+describe('snapToMoment', () => {
+  it('moves onto the nearest moment in reach, and leaves a time with none in reach', async () => {
+    const { snapToMoment } = await import('@/lib/streams')
+    expect(snapToMoment(104.3, [90, 105, 120], 3.8)).toBe(105)
+    expect(snapToMoment(104.3, [104, 105], 3.8)).toBe(104)
+    expect(snapToMoment(100, [90, 105], 3.8)).toBe(100)
+  })
+})
+
+describe('the beat grid as a guide', () => {
+  // 120 BPM in 4: a beat every 0.5 s, a bar every 2 s, over 0–32.
+  const withGrid = () => ({ ...base().doc, beatGrid: [{ id: 'g', start: 0, bpm: 120, beatsPerBar: 4 }] })
+
+  it('gives its bar lines, or every beat, and leaves out the default layer', async () => {
+    const { GRID_BARS, GRID_BEATS } = await import('@/lib/streamPaint')
+    const doc = withGrid()
+    const bars = guideLines(doc, [GRID_BARS])
+    expect(bars.slice(0, 3)).toEqual([0, 2, 4])
+    expect(bars).not.toContain(8.5)
+    expect(guideLines(doc, [GRID_BEATS]).slice(0, 3)).toEqual([0, 0.5, 1])
+    // With the phrases chosen too, both sets of lines.
+    expect(guideLines(doc, ['phrases', GRID_BARS])).toContain(8)
+  })
+
+  it('counts for nothing without a grid', async () => {
+    const { GRID_BARS } = await import('@/lib/streamPaint')
+    // No grid: falls back to the default layer, as with nothing chosen.
+    expect(guideLines(base().doc, [GRID_BARS])).toEqual([0, 8, 16, 24, 32])
+  })
+})
+
+describe('splitting where you click', () => {
+  it('picks the guide line nearest the click, strictly inside the span', async () => {
+    const { guideInside } = await import('@/lib/streamPaint')
+    const span = { startTime: 8, endTime: 24 }
+    expect(guideInside([8, 10, 12, 14, 24], span, 11.2)).toBe(12)
+    expect(guideInside([8, 24], span, 12)).toBeNull()
+  })
+})

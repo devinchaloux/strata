@@ -260,11 +260,11 @@ export interface UIState {
    * Streams' paint mode (docs/decisions.md, "Streams From the Sections"):
    * 'spans' fills or clears the cell between two guide lines in the chosen
    * stream; 'value' sets prominence to `streamPaintStep` for a cell inside a
-   * span; null is off.
+   * span; 'split' cuts a span at the guide line nearest a click; null is off.
    */
-  streamPaint: 'spans' | 'value' | null
+  streamPaint: 'spans' | 'value' | 'split' | null
   streamPaintStep: number
-  setStreamPaint: (mode: 'spans' | 'value' | null, step?: number) => void
+  setStreamPaint: (mode: 'spans' | 'value' | 'split' | null, step?: number) => void
   /** Whether the beat grid's lines and the ruler's bar numbers show. Hiding keeps the grid and its snapping. Remembered in the browser. */
   gridShown: boolean
   setGridShown: (shown: boolean) => void

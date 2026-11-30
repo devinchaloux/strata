@@ -14,6 +14,7 @@
  */
 import type { Layer, StrataDocument, StreamKeyframe, StreamSpan, StreamsLayer } from '@/types/strata'
 import { segmentSpans } from '@/lib/layers'
+import { gridLines, sortedSegments } from '@/lib/beatGrid'
 import { defaultGuideLayer, fromStep, normalizeKeyframes, streamLayers, valueAt, DEFAULT_STEPS } from '@/lib/streams'
 
 const EPS = 1e-3
@@ -22,23 +23,62 @@ const newId = (): string => crypto.randomUUID()
 // ── Guides ──
 
 /**
+ * The beat grid as a guide source (docs/decisions.md, "Streams UI Pass"): its
+ * bar lines, or every beat. They sit in the same list of chosen guide ids as
+ * the Segments layers, under these two ids.
+ */
+export const GRID_BARS = 'grid:bars'
+export const GRID_BEATS = 'grid:beats'
+
+/** Whether the document has a beat grid to take guides from. */
+export function hasGrid(doc: StrataDocument): boolean {
+  return sortedSegments(doc.beatGrid).length > 0
+}
+
+/** Which grid lines the chosen ids ask for, if the grid exists: 'beats' covers the bars too. */
+function gridChoice(doc: StrataDocument, ids: string[] | null): 'bars' | 'beats' | null {
+  if (!ids || !hasGrid(doc)) return null
+  return ids.includes(GRID_BEATS) ? 'beats' : ids.includes(GRID_BARS) ? 'bars' : null
+}
+
+/**
  * The layers the guides come from: the chosen ones that still have spans, in
- * display order, or the default (the layer nearest phrase length) when none
- * is chosen or none of the chosen is left.
+ * display order. With nothing usable chosen (no layer left and no grid), the
+ * default: the layer nearest phrase length.
  */
 export function guideLayers(doc: StrataDocument, ids: string[] | null): Layer[] {
   const usable = doc.layers.filter((l) => l.type === 'segmentation' && segmentSpans(l).length > 0)
   const chosen = ids ? usable.filter((l) => ids.includes(l.id)) : []
   if (chosen.length) return chosen.sort((a, b) => b.displayOrder - a.displayOrder)
+  if (gridChoice(doc, ids)) return []
   const d = defaultGuideLayer(doc)
   return d ? [d] : []
 }
 
-/** Every guide line, once, in time order. */
+/** Every guide line, once, in time order: the chosen layers' boundaries and the chosen grid lines. */
 export function guideLines(doc: StrataDocument, ids: string[] | null): number[] {
   const out = new Set<number>()
   for (const l of guideLayers(doc, ids)) for (const s of segmentSpans(l)) out.add(s.startTime).add(s.endTime)
+  const grid = gridChoice(doc, ids)
+  if (grid) {
+    for (const g of gridLines(sortedSegments(doc.beatGrid), doc.duration, 0, doc.duration, Infinity)) if (grid === 'beats' || g.bar !== null) out.add(g.time)
+  }
   return [...out].sort((a, b) => a - b)
+}
+
+/** The guide ids that name the grid, for the Guides chip's label. */
+export function chosenGrid(doc: StrataDocument, ids: string[] | null): 'bars' | 'beats' | null {
+  return gridChoice(doc, ids)
+}
+
+/** The guide line nearest `t` strictly inside a span, or null: where a click splits it. */
+export function guideInside(lines: number[], span: Pick<StreamSpan, 'startTime' | 'endTime'>, t: number): number | null {
+  let best: number | null = null
+  for (const x of lines) {
+    if (x <= span.startTime + 0.05 || x >= span.endTime - 0.05) continue
+    if (best === null || Math.abs(x - t) < Math.abs(best - t)) best = x
+  }
+  return best
 }
 
 /** Every stream span's ends but one span's own: what a stream can line up with besides the guides. */

@@ -155,7 +155,9 @@ timeline.
 - **Guides** (remembered per viewer): faint dashed lines from one or more
   Segments layers' boundaries down through the streams, chosen in the
   **Guides** chip at the right of the tool row ("Guides: Phrases ▾"), which
-  also turns them off. While editing, a thin strip above the first stream
+  also turns them off. The beat grid can be a guide too, by its bar lines or
+  every beat (**Beat grid: bars** / **beats**), for music at a steady tempo
+  with no bar layer. While editing, a thin strip above the first stream
   names the sections: from the coarsest guide layer with names on at least
   half its spans, else the coarsest such layer that isn't the bar layer. They start on the layer whose spans are
   nearest phrase length, about 8 to 30 seconds: bars are finer than quick
@@ -176,8 +178,11 @@ marks. Export adds Streams as a part of the stacked figure
 The same gestures as Segments where they mean the same thing: **B** marks a
 boundary in the selected stream at the playhead, a drag moves one, merge and
 split work as there. A new span starts at the middle step of each scale.
-**Split ▾** cuts the selected span **At the playhead** (S) or **At the
-guides**, at every guide line inside it; the first piece keeps the span's id, label,
+**Split ▾** cuts the selected span **At the playhead** (S) or **At every
+guide line** inside it. **At a guide line I click** turns on a split mode:
+moving over a span highlights the guide line nearest the pointer, and a
+click cuts there, until Esc or the same row turns it off. With Bars as the
+guide, that's how a stream is cut at one chosen bar. In every split, the first piece keeps the span's id, label,
 slug and commentary.
 
 **An overlapping span opens a new row.** Drawing a span over one already in
@@ -279,7 +284,8 @@ spans it touches, but stops against one with a label, an annotation or
 commentary. A clear cuts back spans across its edges and splits one across
 it. **The Prominence steps** set prominence for exactly the cells clicked or
 dragged inside a span. Each click or drag is one undo step. With no guides
-(no Segments layer with spans), neither shows.
+(no Segments layer with spans), neither shows. While filling or painting, a
+span's end dots still drag: only its body and empty row space paint.
 
 **The tool row, left to right** ("Streams UI Pass"): + Stream, Fill
 sections, Prominence 1 2 3, Split ▾ (with a span selected), a one-line hint

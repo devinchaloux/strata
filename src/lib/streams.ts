@@ -206,9 +206,10 @@ export function nearMoment(t: number, at: number[]): number | null {
 
 /** `t` moved onto the nearest moment within `within` seconds, or left where it is. */
 export function snapToMoment(t: number, at: number[], within: number): number {
-  let best = t
-  for (const m of at) if (Math.abs(m - t) <= within && Math.abs(m - t) < Math.abs(best - t)) best = m
-  return best === t ? t : best
+  // The nearest moment so far, measured from `t`; none until one is in reach.
+  let best: number | null = null
+  for (const m of at) if (Math.abs(m - t) <= within && (best === null || Math.abs(m - t) < Math.abs(best - t))) best = m
+  return best ?? t
 }
 
 // ── Guides ──

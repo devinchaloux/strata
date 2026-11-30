@@ -88,7 +88,7 @@ export function StreamsFigure({
             <circle key={end} cx={end === 'start' ? x0 : x1} cy={mid} r={2.6} fill={ink} pointerEvents="none" />
           ))}
           {marks?.get(span.id)?.near?.map(({ end, moment }) => (
-            <g key={`n-${end}`} style={{ cursor: 'pointer' }} onClick={(e) => onNearMiss?.(e, span.id, end, moment)}>
+            <g key={`n-${end}`} style={{ cursor: 'pointer' }} onPointerDown={(e) => e.stopPropagation()} onClick={(e) => onNearMiss?.(e, span.id, end, moment)}>
               <path d={`M${(end === 'start' ? x0 : x1).toFixed(1)},${row.y + 7} l5,-7 h-10 z`} fill={amber} />
               <title>Near a moment, not on it</title>
             </g>

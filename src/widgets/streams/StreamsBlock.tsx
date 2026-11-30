@@ -26,7 +26,7 @@ import { inputClass } from '@/components/Field'
 import { EditingTag } from '@/components/EditingTag'
 import { RemoveWarning } from '@/components/RemoveWarning'
 import { NamedMenu } from '@/components/NamedMenu'
-import { cellAt, cellsBetween, clearStream, fillStream, guideLayers, guideLines, isCovered, setValueBetween, splitStreamSpan, streamEnds, stripLayer } from '@/lib/streamPaint'
+import { GRID_BARS, GRID_BEATS, cellAt, cellsBetween, chosenGrid, clearStream, fillStream, guideInside, guideLayers, guideLines, hasGrid, isCovered, setValueBetween, splitStreamSpan, streamEnds, stripLayer } from '@/lib/streamPaint'
 import {
   STREAM_LIBRARY,
   addGroup,
@@ -189,7 +189,9 @@ function ToolRow({ doc }: { doc: StrataDocument }) {
         ? 'Click or drag along a stream to fill sections; start on a filled one to clear it'
         : paint === 'value'
           ? 'Click or drag inside a span to paint its prominence'
-          : hit
+          : paint === 'split'
+            ? 'Click inside a span to split it at the nearest guide line; Esc stops'
+            : hit
             ? null
             : hasGuides
               ? 'Fill sections, drag in a row, or press B to start and stop'
@@ -199,7 +201,7 @@ function ToolRow({ doc }: { doc: StrataDocument }) {
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b px-2 py-1" style={{ borderColor: 'var(--hairline)', background: 'var(--guide-faint)' }}>
       <AddStreamMenu doc={doc} />
       {hasGuides && <PaintControls doc={doc} />}
-      {hit && !paint && pending === null && <SplitMenu doc={doc} span={hit.span} t={t} />}
+      {((hit && !paint) || paint === 'split') && pending === null && <SplitMenu doc={doc} span={hit?.span ?? null} t={t} />}
       {hint && (
         <span className="text-[11px]" style={{ color: pending !== null || paint ? 'var(--ink-primary)' : 'var(--ink-muted)' }}>
           {hint}
@@ -266,13 +268,17 @@ function PaintControls({ doc }: { doc: StrataDocument }) {
 }
 
 /** Split ▾: the selected span at the playhead (S), or at every guide line inside it. */
-function SplitMenu({ doc, span, t }: { doc: StrataDocument; span: StreamSpan; t: number }) {
+function SplitMenu({ doc, span, t }: { doc: StrataDocument; span: StreamSpan | null; t: number }) {
   const applyStreams = useDocumentStore((s) => s.applyStreams)
   const guideIds = useUIStore((s) => s.streamGuideLayerIds)
+  const paint = useUIStore((s) => s.streamPaint)
+  const setPaint = useUIStore((s) => s.setStreamPaint)
   const showToast = useUIStore((s) => s.showToast)
-  const lines = guideLines(doc, guideIds).filter((x) => x > span.startTime + 0.05 && x < span.endTime - 0.05)
-  const inside = t > span.startTime + 0.05 && t < span.endTime - 0.05
+  const all = guideLines(doc, guideIds)
+  const lines = span ? all.filter((x) => x > span.startTime + 0.05 && x < span.endTime - 0.05) : []
+  const inside = !!span && t > span.startTime + 0.05 && t < span.endTime - 0.05
   const split = (times: number[]) => {
+    if (!span) return
     let pieces = 1
     applyStreams((d) => {
       const r = splitStreamSpan(d, span.id, times)
@@ -284,16 +290,22 @@ function SplitMenu({ doc, span, t }: { doc: StrataDocument; span: StreamSpan; t:
   return (
     <NamedMenu
       trigger={
-        <button type="button" className="flex items-center gap-0.5 rounded border px-1.5 text-[11px]" style={{ borderColor: 'var(--hairline)', lineHeight: '18px', color: 'var(--ink-primary)' }}>
+        <button type="button" aria-pressed={paint === 'split'} className="flex items-center gap-0.5 rounded border px-1.5 text-[11px]" style={{ ...toolBox(paint === 'split'), lineHeight: '18px' }}>
           Split <ChevronDown size={11} />
         </button>
       }
       items={[
-        { name: 'At the playhead', shortcut: 'S', hint: 'Cut this span where the playhead is.', reason: !inside && 'Put the playhead inside the span first.', onSelect: () => split([t]) },
+        { name: 'At the playhead', shortcut: 'S', hint: 'Cut this span where the playhead is.', reason: !inside && (span ? 'Put the playhead inside the span first.' : 'Select a span first.'), onSelect: () => split([t]) },
         {
-          name: `At the guides (${lines.length})`,
+          name: paint === 'split' ? 'Stop splitting where I click' : 'At a guide line I click',
+          hint: 'Click inside a span to cut it at the guide line nearest the click; Esc stops.',
+          reason: !all.length && 'Turn on guides first.',
+          onSelect: () => setPaint(paint === 'split' ? null : 'split'),
+        },
+        {
+          name: `At every guide line (${lines.length})`,
           hint: 'Cut this span at each guide line inside it.',
-          reason: !lines.length && 'No guide line falls inside this span.',
+          reason: !lines.length && (span ? 'No guide line falls inside this span.' : 'Select a span first.'),
           onSelect: () => split(lines),
         },
       ]}
@@ -312,9 +324,21 @@ function GuidesChip({ doc }: { doc: StrataDocument }) {
   const guideIds = useUIStore((s) => s.streamGuideLayerIds)
   const setGuideIds = useUIStore((s) => s.setStreamGuideLayerIds)
   const formLayers = doc.layers.filter((l) => l.type === 'segmentation' && segmentSpans(l).length > 0).sort((a, b) => b.displayOrder - a.displayOrder)
-  if (!formLayers.length) return null
+  const grid = hasGrid(doc)
+  if (!formLayers.length && !grid) return null
   const chosen = guideLayers(doc, guideIds)
-  const label = on ? `Guides: ${chosen.map((l) => l.label || 'Untitled').join(', ')}` : 'Guides off'
+  const gridOn = chosenGrid(doc, guideIds)
+  // The chosen ids as the chip shows them: layers, then the grid's choice.
+  const ids = [...chosen.map((c) => c.id), ...(gridOn === 'beats' ? [GRID_BEATS] : gridOn === 'bars' ? [GRID_BARS] : [])]
+  const toggle = (id: string, picked: boolean) => {
+    // Bars and beats are one choice: picking one drops the other.
+    const rest = ids.filter((x) => x !== id && !((id === GRID_BARS || id === GRID_BEATS) && (x === GRID_BARS || x === GRID_BEATS)))
+    const next = picked ? rest : [...rest, id]
+    setGuideIds(next.length ? next : null)
+    if (!on) setOn(true)
+  }
+  const names = [...chosen.map((l) => l.label || 'Untitled'), ...(gridOn ? [gridOn === 'beats' ? 'grid beats' : 'grid bars'] : [])]
+  const label = on ? `Guides: ${names.join(', ') || 'none'}` : 'Guides off'
   return (
     <Popover>
       <PopoverTrigger asChild>
@@ -322,7 +346,7 @@ function GuidesChip({ doc }: { doc: StrataDocument }) {
           type="button"
           className="ml-auto flex max-w-[40%] items-center gap-0.5 truncate rounded border px-1.5 text-[11px]"
           style={{ borderColor: 'var(--hairline)', lineHeight: '18px', color: on ? 'var(--ink-primary)' : 'var(--ink-muted)' }}
-          title="Which Segments layers the guides come from: stream ends snap to them, and painting fills between them"
+          title="Where the guides come from: stream ends snap to them, and painting fills between them"
         >
           <span className="truncate">{label}</span> <ChevronDown size={11} className="shrink-0" />
         </button>
@@ -338,20 +362,23 @@ function GuidesChip({ doc }: { doc: StrataDocument }) {
           const picked = chosen.some((c) => c.id === l.id)
           return (
             <label key={l.id} className="flex items-center gap-1.5">
-              <input
-                type="checkbox"
-                checked={picked}
-                onChange={() => {
-                  const ids = chosen.map((c) => c.id)
-                  const next = picked ? ids.filter((id) => id !== l.id) : [...ids, l.id]
-                  setGuideIds(next.length ? next : null)
-                  if (!on) setOn(true)
-                }}
-              />
+              <input type="checkbox" checked={picked} onChange={() => toggle(l.id, picked)} />
               {l.label || 'Untitled'}
             </label>
           )
         })}
+        {grid && (
+          <>
+            <label className="flex items-center gap-1.5">
+              <input type="checkbox" checked={gridOn === 'bars'} onChange={() => toggle(GRID_BARS, gridOn === 'bars')} />
+              Beat grid: bars
+            </label>
+            <label className="flex items-center gap-1.5">
+              <input type="checkbox" checked={gridOn === 'beats'} onChange={() => toggle(GRID_BEATS, gridOn === 'beats')} />
+              Beat grid: beats
+            </label>
+          </>
+        )}
       </PopoverContent>
     </Popover>
   )
@@ -753,6 +780,8 @@ function StreamsCanvas({ doc, rows, height, reading }: { doc: StrataDocument; ro
   const applyStreams = useDocumentStore((s) => s.applyStreams)
   const ref = useRef<HTMLDivElement>(null)
   const [drag, setDrag] = useState<Drag | null>(null)
+  // In split mode, the guide line a click would cut at, under the pointer.
+  const [splitAt, setSplitAt] = useState<number | null>(null)
   const [nearMenu, setNearMenu] = useState<{ spanId: string; end: 'start' | 'end'; moment: number; x: number; y: number } | null>(null)
   const pps = computePps(zoom)
   const width = Math.max(scrollableWidth(doc.duration, zoom), viewportWidth)
@@ -830,6 +859,16 @@ function StreamsCanvas({ doc, rows, height, reading }: { doc: StrataDocument; ro
   /** Start painting in a stream's row at the pointer. */
   const startPaint = (e: React.PointerEvent, layerId: string, span: StreamSpan | null) => {
     const t = timeAt(e.clientX)
+    if (paint === 'split') {
+      // Split where you click: at the guide line nearest the click, inside the span.
+      const toast = useUIStore.getState().showToast
+      if (!span) return toast('Click inside a span to split it at a guide line', { undo: false })
+      const at = guideInside(guideTimes, span, t)
+      if (at === null) return toast('No guide line inside this span', { undo: false })
+      selectStream(layerId, span.id)
+      applyStreams((d) => splitStreamSpan(d, span.id, [at]).doc)
+      return toast(`Split at ${formatClock(at)}`)
+    }
     ;(e.currentTarget as Element).setPointerCapture?.(e.pointerId)
     if (paint === 'value') {
       if (!span) {
@@ -848,7 +887,9 @@ function StreamsCanvas({ doc, rows, height, reading }: { doc: StrataDocument; ro
   const onSpanPointerDown = (e: React.PointerEvent, layerId: string, span: StreamSpan, part: 'body' | 'start' | 'end') => {
     if (reading) return
     e.stopPropagation()
-    if (painting) return startPaint(e, layerId, span)
+    // While painting, a span's body paints, but its end dots still drag: an end is
+    // the one place a paint click never means "paint here".
+    if (painting && part === 'body') return startPaint(e, layerId, span)
     selectStream(layerId, span.id)
     ;(e.target as Element).setPointerCapture?.(e.pointerId)
     if (part === 'body') {
@@ -874,6 +915,16 @@ function StreamsCanvas({ doc, rows, height, reading }: { doc: StrataDocument; ro
   }
 
   const onPointerMove = (e: React.PointerEvent) => {
+    if (painting && paint === 'split' && !drag) {
+      // The span under the pointer, and its guide line nearest the pointer.
+      const rect = ref.current?.getBoundingClientRect()
+      const y = rect ? e.clientY - rect.top : -1
+      const row = rows.find((r) => r.kind === 'stream' && y >= r.y && y < r.y + STREAM_ROW_H)
+      const t = timeAt(e.clientX)
+      const span = row && row.kind === 'stream' ? row.layer.data.spans.find((sp) => sp.startTime <= t && sp.endTime >= t) : undefined
+      setSplitAt(span ? guideInside(guideTimes, span, t) : null)
+      return
+    }
     if (!drag) return
     if (drag.kind === 'paint') {
       setDrag({ ...drag, t: timeAt(e.clientX) })
@@ -939,12 +990,17 @@ function StreamsCanvas({ doc, rows, height, reading }: { doc: StrataDocument; ro
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={() => setDrag(null)}
+      onPointerLeave={() => setSplitAt(null)}
     >
       <svg style={{ position: 'absolute', top: 0, left: -scrollOffset, width, height, display: 'block' }}>
         {showGuides &&
           guideTimes.map((t) => (
             <line key={t} x1={t * pps} x2={t * pps} y1={0} y2={height} stroke="var(--ink-faint)" strokeOpacity={0.5} strokeDasharray="2 3" pointerEvents="none" />
           ))}
+        {/* Split mode: the line a click here would cut at. */}
+        {painting && paint === 'split' && splitAt !== null && (
+          <line x1={splitAt * pps} x2={splitAt * pps} y1={0} y2={height} stroke="var(--ink-primary)" strokeWidth={2} pointerEvents="none" data-split-target />
+        )}
         <StreamsFigure
           rows={shown.rows}
           pps={pps}
