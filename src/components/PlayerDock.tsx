@@ -165,6 +165,7 @@ export function PlayerDock() {
     audioFile,
     setAudioFile,
     setLinkSourceOpen,
+    dialogOpen,
   } = useUIStore()
 
   // A phone's reading view stacks in one screen (App): the video on top at
@@ -692,7 +693,10 @@ export function PlayerDock() {
               : readingView
               ? 'absolute left-4 top-4 z-60 overflow-hidden rounded-lg border border-border'
               : videoMini
-                ? 'absolute right-3 top-3 z-60 overflow-hidden rounded-md border border-border shadow-lg'
+                ? // While a dialog is open it moves to the window's own corner, so
+                  // the dialog can sit in the middle (docs/decisions.md, "Dialogs
+                  // Sit Near the Middle"). The same element, so the video plays on.
+                  `${dialogOpen ? 'fixed' : 'absolute'} right-3 top-3 z-60 overflow-hidden rounded-md border border-border shadow-lg`
                 : 'relative z-60 m-3 overflow-hidden rounded-md border border-border'
           }
           style={{

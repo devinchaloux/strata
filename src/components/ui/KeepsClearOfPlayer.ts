@@ -4,10 +4,12 @@
  * CSS variables the shared overlay and content classes read: a hole in the
  * dimming over the player, and a position and height for the dialog as near
  * the middle of the window as it can be while clear of the player. With no YouTube player, or one scrolled out of view,
- * nothing is set and dialogs centre as usual. See lib/playerClearance.ts for the rule this follows.
+ * nothing is set and dialogs centre as usual. While one is open, the corner
+ * video sits in the window's own corner (uiStore.dialogOpen, PlayerDock). See lib/playerClearance.ts for the rule this follows.
  */
 import { useEffect } from 'react'
 import { dialogPlace, getPlayerElement, overlayWithHole } from '@/lib/playerClearance'
+import { useUIStore } from '@/store/uiStore'
 
 const VARS = ['--modal-hole', '--modal-x', '--modal-y', '--modal-max-h'] as const
 let open = 0
@@ -44,6 +46,9 @@ function place() {
 export function KeepsClearOfPlayer() {
   useEffect(() => {
     open++
+    // The corner video moves to the window's corner while a dialog is open
+    // (PlayerDock), leaving the middle of the window free for it.
+    useUIStore.getState().setDialogOpen(true)
     place()
     // The player can still be moving when a modal opens (a layout change in
     // the same click, the mini video easing into place), so keep measuring
@@ -59,7 +64,10 @@ export function KeepsClearOfPlayer() {
       cancelAnimationFrame(raf)
       window.removeEventListener('resize', place)
       window.removeEventListener('scroll', place, true)
-      if (--open === 0) VARS.forEach((v) => document.documentElement.style.removeProperty(v))
+      if (--open === 0) {
+        VARS.forEach((v) => document.documentElement.style.removeProperty(v))
+        useUIStore.getState().setDialogOpen(false)
+      }
     }
   }, [])
   return null
