@@ -20,6 +20,7 @@ import * as React from 'react'
 import * as PopoverPrimitive from '@radix-ui/react-popover'
 import { cn } from '@/lib/utils'
 import { getPlayerElement, nudgeClear } from '@/lib/playerClearance'
+import { PLAY_BAR_CLEARANCE } from './clearance'
 
 /**
  * Closes the popover; provided by Popover below for PopoverContent's
@@ -152,13 +153,6 @@ function useClearOfPlayer() {
   return { attach, style: shift.dx || shift.dy ? { translate: `${shift.dx}px ${shift.dy}px` } : undefined }
 }
 
-/**
- * Room Radix keeps free at each window edge when it places a panel. The play
- * bar (48 px) runs along the bottom of the window, so a menu that would reach
- * into it opens upward instead of crowding it (docs/decisions.md, "Menus Keep
- * Still").
- */
-const PLAY_BAR_CLEARANCE = { top: 8, right: 8, left: 8, bottom: 56 }
 
 const PopoverContent = React.forwardRef<
   React.ElementRef<typeof PopoverPrimitive.Content>,
