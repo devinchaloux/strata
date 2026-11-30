@@ -1,10 +1,16 @@
 /**
- * The Streams figure: each stream's spans drawn by prominence (thickness)
- * and depth (colour strength), shared by the editor (./StreamsBlock.tsx) and
- * the export (./exportSvg.tsx), as the Tempo figure is. The editor adds its
- * handlers and marks; the export passes none.
+ * The Streams figure: each stream's sections drawn as one strand
+ * (docs/decisions.md, "Streams Are Made of Sections"), shared by the editor
+ * (./StreamsBlock.tsx) and the export (./exportSvg.tsx), as the Tempo figure
+ * is. Thickness is prominence; touching sections join, with a hairline where
+ * one ends and the next begins, and each section's name (label, way of
+ * playing, role) above it. A way of playing can carry a fill pattern. The
+ * editor adds its handlers, the selection and its marks; the export passes
+ * none.
  */
-import type { StreamSpan } from '@/types/strata'
+import type { FillPattern, StreamSpan } from '@/types/strata'
+import { patternInk, patternMarks, PATTERN_TILE } from '@/lib/patterns'
+import { rampStart } from '@/lib/streamSections'
 import { STREAM_ROW_H, depthStops, halfHeight, prominencePath, type StreamsRow } from './theme'
 
 export interface SpanMark {
@@ -14,93 +20,174 @@ export interface SpanMark {
   near?: Array<{ end: 'start' | 'end'; moment: number }>
 }
 
+export type SectionPart = 'body' | 'start' | 'end' | 'ramp'
+
+const EPS = 1e-3
+/** About how wide a caption letter is at 9.5 px, to fit names without measuring. */
+const CHAR_W = 5.2
+
+/** A name cut to fit `width` px, with an ellipsis; empty when not even a letter fits. */
+function fitted(text: string, width: number): string {
+  const n = Math.floor(width / CHAR_W)
+  if (n >= text.length) return text
+  return n < 3 ? '' : `${text.slice(0, n - 1)}…`
+}
+
 export function StreamsFigure({
   rows,
   pps,
   idPrefix,
-  selectedSpanId,
+  selected,
   marks,
-  onSpanPointerDown,
+  caption,
+  pattern,
+  bodyCursor = 'pointer',
+  onSectionPointerDown,
+  onSectionDoubleClick,
   onNearMiss,
   hairline = '#e2e8f0',
   ink = '#0f172a',
   amber = '#d97706',
+  canvas = '#ffffff',
 }: {
   rows: StreamsRow[]
   pps: number
-  /** Unique per figure on a page, for its gradient ids. */
+  /** Unique per figure on a page, for its gradient and pattern ids. */
   idPrefix: string
-  selectedSpanId?: string | null
+  /** The selected sections, outlined, with their edges and ramp handle showing. */
+  selected?: ReadonlySet<string>
   marks?: Map<string, SpanMark>
-  onSpanPointerDown?: (e: React.PointerEvent, layerId: string, span: StreamSpan, part: 'body' | 'start' | 'end') => void
+  /** A section's name above its strand (sectionCaption). */
+  caption?: (s: StreamSpan) => string
+  /** A section's fill pattern (sectionPattern). */
+  pattern?: (s: StreamSpan) => FillPattern | undefined
+  /** The pointer over a section's body: a tool's own while one is on. */
+  bodyCursor?: string
+  onSectionPointerDown?: (e: React.PointerEvent, layerId: string, span: StreamSpan, part: SectionPart) => void
+  onSectionDoubleClick?: (e: React.MouseEvent, span: StreamSpan) => void
   onNearMiss?: (e: React.MouseEvent, spanId: string, end: 'start' | 'end', moment: number) => void
   hairline?: string
   ink?: string
   amber?: string
+  /** The background, for the hairline between two touching sections. */
+  canvas?: string
 }) {
   const x = (t: number) => t * pps
   const defs: React.ReactNode[] = []
   const shapes: React.ReactNode[] = []
+  const handles: React.ReactNode[] = []
   for (const row of rows) {
     if (row.kind === 'group') {
       shapes.push(<line key={`g-${row.group.id}`} x1={0} x2="100%" y1={row.y + 21.5} y2={row.y + 21.5} stroke={hairline} />)
       continue
     }
-    const mid = row.y + STREAM_ROW_H / 2
-    for (const span of row.layer.data.spans) {
+    if (row.kind !== 'stream') continue
+    const mid = row.mid
+    const top = row.y
+    const spans = [...row.layer.data.spans].sort((a, b) => a.startTime - b.startTime)
+    spans.forEach((span, i) => {
+      const prev = spans[i - 1]
+      const next = spans[i + 1]
+      const joinsPrev = !!prev && Math.abs(prev.endTime - span.startTime) <= EPS
+      const joinsNext = !!next && Math.abs(next.startTime - span.endTime) <= EPS
       const gid = `${idPrefix}-${span.id}`
       defs.push(
         <linearGradient key={gid} id={gid} x1="0" x2="1" y1="0" y2="0">
-          {depthStops(span).map((s, i) => (
-            <stop key={i} offset={s.offset} stopColor={row.color} stopOpacity={s.opacity} />
+          {depthStops(span).map((s, k) => (
+            <stop key={k} offset={s.offset} stopColor={row.color} stopOpacity={s.opacity} />
           ))}
         </linearGradient>,
       )
       const path = prominencePath(span)
-      const top = path.map(([t, p]) => `${x(t).toFixed(1)},${(mid - halfHeight(p)).toFixed(1)}`)
-      const bottom = [...path].reverse().map(([t, p]) => `${x(t).toFixed(1)},${(mid + halfHeight(p)).toFixed(1)}`)
-      const selected = span.id === selectedSpanId
+      const upper = path.map(([t, p]) => `${x(t).toFixed(1)},${(mid - halfHeight(p)).toFixed(1)}`)
+      const lower = [...path].reverse().map(([t, p]) => `${x(t).toFixed(1)},${(mid + halfHeight(p)).toFixed(1)}`)
+      const points = [...upper, ...lower].join(' ')
       const x0 = x(span.startTime)
       const x1 = x(span.endTime)
+      const isSelected = !!selected?.has(span.id)
+      const marksOf = patternMarks(pattern?.(span))
+      const pid = `${gid}-p`
+      if (marksOf)
+        defs.push(
+          <pattern key={pid} id={pid} width={PATTERN_TILE} height={PATTERN_TILE} patternUnits="userSpaceOnUse">
+            <path d={marksOf.d} {...(marksOf.dots ? { fill: patternInk(row.color) } : { stroke: patternInk(row.color), strokeWidth: 1 })} />
+          </pattern>,
+        )
+      const name = caption?.(span) ?? ''
+      const shown = name && fitted(name, x1 - x0 - 6)
       shapes.push(
-        <g key={span.id}>
-          <polygon
-            points={[...top, ...bottom].join(' ')}
-            fill={`url(#${gid})`}
-            stroke={selected ? ink : 'none'}
-            strokeWidth={selected ? 1.5 : 0}
-            strokeLinejoin="round"
-          />
-          {span.label && x1 - x0 > span.label.length * 6 + 8 && (
-            <text x={(x0 + x1) / 2} y={row.y + 9} textAnchor="middle" fontSize={10} fill={ink} opacity={0.75}>
-              {span.label}
+        <g key={span.id} data-section={span.id}>
+          <polygon points={points} fill={`url(#${gid})`} />
+          {marksOf && <polygon points={points} fill={`url(#${pid})`} />}
+          {/* Where this section ends and the next begins: a hairline through the strand. */}
+          {joinsPrev && <line x1={x0} x2={x0} y1={mid - 11} y2={mid + 11} stroke={canvas} strokeWidth={1.5} />}
+          {shown && (
+            <text x={x0 + 3} y={top + 9} fontSize={9.5} fill={ink} opacity={0.72}>
+              {shown}
+              <title>{name}</title>
             </text>
           )}
-          {onSpanPointerDown && (
-            <>
-              {/* The body selects (and drags nothing); the ends move. */}
-              <rect x={x0} y={row.y} width={Math.max(0, x1 - x0)} height={STREAM_ROW_H} fill="transparent" style={{ cursor: 'pointer' }} onPointerDown={(e) => onSpanPointerDown(e, row.layer.id, span, 'body')} />
-              <rect x={x0 - 4} y={row.y} width={8} height={STREAM_ROW_H} fill="transparent" style={{ cursor: 'ew-resize' }} onPointerDown={(e) => onSpanPointerDown(e, row.layer.id, span, 'start')} />
-              <rect x={x1 - 4} y={row.y} width={8} height={STREAM_ROW_H} fill="transparent" style={{ cursor: 'ew-resize' }} onPointerDown={(e) => onSpanPointerDown(e, row.layer.id, span, 'end')} />
-            </>
-          )}
-          {marks?.get(span.id)?.attached.map((end) => (
-            <circle key={end} cx={end === 'start' ? x0 : x1} cy={mid} r={2.6} fill={ink} pointerEvents="none" />
-          ))}
-          {marks?.get(span.id)?.near?.map(({ end, moment }) => (
-            <g key={`n-${end}`} style={{ cursor: 'pointer' }} onPointerDown={(e) => e.stopPropagation()} onClick={(e) => onNearMiss?.(e, span.id, end, moment)}>
-              <path d={`M${(end === 'start' ? x0 : x1).toFixed(1)},${row.y + 7} l5,-7 h-10 z`} fill={amber} />
-              <title>Near a moment, not on it</title>
-            </g>
-          ))}
+          {isSelected && <polygon points={points} fill="none" stroke={ink} strokeWidth={1.5} strokeLinejoin="round" />}
         </g>,
       )
-    }
+      if (!onSectionPointerDown) return
+      const h = row.h
+      // The body selects, and drags the whole strand; each end resizes, and a
+      // shared edge moves for both sections, as a Segments boundary does.
+      handles.push(
+        <g key={`h-${span.id}`}>
+          <rect
+            x={x0}
+            y={top}
+            width={Math.max(0, x1 - x0)}
+            height={h}
+            fill="transparent"
+            style={{ cursor: bodyCursor }}
+            data-section-body={span.id}
+            onPointerDown={(e) => onSectionPointerDown(e, row.layer.id, span, 'body')}
+            onDoubleClick={(e) => onSectionDoubleClick?.(e, span)}
+          />
+          {(['start', 'end'] as const).map((end) => {
+            // A shared edge has one handle, the later section's start.
+            if (end === 'end' && joinsNext) return null
+            const ex = end === 'start' ? x0 : x1
+            const show = isSelected || (end === 'start' && joinsPrev && !!prev && selected?.has(prev.id))
+            return (
+              <g key={end} className="group" data-section-edge={`${span.id}:${end}`}>
+                <line x1={ex} x2={ex} y1={top + 1} y2={top + h - 1} stroke={ink} strokeWidth={2} className={show ? 'opacity-70' : 'opacity-0 group-hover:opacity-70'} pointerEvents="none" />
+                <rect x={ex - 4} y={top} width={8} height={h} fill="transparent" style={{ cursor: 'ew-resize' }} onPointerDown={(e) => onSectionPointerDown(e, row.layer.id, span, end)} />
+              </g>
+            )
+          })}
+          {isSelected && rampStart(span) !== null && (
+            <g data-ramp-handle={span.id} style={{ cursor: 'ew-resize' }} onPointerDown={(e) => onSectionPointerDown(e, row.layer.id, span, 'ramp')}>
+              <rect x={x(rampStart(span)!) - 6} y={top} width={12} height={h} fill="transparent" />
+              <path d={`M${x(rampStart(span)!)},${mid - 6} l4,6 l-4,6 l-4,-6 z`} fill={canvas} stroke={ink} strokeWidth={1.25} />
+              <title>The ramp starts here: drag to move it</title>
+            </g>
+          )}
+        </g>,
+      )
+      marks?.get(span.id)?.attached.forEach((end) => {
+        // A shared edge needs no dot: the two sections are plainly on one line.
+        if ((end === 'start' && joinsPrev) || (end === 'end' && joinsNext)) return
+        handles.push(<circle key={`${span.id}-${end}`} cx={end === 'start' ? x0 : x1} cy={mid} r={2.6} fill={ink} pointerEvents="none" />)
+      })
+      marks?.get(span.id)?.near?.forEach(({ end, moment }) =>
+        handles.push(
+          <g key={`n-${span.id}-${end}`} style={{ cursor: 'pointer' }} onPointerDown={(e) => e.stopPropagation()} onClick={(e) => onNearMiss?.(e, span.id, end, moment)}>
+            <path d={`M${(end === 'start' ? x0 : x1).toFixed(1)},${mid - STREAM_ROW_H / 2 + 7} l5,-7 h-10 z`} fill={amber} />
+            <title>Near a moment, not on it</title>
+          </g>,
+        ),
+      )
+    })
   }
   return (
     <g>
       <defs>{defs}</defs>
       {shapes}
+      {handles}
     </g>
   )
 }

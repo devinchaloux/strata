@@ -2,12 +2,14 @@
  * Rendered inside every modal's content, which Radix mounts only while the
  * modal is open. While any is open, it measures the YouTube player and sets
  * CSS variables the shared overlay and content classes read: a hole in the
- * dimming over the player, and a position and height for the dialog in the
- * largest free area. With no YouTube player, or one scrolled out of view,
- * nothing is set and dialogs centre as usual. See lib/playerClearance.ts for the rule this follows.
+ * dimming over the player, and a position and height for the dialog as near
+ * the middle of the window as it can be while clear of the player. With no YouTube player, or one scrolled out of view,
+ * nothing is set and dialogs centre as usual. While one is open, the corner
+ * video sits in the window's own corner (uiStore.dialogOpen, PlayerDock). See lib/playerClearance.ts for the rule this follows.
  */
 import { useEffect } from 'react'
-import { freeRegion, getPlayerElement, overlayWithHole } from '@/lib/playerClearance'
+import { dialogPlace, getPlayerElement, overlayWithHole } from '@/lib/playerClearance'
+import { useUIStore } from '@/store/uiStore'
 
 const VARS = ['--modal-hole', '--modal-x', '--modal-y', '--modal-max-h'] as const
 let open = 0
@@ -32,17 +34,21 @@ function place() {
   // where it fits. offsetWidth/Height ignore the transform that centres it.
   const dialogs = document.querySelectorAll<HTMLElement>('[role="dialog"], [role="alertdialog"]')
   const dialog = dialogs[dialogs.length - 1]
-  const need = dialog ? { w: dialog.offsetWidth, h: dialog.offsetHeight } : undefined
-  const region = freeRegion(viewport, player, need)
+  const need = dialog ? { w: dialog.offsetWidth, h: dialog.offsetHeight } : { w: 0, h: 0 }
+  // As near the middle of the window as it can be while clear of the player.
+  const { x, y, region } = dialogPlace(viewport, player, need)
   root.setProperty('--modal-hole', overlayWithHole(viewport, player))
-  root.setProperty('--modal-x', `${region.x + region.w / 2}px`)
-  root.setProperty('--modal-y', `${region.y + region.h / 2}px`)
+  root.setProperty('--modal-x', `${x}px`)
+  root.setProperty('--modal-y', `${y}px`)
   root.setProperty('--modal-max-h', `${Math.max(160, region.h - 32)}px`)
 }
 
 export function KeepsClearOfPlayer() {
   useEffect(() => {
     open++
+    // The corner video moves to the window's corner while a dialog is open
+    // (PlayerDock), leaving the middle of the window free for it.
+    useUIStore.getState().setDialogOpen(true)
     place()
     // The player can still be moving when a modal opens (a layout change in
     // the same click, the mini video easing into place), so keep measuring
@@ -58,7 +64,10 @@ export function KeepsClearOfPlayer() {
       cancelAnimationFrame(raf)
       window.removeEventListener('resize', place)
       window.removeEventListener('scroll', place, true)
-      if (--open === 0) VARS.forEach((v) => document.documentElement.style.removeProperty(v))
+      if (--open === 0) {
+        VARS.forEach((v) => document.documentElement.style.removeProperty(v))
+        useUIStore.getState().setDialogOpen(false)
+      }
     }
   }, [])
   return null

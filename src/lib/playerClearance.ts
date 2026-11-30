@@ -47,6 +47,44 @@ export function freeRegion(viewport: { w: number; h: number }, player: Rect, nee
 }
 
 /**
+ * Where a dialog's centre goes: as near the middle of the window as it can be
+ * while it stays clear of the player. Of the free areas the dialog fits in,
+ * the one that lets it sit nearest the middle, and within it, the nearest
+ * point to the middle. A dialog centred in the strip below a player at the
+ * top sat low on the screen, though the side beside the player had room at
+ * the true middle (docs/decisions.md, "Dialogs Sit Near the Middle").
+ * When it fits nowhere whole, the middle of the roomiest area, as before.
+ */
+export function dialogPlace(viewport: { w: number; h: number }, player: Rect, need: { w: number; h: number }): { x: number; y: number; region: Rect } {
+  const top = Math.max(0, player.y - CLEARANCE)
+  const bottom = Math.min(viewport.h, player.y + player.h + CLEARANCE)
+  const left = Math.max(0, player.x - CLEARANCE)
+  const right = Math.min(viewport.w, player.x + player.w + CLEARANCE)
+  const candidates: Rect[] = [
+    { x: 0, y: 0, w: viewport.w, h: top },
+    { x: 0, y: bottom, w: viewport.w, h: viewport.h - bottom },
+    { x: 0, y: 0, w: left, h: viewport.h },
+    { x: right, y: 0, w: viewport.w - right, h: viewport.h },
+  ]
+  // A margin round the dialog, so it never touches the edge of its area.
+  const w = need.w + 2 * CLEARANCE
+  const h = need.h + 2 * CLEARANCE
+  const mid = { x: viewport.w / 2, y: viewport.h / 2 }
+  const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v))
+  let best: { x: number; y: number; region: Rect; d: number } | null = null
+  for (const r of candidates) {
+    if (r.w < w || r.h < h) continue
+    const x = clamp(mid.x, r.x + w / 2, r.x + r.w - w / 2)
+    const y = clamp(mid.y, r.y + h / 2, r.y + r.h - h / 2)
+    const d = Math.hypot(x - mid.x, y - mid.y)
+    if (!best || d < best.d) best = { x, y, region: r, d }
+  }
+  if (best) return { x: best.x, y: best.y, region: best.region }
+  const region = freeRegion(viewport, player, need)
+  return { x: region.x + region.w / 2, y: region.y + region.h / 2, region }
+}
+
+/**
  * A clip-path for a full-screen overlay that leaves a hole over the player.
  * The polygon runs round the viewport, then round the hole the other way; with
  * evenodd filling, the hole is left out.

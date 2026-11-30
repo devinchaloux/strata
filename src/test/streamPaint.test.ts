@@ -4,8 +4,9 @@
  * prominence cell by cell, and splitting.
  */
 import { describe, it, expect } from 'vitest'
-import { addStream, addStreamSpan, findStreamSpan, labelStreamSpan, streamLayers, valueAt } from '@/lib/streams'
-import { cellAt, cellsBetween, clearStream, fillStream, guideLines, isCovered, setValueBetween, splitStreamSpan, streamEnds, stripLayers } from '@/lib/streamPaint'
+import { addStream, addStreamSpan, findStreamSpan, labelStreamSpan, normalizeKeyframes, streamLayers, valueAt } from '@/lib/streams'
+import { cellAt, cellsBetween, clearStream, fillStream, gridBars, guideLines, isCovered, splitStreamSpan, streamEnds, stripLayers } from '@/lib/streamPaint'
+import { paintLevel, sectionLevel } from '@/lib/streamSections'
 import { makeDoc, makeLayer, makeSpan } from './fixtures'
 import type { StrataDocument } from '@/types/strata'
 
@@ -27,6 +28,8 @@ describe('guides', () => {
     const { doc } = base()
     expect(guideLines(doc, null)).toEqual([0, 8, 16, 24, 32])
     expect(guideLines(doc, ['bars', 'phrases'])).toHaveLength(17)
+    // None chosen is a choice: no guides, not the default.
+    expect(guideLines(doc, [])).toEqual([])
     // A chosen layer that is gone falls back to the default.
     expect(guideLines(doc, ['gone'])).toEqual([0, 8, 16, 24, 32])
   })
@@ -56,13 +59,16 @@ describe('painting spans', () => {
     expect(isCovered(two, layerId, 0, 8)).toBe(false)
   })
 
-  it('stops against a span that carries words instead of joining it', () => {
+  it('continues the section it touches: its level, way of playing and role, and joins it, words and all', () => {
     const { doc, layerId } = base()
     const made = addStreamSpan(doc, layerId, 8, 16)!
     const labelled = labelStreamSpan(made.doc, made.spanId, 'Entry', new Set())
-    const next = fillStream(labelled, layerId, 0, 24)
-    expect(spansOf(next, layerId)).toEqual([[0, 8], [8, 16], [16, 24]])
-    expect(findStreamSpan(next, made.spanId)?.span.label).toBe('Entry')
+    const played = { ...labelled, layers: labelled.layers.map((l) => (l.type === 'streams' ? { ...l, data: { ...l.data, spans: l.data.spans.map((s) => ({ ...s, type: 'pizzicato', keyframes: [{ time: 8, prominence: 1, depth: 1 }] })) } } : l)) }
+    const next = fillStream(played, layerId, 0, 24)
+    // One section now, the labelled one, reaching both ways.
+    expect(spansOf(next, layerId)).toEqual([[0, 24]])
+    const s = findStreamSpan(next, made.spanId)!.span
+    expect([s.label, s.type, sectionLevel(s)]).toEqual(['Entry', 'pizzicato', 1])
   })
 
   it('clears a cell: inside goes, across the edges is cut, across all of it splits', () => {
@@ -74,23 +80,47 @@ describe('painting spans', () => {
   })
 })
 
-describe('painting a value', () => {
-  it('sets prominence for exactly the stretch, giving back what was there after it', () => {
+describe('painting a level', () => {
+  it('cuts a section at the stretch and sets the level there, and only there', () => {
     const { doc, layerId } = base()
     const made = addStreamSpan(doc, layerId, 0, 32)!
-    const s = findStreamSpan(made.doc, made.spanId)!.span
-    const next = setValueBetween(s, 8, 16, { prominence: 1 })
-    expect(valueAt(next, 4).prominence).toBe(0.5)
-    expect(valueAt(next, 12).prominence).toBe(1)
-    expect(valueAt(next, 20).prominence).toBe(0.5)
+    const next = paintLevel(made.doc, layerId, 8, 16, 1)
+    expect(spansOf(next, layerId)).toEqual([[0, 8], [8, 16], [16, 32]])
+    const levels = streamLayers(next).find((l) => l.id === layerId)!.data.spans.map((s) => sectionLevel(s))
+    expect(levels).toEqual([0.5, 1, 0.5])
   })
 
-  it('runs to the span’s end without a keyframe past it', () => {
+  it('leaves one section per level, not one per cell painted', () => {
     const { doc, layerId } = base()
-    const made = addStreamSpan(doc, layerId, 0, 16)!
-    const s = findStreamSpan(made.doc, made.spanId)!.span
-    const next = setValueBetween(s, 8, 24, { prominence: 0 })
-    expect(next.keyframes.map((k) => k.time)).toEqual([0, 8])
+    const made = addStreamSpan(doc, layerId, 0, 32)!
+    // Bar by bar from 8 to 24 at the top step: one section, not eight.
+    let d = made.doc
+    for (let t = 8; t < 24; t += 2) d = paintLevel(d, layerId, t, t + 2, 1)
+    expect(spansOf(d, layerId)).toEqual([[0, 8], [8, 24], [24, 32]])
+    // Painting back the level around it joins everything into one again.
+    d = paintLevel(d, layerId, 8, 24, 0.5)
+    expect(spansOf(d, layerId)).toEqual([[0, 32]])
+    expect(findStreamSpan(d, made.spanId)).not.toBeNull()
+  })
+
+  it('makes no sound where there is none', () => {
+    const { doc, layerId } = base()
+    const made = addStreamSpan(doc, layerId, 0, 8)!
+    expect(spansOf(paintLevel(made.doc, layerId, 0, 32, 1), layerId)).toEqual([[0, 8]])
+  })
+
+  it('keeps a keyframe a ramp starts from or runs to', () => {
+    const ks = normalizeKeyframes({
+      startTime: 0,
+      endTime: 10,
+      keyframes: [
+        { time: 0, prominence: 0.5, depth: 0.5, ramp: true },
+        { time: 4, prominence: 0.5, depth: 0.5 },
+        { time: 6, prominence: 0.5, depth: 0.5, ramp: true },
+        { time: 8, prominence: 1, depth: 0.5 },
+      ],
+    })
+    expect(ks.map((k) => k.time)).toEqual([0, 4, 6, 8])
   })
 })
 
@@ -108,17 +138,13 @@ describe('splitting', () => {
     expect(spans[1].label).toBeNull()
   })
 
-  it('keeps the sound where each piece starts', () => {
+  it('keeps how it plays in every piece, the words in the first', () => {
     const { doc, layerId } = base()
     const made = addStreamSpan(doc, layerId, 0, 32)!
-    const shaped = { ...made.doc }
-    const withValue = splitStreamSpan(
-      { ...shaped, layers: shaped.layers.map((l) => (l.type === 'streams' ? { ...l, data: { ...l.data, spans: l.data.spans.map((s) => setValueBetween(s, 10, 32, { prominence: 1 })) } } : l)) },
-      made.spanId,
-      [16],
-    )
-    const second = streamLayers(withValue.doc).find((l) => l.id === layerId)!.data.spans[1]
-    expect(valueAt(second, 16).prominence).toBe(1)
+    const played = { ...made.doc, layers: made.doc.layers.map((l) => (l.type === 'streams' ? { ...l, data: { ...l.data, spans: l.data.spans.map((s) => ({ ...s, type: 'arco', role: 'melody', notes: 'held' })) } } : l)) }
+    const second = streamLayers(splitStreamSpan(played, made.spanId, [16]).doc).find((l) => l.id === layerId)!.data.spans[1]
+    expect([second.type, second.role, second.notes]).toEqual(['arco', 'melody', undefined])
+    expect(valueAt(second, 16).prominence).toBe(0.5)
   })
 
   it('leaves a span alone with nothing inside it to cut at', () => {
@@ -129,23 +155,20 @@ describe('splitting', () => {
 })
 
 describe('the section strip', () => {
-  it('rows come from every named guide layer, else the coarsest named layer but bars', () => {
+  it('has a row for every guide layer, named or not, and else the coarsest named layer but bars', () => {
     const { doc } = base()
-    // No layer has names yet.
-    expect(stripLayers(doc, null)).toEqual([])
+    // The default guide (the layer nearest phrase length) gets a row though it has no names.
+    expect(stripLayers(doc, null).map((l) => l.id)).toEqual(['phrases'])
+    expect(stripLayers(doc, ['bars', 'phrases']).map((l) => l.id)).toEqual(['phrases', 'bars'])
+    // No guides chosen: no rows, unless a layer is named.
+    expect(stripLayers(doc, [])).toEqual([])
     const named = {
       ...doc,
       layers: doc.layers.map((l) => (l.id === 'phrases' && l.type === 'segmentation' ? { ...l, data: { ...l.data, spans: l.data.spans.map((s, k) => ({ ...s, label: `P${k + 1}` })) } } : l)),
     }
-    expect(stripLayers(named, null).map((l) => l.id)).toEqual(['phrases'])
-    // Guides from the bars only: the bars have no names, so the named phrases still give the strip.
-    expect(stripLayers(named, ['bars']).map((l) => l.id)).toEqual(['phrases'])
-    // Two named guide layers: a row each, top to bottom.
-    const both = { ...named, layers: named.layers.map((l) => (l.id === 'bars' && l.type === 'segmentation' ? { ...l, data: { ...l.data, spans: l.data.spans.map((s, k) => ({ ...s, label: String(k + 1) })) } } : l)) }
-    expect(stripLayers(both, ['bars', 'phrases']).map((l) => l.id)).toEqual(['phrases', 'bars'])
-    // One stray name doesn't make a layer named.
-    const stray = { ...doc, layers: doc.layers.map((l) => (l.id === 'phrases' && l.type === 'segmentation' ? { ...l, data: { ...l.data, spans: l.data.spans.map((s, k) => ({ ...s, label: k === 0 ? 'E' : null })) } } : l)) }
-    expect(stripLayers(stray, null)).toEqual([])
+    expect(stripLayers(named, []).map((l) => l.id)).toEqual(['phrases'])
+    // The grid gives no row unless it is a guide.
+    expect(gridBars(doc, null)).toEqual([])
   })
 })
 

@@ -586,6 +586,9 @@ export default function App() {
       // Escape can still cancel an edit without collapsing the panel).
       if (e.key === 'Escape') {
         const inField = isTypingTarget(e.target)
+        // A widget that used Esc for a step of its own (Streams putting a tool
+        // or a picked stretch away) has taken it: the selection stays.
+        if (e.defaultPrevented) return
         if (!inField) {
           if (useUIStore.getState().readingView) useUIStore.getState().setReadingView(false)
           clearSelection()

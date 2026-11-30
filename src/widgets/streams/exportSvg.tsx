@@ -6,7 +6,7 @@
  */
 import { StreamsFigure } from './figure'
 import { escapeXml } from '@/lib/xml'
-import { streamsLayout } from './theme'
+import { sectionCaption, sectionPattern, streamsLayout, STREAM_GROUP_H } from './theme'
 import type { FigurePart } from '../segmentation/exportSvg'
 import type { StrataDocument } from '@/types/strata'
 
@@ -44,10 +44,11 @@ export async function streamsFigurePart(
   if (!streams.length) return null
   let y = 0
   const rows = all
-    .filter((r) => (r.kind === 'stream' ? streams.includes(r) : streams.some((s) => s.kind === 'stream' && s.layer.data.group === r.group.id)))
+    .filter((r) => r.kind !== 'empty')
+    .filter((r) => (r.kind === 'stream' ? streams.includes(r) : r.kind === 'group' && streams.some((s) => s.kind === 'stream' && s.layer.data.group === r.group.id)))
     .map((r) => {
-      const placed = { ...r, y }
-      y += r.kind === 'group' ? 22 : 28
+      const placed = r.kind === 'group' ? { ...r, y } : { ...r, y, mid: y + (r.mid - r.y) }
+      y += r.kind === 'group' ? STREAM_GROUP_H : r.h + 2
       return placed
     })
   // Rendered inside an <svg> so React treats the gradients as SVG, then
@@ -55,12 +56,12 @@ export async function streamsFigurePart(
   const figure = renderToStaticMarkup(
     <svg>
       <g transform={`translate(${-opts.start * pps}, 0)`}>
-        <StreamsFigure rows={rows} pps={pps} idPrefix="streams-export" />
+        <StreamsFigure rows={rows} pps={pps} idPrefix="streams-export" caption={(s) => sectionCaption(doc, s)} pattern={(s) => sectionPattern(doc, s)} />
       </g>
     </svg>,
   ).replace(/^<svg>|<\/svg>$/g, '')
   const labels = rows
-    .map((r) => (r.kind === 'group' ? tab(r.group.label.toUpperCase(), r.y + 5, GROUP_COLOR, 600) : tab(r.layer.label, r.y + 1, LABEL_COLOR)))
+    .map((r) => (r.kind === 'group' ? tab(r.group.label.toUpperCase(), r.y + 5, GROUP_COLOR, 600) : tab(r.layer.label, r.mid - 6, LABEL_COLOR)))
     .join('')
   return { markup: figure + labels, height: y }
 }

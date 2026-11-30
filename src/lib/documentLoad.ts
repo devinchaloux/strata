@@ -19,6 +19,8 @@
 
 import type { StrataDocument, Layer, Span, SegmentationData, GridSegment, WidgetBlock, StreamKeyframe, StreamSpan } from '@/types/strata'
 import { normalizeKeyframes } from '@/lib/streams'
+import { sectionize } from '@/lib/streamSections'
+import { FILL_PATTERNS } from '@/lib/patterns'
 import { widgetBlocks } from '@/lib/widgets'
 import { findOverlaps } from '@/lib/spanEdit'
 import { formatTime } from '@/lib/youtube'
@@ -107,7 +109,7 @@ export function readDocument(raw: unknown): LoadResult {
   // Widgets as blocks: a list, deduplicated, with the blocks its layers need.
   // A file that never had one gets none, unless a tempo layer needs a block.
   if (Array.isArray(input.widgets) || layers.some((l) => l.type === 'tempo' || l.type === 'streams')) {
-    doc.widgets = widgetBlocks({ widgets: Array.isArray(input.widgets) ? input.widgets.filter(isObj) as unknown as WidgetBlock[] : [], layers })
+    doc.widgets = widgetBlocks({ widgets: Array.isArray(input.widgets) ? input.widgets.filter(isObj) as unknown as WidgetBlock[] : [], layers }).map(readPatterns)
   }
 
   return { doc: fillMissingSlugs(doc), notices }
@@ -308,6 +310,15 @@ function readPointMarkers(raw: unknown): StrataDocument['pointMarkers'] {
   })
 }
 
+/** A block's patterns per way of playing, keeping only those this version draws. */
+function readPatterns(w: WidgetBlock): WidgetBlock {
+  if (w.patterns === undefined) return w
+  const kept = Object.fromEntries(Object.entries(isObj(w.patterns) ? w.patterns : {}).filter(([, p]) => FILL_PATTERNS.some((x) => x.id === p)))
+  const rest = { ...w }
+  delete rest.patterns
+  return Object.keys(kept).length ? { ...rest, patterns: kept as WidgetBlock['patterns'] } : rest
+}
+
 /**
  * A stream (widgets/streams.md): its spans in time order, each with at least
  * one keyframe and values clamped to 0–1. A span without a usable time is left
@@ -331,7 +342,20 @@ function readStreamsLayer(base: Record<string, unknown>, raw: Record<string, unk
     const keyframes: StreamKeyframe[] = (Array.isArray(s.keyframes) ? s.keyframes : [])
       .filter((k): k is Record<string, unknown> => isObj(k) && isNum(k.time))
       .map((k) => ({ time: k.time as number, prominence: clamp(k.prominence, 0.5), depth: clamp(k.depth, 0.5), ...(k.ramp === true ? { ramp: true } : {}) }))
-    spans.push({ ...(s as unknown as StreamSpan), keyframes: normalizeKeyframes({ startTime: s.startTime, endTime: s.endTime, keyframes }) })
+    const span: StreamSpan = {
+      ...(s as unknown as StreamSpan),
+      // A way of playing and a role are ids or null; anything else is read as null.
+      ...('type' in s ? { type: typeof s.type === 'string' ? s.type : null } : {}),
+      ...('role' in s ? { role: typeof s.role === 'string' ? s.role : null } : {}),
+      keyframes: normalizeKeyframes({ startTime: s.startTime, endTime: s.endTime, keyframes }),
+    }
+    // A span from before sections held its changes of prominence inside it;
+    // each becomes a section of its own (docs/decisions.md, "Streams Are Made
+    // of Sections"). The first keeps the span's id, so its words stay.
+    for (const piece of sectionize(span)) {
+      if (piece.id !== span.id) spanIds.add(piece.id)
+      spans.push(piece)
+    }
   }
   spans.sort((a, b) => a.startTime - b.startTime)
   if (spans.some((s, i) => i > 0 && s.startTime < spans[i - 1].endTime - 1e-3))

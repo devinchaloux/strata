@@ -11,9 +11,11 @@ import {
   defaultGuideLayer,
   findStreamSpan,
   followMoments,
-  moveStreamSpan,
   setStreamType,
   moveStreamBefore,
+  moveStreamBeside,
+  moveSharedEdge,
+  touchingSpan,
   moveStreamToGroup,
   moveGroupBefore,
   streamGroups,
@@ -33,12 +35,9 @@ import {
   renameStreamTerm,
   searchStreamTerms,
   setStreamsBlock,
-  setValueAt,
   shade,
-  stepValueAt,
   streamTerm,
   toStep,
-  toggleRampAt,
   updateStream,
   valueAt,
 } from '@/lib/streams'
@@ -50,6 +49,7 @@ import { setSpanCommentary, stackAt } from '@/widgets/written-analysis/commentar
 import { streamsLayout, prominencePath, depthStops } from '@/widgets/streams/theme'
 import { exportFigureSvg } from '@/widgets/exportFigure'
 import { handleStreamsKey } from '@/widgets/streams/keys'
+import { moveStrand, withRamp } from '@/lib/streamSections'
 import { useDocumentStore } from '@/store/documentStore'
 import { useUIStore } from '@/store/uiStore'
 import { makeDoc, makeLayer, makeSpan } from './fixtures'
@@ -96,21 +96,6 @@ describe('a span’s sound over time', () => {
     expect(valueAt(s, 5)).toEqual({ prominence: 0.5, depth: 0.5 })
   })
 
-  it('adds a keyframe where a value is set, and steps by the count in use', () => {
-    const s: StreamSpan = { id: 's', startTime: 0, endTime: 10, keyframes: [{ time: 0, prominence: 0.5, depth: 0.5 }] }
-    const set = setValueAt(s, 6, { prominence: 1 })
-    expect(set.keyframes.map((k) => [k.time, k.prominence])).toEqual([[0, 0.5], [6, 1]])
-    const stepped = stepValueAt(s, 0, 'depth', 1, 5)
-    expect(stepped.keyframes[0].depth).toBe(0.75)
-  })
-
-  it('turns a ramp on only where there is a later keyframe', () => {
-    const s: StreamSpan = { id: 's', startTime: 0, endTime: 10, keyframes: [{ time: 0, prominence: 0, depth: 0 }] }
-    expect(toggleRampAt(s, 5)).toBeNull()
-    const two = setValueAt(s, 8, { prominence: 1 })
-    expect(toggleRampAt(two, 2)?.keyframes[0].ramp).toBe(true)
-  })
-
   it('always starts the keyframes at the span’s start', () => {
     expect(normalizeKeyframes({ startTime: 3, endTime: 9, keyframes: [{ time: 5, prominence: 1, depth: 1 }] })[0].time).toBe(3)
     expect(normalizeKeyframes({ startTime: 3, endTime: 9, keyframes: [] })).toEqual([{ time: 3, prominence: 0.5, depth: 0.5 }])
@@ -143,7 +128,8 @@ describe('moments and ends', () => {
 
   it('moves an end within its neighbours and drops keyframes past it', () => {
     const { doc, spanId } = base()
-    const withKey = { ...doc, layers: doc.layers.map((l) => (l.type === 'streams' ? { ...l, data: { ...l.data, spans: l.data.spans.map((s) => setValueAt(s, 18, { prominence: 1 })) } } : l)) }
+    // A ramp from 12 to the end, whose end keyframe sits at 20.
+    const withKey = { ...doc, layers: doc.layers.map((l) => (l.type === 'streams' ? { ...l, data: { ...l.data, spans: l.data.spans.map((s) => withRamp(s, 12)) } } : l)) }
     const moved = moveStreamEnd(withKey, spanId, 'end', 15)
     expect(span(moved, spanId).endTime).toBe(15)
     expect(span(moved, spanId).keyframes.every((k) => k.time < 15)).toBe(true)
@@ -282,15 +268,15 @@ describe('keys while Streams is being edited', () => {
     expect(useUIStore.getState().streamSpanId).toBe(spans[1].id)
   })
 
-  it('↑ raises prominence at the playhead; Shift+↓ leaves depth alone while it is set aside', () => {
+  it('1 2 3 set the selected sections’ prominence; ↑ and ↓ move between streams, not levels', () => {
     const doc = useDocumentStore.getState().document!
     const layer = doc.layers.find((l) => l.type === 'streams') as { id: string; data: { spans: StreamSpan[] } }
     const id = layer.data.spans[0].id
     useUIStore.getState().selectStream(layer.id, id)
+    handleStreamsKey(press('3'), () => 10)
+    expect(valueAt(span(useDocumentStore.getState().document!, id), 10).prominence).toBe(1)
     handleStreamsKey(press('ArrowUp'), () => 10)
-    handleStreamsKey(press('ArrowDown', { shiftKey: true }), () => 10)
-    const after = span(useDocumentStore.getState().document!, id)
-    expect(valueAt(after, 10)).toEqual({ prominence: 1, depth: 0.5 })
+    expect(valueAt(span(useDocumentStore.getState().document!, id), 10).prominence).toBe(1)
   })
 })
 
@@ -317,12 +303,13 @@ describe('attached ends follow their moment', () => {
 
   it('moves an end on a moved boundary, and stretches its keyframes', () => {
     const { doc, riser } = withPad()
-    const keyed = { ...doc, layers: doc.layers.map((l) => (l.type === 'streams' ? { ...l, data: { ...l.data, spans: l.data.spans.map((s) => (s.id === riser ? setValueAt(s, 15, { prominence: 1 }) : s)) } } : l)) }
+    const keyed = { ...doc, layers: doc.layers.map((l) => (l.type === 'streams' ? { ...l, data: { ...l.data, spans: l.data.spans.map((s) => (s.id === riser ? withRamp(s, 15) : s)) } } : l)) }
     const moved = { ...keyed, layers: keyed.layers.map((l) => (l.type === 'segmentation' ? { ...l, data: { spans: l.data.spans.map((s) => (s.id === 'p1' ? { ...s, endTime: 22 } : s.id === 'p2' ? { ...s, startTime: 22 } : s)) } } : l)) }
     const after = followMoments(keyed, moved)
     const s = span(after, riser)
     expect([s.startTime, s.endTime]).toEqual([10, 22])
-    expect(s.keyframes.map((k) => k.time)).toEqual([10, 16])
+    // A ramp from 15 to the end (20) stretches to run from 16 to 22.
+    expect(s.keyframes.map((k) => k.time)).toEqual([10, 16, 22])
   })
 
   it('leaves an end alone when another boundary still sits at the old time, or it was left short', () => {
@@ -355,15 +342,15 @@ describe('attached ends follow their moment', () => {
 })
 
 describe('moving, renaming and reordering', () => {
-  it('moves a whole span within its neighbours, keyframes along', () => {
+  it('moves a whole strand within its neighbours, its ramp along', () => {
     const { doc, layerId, spanId } = base()
     const two = addStreamSpan(doc, layerId, 30, 40)!.doc
-    const keyed = updateStreamSpan(two, spanId, (s) => setValueAt(s, 15, { prominence: 1 }))
-    const moved = moveStreamSpan(keyed, spanId, 12)
+    const keyed = updateStreamSpan(two, spanId, (s) => withRamp(s, 15))
+    const moved = moveStrand(keyed, spanId, 12)
     expect([span(moved, spanId).startTime, span(moved, spanId).endTime]).toEqual([12, 22])
-    expect(span(moved, spanId).keyframes.map((k) => k.time)).toEqual([12, 17])
-    // Stopped by the next span (30–40): a 10 s span can start at 20 at the latest.
-    expect(span(moveStreamSpan(keyed, spanId, 25), spanId).startTime).toBe(20)
+    expect(span(moved, spanId).keyframes.map((k) => k.time)).toEqual([12, 17, 22])
+    // Stopped by the next section (30–40): a 10 s strand can start at 20 at the latest.
+    expect(span(moveStrand(keyed, spanId, 25), spanId).startTime).toBe(20)
   })
 
   it('renames a stream with its type, unless the analyst named it', () => {
@@ -384,6 +371,34 @@ describe('moving, renaming and reordering', () => {
     expect(orderedStreams(joined)[0].label).toBe('Riser')
     const g2 = addGroup(pad.doc, 'Synths', '#0f766e')
     expect(streamGroups(moveGroupBefore(g2.doc, g2.groupId, g.groupId)).map((x) => x.label)).toEqual(['Synths', 'Drums'])
+  })
+
+  it('drops below a group’s last stream into the end of that group', () => {
+    const { doc } = base()
+    const g = addGroup(doc, 'Drums', '#92400e')
+    const kick = addStream(g.doc, { type: 'kick', label: 'Kick', group: g.groupId })
+    const snare = addStream(kick.doc, { type: 'snare', label: 'Snare', group: g.groupId })
+    const ordered = moveStreamBefore(snare.doc, snare.layerId, kick.layerId)
+    // Riser, ungrouped, dropped under the group's last stream (Kick).
+    const riser = orderedStreams(ordered).find((l) => l.label === 'Riser')!
+    const moved = moveStreamBeside(ordered, riser.id, kick.layerId, 'after')
+    expect(orderedStreams(moved).map((l) => [l.label, l.data.group])).toEqual([['Snare', g.groupId], ['Kick', g.groupId], ['Riser', g.groupId]])
+  })
+})
+
+describe('a shared edge', () => {
+  it('moves for both spans of a stream that touch, as a Segments boundary does', () => {
+    const { doc, layerId, spanId } = base()
+    const a = addStreamSpan(doc, layerId, 20, 30)!
+    const b = addStreamSpan(a.doc, layerId, 30, 40)!
+    expect(touchingSpan(b.doc, a.spanId, 'end')?.id).toBe(b.spanId)
+    expect(touchingSpan(b.doc, spanId, 'start')).toBeNull()
+    const later = moveSharedEdge(b.doc, a.spanId, b.spanId, 34)
+    expect([findStreamSpan(later, a.spanId)!.span.endTime, findStreamSpan(later, b.spanId)!.span.startTime]).toEqual([34, 34])
+    const earlier = moveSharedEdge(b.doc, a.spanId, b.spanId, 25)
+    expect([findStreamSpan(earlier, a.spanId)!.span.endTime, findStreamSpan(earlier, b.spanId)!.span.startTime]).toEqual([25, 25])
+    // Never past the far end of either.
+    expect(findStreamSpan(moveSharedEdge(b.doc, a.spanId, b.spanId, 99), b.spanId)!.span.startTime).toBeCloseTo(39.9)
   })
 })
 

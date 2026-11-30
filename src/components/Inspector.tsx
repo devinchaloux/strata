@@ -28,9 +28,14 @@ export function Inspector({ collapsed, onToggle }: { collapsed: boolean; onToggl
   const hasMarkerSelection = selectedMarkerId !== null
   // A stream span, while Streams is the widget being edited.
   const streamSpanId = useUIStore((s) => (s.activeWidget === 'streams' ? s.streamSpanId : null))
+  const streamCount = useUIStore((s) => (s.activeWidget === 'streams' ? s.streamSpanIds.length : 0))
+  const streamIds = useUIStore((s) => s.streamSpanIds)
+  const streamsActive = useUIStore((s) => s.activeWidget === 'streams')
   const hasSelection = count > 0 || hasMarkerSelection || !!streamSpanId
   const title = streamSpanId
-    ? 'Stream span'
+    ? streamCount > 1
+      ? `${streamCount} sections`
+      : 'Section'
     : hasMarkerSelection
     ? 'Marker'
     : count === 0
@@ -99,7 +104,7 @@ export function Inspector({ collapsed, onToggle }: { collapsed: boolean; onToggl
       {/* Contextual content — owns the scroll so it can be arbitrarily long. */}
       <div className="min-h-0 flex-1 overflow-y-auto">
         {streamSpanId ? (
-          <StreamSpanPanel key={streamSpanId} spanId={streamSpanId} />
+          <StreamSpanPanel key={streamIds.join(',')} spanIds={streamIds.length ? streamIds : [streamSpanId]} />
         ) : hasMarkerSelection ? (
           <PointMarkerPanel />
         ) : hasSelection ? (
@@ -107,7 +112,7 @@ export function Inspector({ collapsed, onToggle }: { collapsed: boolean; onToggl
         ) : (
           <div className="flex h-full items-center justify-center px-6 text-center">
             <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-muted)' }}>
-              Select a span to see and edit its details.
+              {streamsActive ? 'Select a section of a stream to see and edit it.' : 'Select a span to see and edit its details.'}
             </p>
           </div>
         )}

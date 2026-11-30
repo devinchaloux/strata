@@ -117,16 +117,18 @@ Each kind of analysis that draws on the timeline is a **widget**, shown as a blo
 
 ### Streams
 
-A **stream** (`type: "streams"`) is one strand of the sound: an instrument, an effect or a melody, on while it sounds. Its `data` names what it is (`type`, a vocabulary id such as `synth-bass`, built in or one of `vocabulary.streamTypes`), its group (`group`, or null), and its `spans` in time order, which never overlap within a stream.
+A **stream** (`type: "streams"`) is one strand of the sound: an instrument, a voice, an effect, on while it sounds. Its `data` names what plays (`type`, a vocabulary id such as `synth-bass`, built in or one of `vocabulary.streamTypes`), its group (`group`, or null), and its sections (`spans`) in time order, which never overlap within a stream. A stream is made of sections, as a Segments layer is: sections that touch are one continuous strand, and a gap between them is silence.
 
-| Part of a stream span | What it records | In the file |
+| Part of a stream section | What it records | In the file |
 | --- | --- | --- |
 | Time | Where it starts and stops, in seconds | `startTime`, `endTime` |
-| Keyframes | How it sounds at moments within it. Each has a time, a **prominence** (0 silent to 1 foreground, drawn as thickness) and a **depth** (0 wet and far to 1 dry and close, drawn as colour strength), and can ramp to the next | `keyframes` |
+| Playing | How the stream plays here: a way of playing such as `pizzicato`, `open` or `fill`, built in or one of `vocabulary.streamPlaying`, or null | `type` |
+| Role | What it does in the texture: `melody`, `countermelody`, `bass-line` and so on, built in or one of `vocabulary.streamRoles`, or null | `role` |
+| Prominence | Its level, from 0 (the lowest step) to 1 (foreground), drawn as thickness, as the first keyframe. A section that ramps has a second keyframe where the ramp starts (`ramp: true`) and a third at its end with the level it ramps to: the next touching section's, or 0 at the end of a strand. Each keyframe also has a **depth** (0 wet and far to 1 dry and close), set aside for now | `keyframes` |
 | Left short | An end the analyst kept off a nearby moment on purpose, as before a drop | `startApart`, `endApart` |
 | Label, link name, notes | As on a span: free text, the `[[slug]]` commentary links use, and a working note | `label`, `slug`, `notes` |
 
-Prominence and depth are stored from 0 to 1 whatever step count you work in (3, 5 or your own), so analyses made with different counts compare. The Streams block's entry in `widgets` keeps the optional `groups` (each a name and a colour family) and the step count (`steps`). Commentary attaches to a stream span as it does to a span.
+Prominence and depth are stored from 0 to 1 whatever step count you work in (3, 5 or your own), so analyses made with different counts compare. The Streams block's entry in `widgets` keeps the optional `groups` (each a name and a colour family), the step count (`steps`), and a fill pattern per way of playing (`patterns`, such as `{ "pizzicato": "dots" }`), which every section played that way shows. Commentary attaches to a stream section as it does to a span. A file from before sections, which held changes of prominence inside one span, opens with each change as a section of its own; nothing it sounds like changes.
 
 ## Spans
 
@@ -208,7 +210,7 @@ You can use one structure for two purposes. For a quick flag, you usually leave 
 Your types come from a vocabulary: a list of terms, each with a permanent id, a readable name, and a short explanation. When analysts use the same terms, you can compare their analyses.
 
 - Strata ships its built-in libraries with the app rather than in the file. The beta offers General, Pop/Rock, EDM, and Form letters; more libraries and packs, such as Caplin's formal functions and Sonata Theory, follow as their definitions are checked. A file refers to a built-in term by its id alone, so a file that uses a term from a library not yet offered still opens and names it.
-- You save your own terms in the file (`vocabulary`), in three lists: span types (`spanTypes`), point marker types (`pointMarkerTypes`), and modes (`modes`, for home keys beyond major, minor, and the church modes). Strata saves the form letters you make (A, A′, B″) there too.
+- You save your own terms in the file (`vocabulary`): span types (`spanTypes`), point marker types (`pointMarkerTypes`), and modes (`modes`, for home keys beyond major, minor, and the church modes). Strata saves the form letters you make (A, A′, B″) there too. Streams adds three optional lists: what plays (`streamTypes`), ways of playing (`streamPlaying`) and roles (`streamRoles`).
 - You share a set of terms with other analysts as a pack (a `.vocab.json` file). When you import one, Strata copies its terms into the file and marks them with the pack's name and version. The analysis still opens for someone who doesn't have the pack.
 - You can link a specific term to a general one as a **broader** term. A Caplin transition counts as a transition, so when you search for all transitions, you find it alongside Sonata Theory's TR zone.
 

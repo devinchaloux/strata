@@ -240,10 +240,37 @@ export interface UIState {
    */
   activeWidget: BlockType
   setActiveWidget: (type: BlockType) => void
-  /** Streams: the selected stream (row) and span. Selecting one clears Segments' selection, and back. */
+  /**
+   * Streams: the selected stream (row) and section. Selecting one clears
+   * Segments' selection, and back. `streamSpanIds` holds every selected
+   * section (shift-click adds, in any stream), `streamSpanId` the one clicked
+   * last; `streamLayerIds` every selected stream (shift-click on names), for
+   * grouping and for a stretch picked in the strip.
+   */
   streamLayerId: string | null
   streamSpanId: string | null
+  streamSpanIds: string[]
+  streamLayerIds: string[]
   selectStream: (layerId: string | null, spanId?: string | null) => void
+  /** Shift-click on a section: add it to the selection, or take it out. */
+  toggleStreamSpan: (layerId: string, spanId: string) => void
+  /** Several sections selected at once (a stretch from the strip, ← → with Shift). */
+  selectStreamSpans: (ids: string[], layerId?: string | null) => void
+  /** Shift-click on a stream's name: add it to the selected streams, or take it out. */
+  toggleStreamLayer: (layerId: string) => void
+  /**
+   * A stretch picked in the section strip over the selected streams
+   * (docs/decisions.md, "Streams Are Made of Sections"): a prominence step
+   * then paints it in each of them. Null when none is picked.
+   */
+  streamRange: { from: number; to: number; label: string } | null
+  setStreamRange: (range: { from: number; to: number; label: string } | null) => void
+  /** The right-click menu asking the Inspector to open a section's picker. */
+  streamPickerRequest: 'playing' | 'role' | null
+  setStreamPickerRequest: (which: 'playing' | 'role' | null) => void
+  /** A modal dialog is open: the corner video moves to the window's corner, so the dialog can sit in the middle. */
+  dialogOpen: boolean
+  setDialogOpen: (open: boolean) => void
   /** Streams: where B started a span that a second B will end; null when none is open. */
   streamPendingStart: number | null
   setStreamPendingStart: (t: number | null) => void
@@ -258,13 +285,15 @@ export interface UIState {
   setStreamGuideLayerIds: (ids: string[] | null) => void
   /**
    * Streams' paint mode (docs/decisions.md, "Streams From the Sections"):
-   * 'spans' fills or clears the cell between two guide lines in the chosen
-   * stream; 'value' sets prominence to `streamPaintStep` for a cell inside a
+   * 'value' paints prominence `streamPaintStep` over the cells dragged across;
+   * 'split' cuts a section at the guide line clicked. (Switching streams on
+   * and off by cell needs no tool: it is what a click or drag in the rows
+   * does, docs/decisions.md, "Streams Start as a Grid".) For a cell inside a
    * span; 'split' cuts a span at the guide line nearest a click; null is off.
    */
-  streamPaint: 'spans' | 'value' | 'split' | null
+  streamPaint: 'value' | 'split' | null
   streamPaintStep: number
-  setStreamPaint: (mode: 'spans' | 'value' | 'split' | null, step?: number) => void
+  setStreamPaint: (mode: 'value' | 'split' | null, step?: number) => void
   /** Whether the beat grid's lines and the ruler's bar numbers show. Hiding keeps the grid and its snapping. Remembered in the browser. */
   gridShown: boolean
   setGridShown: (shown: boolean) => void
@@ -443,7 +472,7 @@ function readCopyFields(): CopyField[] {
 
 const NO_PICKER_REQUEST = { typePickerPending: false, fillPickerPending: false, copyPickerPending: false }
 // Selecting in Segments makes it the widget being edited, and lets go of Streams' span.
-const SEGMENTS_ACTIVE = { activeWidget: 'segmentation' as BlockType, streamSpanId: null, streamPendingStart: null }
+const SEGMENTS_ACTIVE = { activeWidget: 'segmentation' as BlockType, streamSpanId: null, streamSpanIds: [] as string[], streamLayerIds: [] as string[], streamRange: null, streamPendingStart: null }
 
 const useUIStore = create<UIState>()((set, get) => ({
   currentTime: 0,
@@ -481,6 +510,11 @@ const useUIStore = create<UIState>()((set, get) => ({
   activeWidget: 'segmentation',
   streamLayerId: null,
   streamSpanId: null,
+  streamSpanIds: [],
+  streamLayerIds: [],
+  streamRange: null,
+  streamPickerRequest: null,
+  dialogOpen: false,
   streamPendingStart: null,
   streamGuides: readPreference(STREAM_GUIDES_KEY) !== 'false',
   streamGuideLayerIds: null,
@@ -560,7 +594,7 @@ const useUIStore = create<UIState>()((set, get) => ({
       ...(ids.length ? SEGMENTS_ACTIVE : {}),
     }),
   clearSelection: () =>
-    set({ selectedSpanIds: [], selectionAnchorId: null, selectedPointMarkerId: null, streamSpanId: null, ...NO_PICKER_REQUEST }),
+    set({ selectedSpanIds: [], selectionAnchorId: null, selectedPointMarkerId: null, streamSpanId: null, streamSpanIds: [], streamLayerIds: [], ...NO_PICKER_REQUEST }),
   hoverSpan: (id) => set({ hoveredSpanId: id }),
   setActiveLayer: (id) => set({ activeLayerId: id }),
 
@@ -634,13 +668,52 @@ const useUIStore = create<UIState>()((set, get) => ({
     set({
       streamLayerId,
       streamSpanId: spanId,
+      streamSpanIds: spanId ? [spanId] : [],
+      streamLayerIds: streamLayerId ? [streamLayerId] : [],
+      streamRange: null,
       activeWidget: 'streams',
       selectedSpanIds: [],
       selectionAnchorId: null,
       selectedPointMarkerId: null,
       ...NO_PICKER_REQUEST,
     }),
+  toggleStreamSpan: (layerId, spanId) =>
+    set((s) => {
+      const has = s.streamSpanIds.includes(spanId)
+      const ids = has ? s.streamSpanIds.filter((x) => x !== spanId) : [...s.streamSpanIds, spanId]
+      return {
+        streamLayerId: layerId,
+        streamSpanId: has ? (ids[ids.length - 1] ?? null) : spanId,
+        streamSpanIds: ids,
+        streamLayerIds: s.streamLayerIds.includes(layerId) ? s.streamLayerIds : [...s.streamLayerIds, layerId],
+        activeWidget: 'streams',
+        selectedSpanIds: [],
+        selectionAnchorId: null,
+        selectedPointMarkerId: null,
+        ...NO_PICKER_REQUEST,
+      }
+    }),
+  selectStreamSpans: (ids, layerId) =>
+    set((s) => ({
+      streamLayerId: layerId === undefined ? s.streamLayerId : layerId,
+      streamSpanId: ids[ids.length - 1] ?? null,
+      streamSpanIds: ids,
+      activeWidget: 'streams',
+      selectedSpanIds: [],
+      selectionAnchorId: null,
+      selectedPointMarkerId: null,
+      ...NO_PICKER_REQUEST,
+    })),
+  toggleStreamLayer: (layerId) =>
+    set((s) => {
+      const has = s.streamLayerIds.includes(layerId)
+      const ids = has ? s.streamLayerIds.filter((x) => x !== layerId) : [...s.streamLayerIds, layerId]
+      return { streamLayerIds: ids, streamLayerId: has ? (ids[ids.length - 1] ?? null) : layerId, streamSpanId: null, streamSpanIds: [], activeWidget: 'streams', selectedSpanIds: [], selectionAnchorId: null, selectedPointMarkerId: null }
+    }),
   setStreamPendingStart: (streamPendingStart) => set({ streamPendingStart }),
+  setStreamRange: (streamRange) => set({ streamRange }),
+  setStreamPickerRequest: (streamPickerRequest) => set({ streamPickerRequest }),
+  setDialogOpen: (dialogOpen) => set({ dialogOpen }),
   setStreamGuides: (streamGuides) => {
     writePreference(STREAM_GUIDES_KEY, String(streamGuides))
     set({ streamGuides })
