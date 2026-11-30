@@ -45,7 +45,7 @@ function gridChoice(doc: StrataDocument, ids: string[] | null): 'bars' | 'beats'
  * The layers the guides come from: the chosen ones that still have spans, in
  * display order. Never chosen (null), or every chosen one gone, the default:
  * the layer nearest phrase length. Chosen as none (an empty list), none
- * (docs/decisions.md, "Streams: One Stretch per Value").
+ * (docs/decisions.md, "Streams Are Made of Sections").
  */
 export function guideLayers(doc: StrataDocument, ids: string[] | null): Layer[] {
   if (ids && ids.length === 0) return []
@@ -106,31 +106,33 @@ export function cellsBetween(lines: number[], a: number, b: number, duration: nu
 }
 
 /**
- * The layers whose section names run along the top of Streams while it is
- * being edited, one row each (docs/decisions.md, "Streams UI Pass"): every
- * guide layer with names on at least half its spans, top to bottom as
- * Segments shows them; else the coarsest such Segments layer that isn't the
- * bar layer; else none.
+ * The layers whose sections run along the top of Streams while it is being
+ * edited, one clickable row each (docs/decisions.md, "Streams Are Made of
+ * Sections"): every guide layer, named or not, top to bottom as Segments
+ * shows them. With no guide layer (none chosen, or only the grid), the
+ * coarsest Segments layer with names on most of its spans that isn't the bar
+ * layer, so the strip still says where you are; else none.
  */
 export function stripLayers(doc: StrataDocument, guideIds: string[] | null): Layer[] {
+  const fromGuides = guideLayers(doc, guideIds)
+  if (fromGuides.length) return fromGuides
   // Named means most of it is: a layer with one stray label would leave its row nearly empty.
   const named = (l: Layer) => {
     const spans = segmentSpans(l)
     return spans.length > 0 && spans.filter((s) => (s.label ?? '').trim()).length * 2 >= spans.length
   }
-  const fromGuides = guideLayers(doc, guideIds).filter(named)
-  if (fromGuides.length) return fromGuides
   const coarsest = doc.layers.filter((l) => l.type === 'segmentation' && l.role !== 'bars' && named(l)).sort((a, b) => segmentSpans(a).length - segmentSpans(b).length)[0]
   return coarsest ? [coarsest] : []
 }
 
-// ── Painting spans ──
-
-/** A span that carries the analyst's words: a label, an annotation, or commentary anchored to it. Painting never merges one away. */
-function hasWords(doc: StrataDocument, span: StreamSpan): boolean {
-  if (span.label || span.annotation) return true
-  return doc.layers.some((l) => l.type === 'written-analysis' && l.data.blocks.some((b) => 'spanId' in b.anchor && b.anchor.spanId === span.id))
+/** The beat grid's bars, numbered, when the grid is a guide: the strip's row for it. */
+export function gridBars(doc: StrataDocument, ids: string[] | null): Array<{ from: number; to: number; bar: number }> {
+  if (!gridChoice(doc, ids)) return []
+  const lines = gridLines(sortedSegments(doc.beatGrid), doc.duration, 0, doc.duration, Infinity).filter((g) => g.bar !== null)
+  return lines.map((g, i) => ({ from: g.time, to: lines[i + 1]?.time ?? doc.duration, bar: g.bar! }))
 }
+
+// ── Painting spans ──
 
 function setSpans(doc: StrataDocument, layerId: string, spans: StreamSpan[]): StrataDocument {
   return {
@@ -162,60 +164,51 @@ function trimmed(span: StreamSpan, a: number, b: number, id = span.id): StreamSp
 }
 
 /**
- * A stream with [from, to] filled: one span over the stretch, joining the
- * spans it overlaps or touches, unless one carries the analyst's words, which
- * the fill then stops against. A new stretch starts at the middle step; one
- * joined to a span takes that span's sound.
+ * A stream with [from, to] filled (docs/decisions.md, "Streams Are Made of
+ * Sections"): every silent stretch inside it becomes sound. A new stretch
+ * continues the section it touches, at its level, way of playing and role
+ * (the one before it, else the one after); with nothing to continue, it
+ * starts at the middle step. It then joins that section, unless it carries a
+ * ramp. Sections already there are untouched.
  */
 export function fillStream(doc: StrataDocument, layerId: string, from: number, to: number, steps = DEFAULT_STEPS): StrataDocument {
   const layer = streamLayers(doc).find((l) => l.id === layerId)
   if (!layer || to - from < 0.05) return doc
-  const spans = layer.data.spans
-  const touching = spans.filter((s) => s.startTime <= to + EPS && s.endTime >= from - EPS)
-  const kept = touching.filter((s) => hasWords(doc, s))
-  const joined = touching.filter((s) => !hasWords(doc, s))
-  // The fill stops against a span with words: what's left of [from, to] around them.
-  let a = from
-  let b = to
-  for (const s of kept) {
-    if (s.startTime <= a + EPS && s.endTime > a) a = s.endTime
-    if (s.endTime >= b - EPS && s.startTime < b) b = s.startTime
-  }
-  const rest = spans.filter((s) => !joined.includes(s))
-  // Fill only what no span with words covers inside the stretch.
+  const sorted = [...layer.data.spans].sort((a, b) => a.startTime - b.startTime)
   const gaps: Array<[number, number]> = []
-  let cursor = a
-  for (const s of kept.filter((k) => k.startTime < b && k.endTime > a).sort((x, y) => x.startTime - y.startTime)) {
+  let cursor = from
+  for (const s of sorted) {
+    if (s.endTime <= from + EPS || s.startTime >= to - EPS) continue
     if (s.startTime > cursor + EPS) gaps.push([cursor, s.startTime])
     cursor = Math.max(cursor, s.endTime)
   }
-  if (b > cursor + EPS) gaps.push([cursor, b])
-  const out: StreamSpan[] = [...rest]
-  const used = new Set<string>()
+  if (to > cursor + EPS) gaps.push([cursor, to])
   const mid = fromStep(Math.floor((steps - 1) / 2), steps)
-  for (const [ga, gb] of gaps) {
-    if (gb - ga < 0.05) continue
-    const parts = joined.filter((s) => s.startTime <= gb + EPS && s.endTime >= ga - EPS).sort((x, y) => x.startTime - y.startTime)
-    if (!parts.length) {
-      out.push({ id: newId(), startTime: ga, endTime: gb, type: null, label: null, keyframes: [{ time: ga, prominence: mid, depth: mid }] })
-      continue
-    }
-    parts.forEach((p) => used.add(p.id))
-    const first = parts[0]
-    const last = parts[parts.length - 1]
-    const start = Math.min(ga, first.startTime)
-    const end = Math.max(gb, last.endTime)
-    out.push({
-      ...first,
-      startTime: start,
-      endTime: end,
-      keyframes: parts.flatMap((p) => normalizeKeyframes(p)),
-      startApart: start < first.startTime - EPS ? false : first.startApart,
-      endApart: end > last.endTime + EPS ? false : last.endApart,
-    })
+  const added: StreamSpan[] = []
+  for (const [a, b] of gaps) {
+    if (b - a < 0.05) continue
+    const before = sorted.find((s) => Math.abs(s.endTime - a) <= EPS)
+    const after = sorted.find((s) => Math.abs(s.startTime - b) <= EPS)
+    const like = before ?? after
+    const level = like ? (before ? valueAt(before, before.endTime).prominence : normalizeKeyframes(after!)[0].prominence) : mid
+    added.push({ id: newId(), startTime: a, endTime: b, type: like?.type ?? null, role: like?.role ?? null, label: null, keyframes: [{ time: a, prominence: level, depth: level }] })
   }
-  // A span that touched the stretch but no gap of it (it meets a span with words there) stays as it was.
-  for (const s of joined) if (!used.has(s.id)) out.push(s)
+  if (!added.length) return doc
+  // A new stretch joins the section it continues: an earlier one runs on into
+  // it (unless that one ramps, since its ramp would then end elsewhere); a
+  // later one starts earlier, its ramp staying where it was. Either way the
+  // old section keeps its id, so its words stay with it.
+  const isNew = (x: StreamSpan) => added.includes(x)
+  const sameSound = (x: StreamSpan, y: StreamSpan) =>
+    (x.type ?? null) === (y.type ?? null) && (x.role ?? null) === (y.role ?? null) && Math.abs(normalizeKeyframes(x)[0].prominence - normalizeKeyframes(y)[0].prominence) < 1e-6
+  const out: StreamSpan[] = []
+  for (const s of [...sorted, ...added].sort((x, y) => x.startTime - y.startTime)) {
+    const last = out[out.length - 1]
+    const touching = last && Math.abs(last.endTime - s.startTime) <= EPS && sameSound(last, s)
+    if (touching && isNew(s) && !normalizeKeyframes(last).some((k) => k.ramp)) out[out.length - 1] = { ...last, endTime: s.endTime }
+    else if (touching && isNew(last) && !isNew(s)) out[out.length - 1] = { ...s, startTime: last.startTime, startApart: undefined }
+    else out.push(s)
+  }
   return setSpans(doc, layerId, out)
 }
 
@@ -247,38 +240,6 @@ export function isCovered(doc: StrataDocument, layerId: string, from: number, to
   return false
 }
 
-// ── Painting a value ──
-
-/**
- * The span with prominence (or depth) set for exactly [a, b]: a keyframe at
- * `a` with the value, one at `b` giving back what was there, and none between.
- * The stretch is clamped to the span; a ramp into `a` stays a ramp.
- */
-export function setValueBetween(span: StreamSpan, a: number, b: number, patch: Partial<Pick<StreamKeyframe, 'prominence' | 'depth'>>): StreamSpan {
-  const start = Math.max(span.startTime, a)
-  const end = Math.min(span.endTime, b)
-  if (end - start < 0.05) return span
-  const ks = normalizeKeyframes(span)
-  const atStart = { ...valueAt(span, start) }
-  const atEnd = { ...valueAt(span, end) }
-  const before = ks.filter((k) => k.time < start - EPS)
-  const after = ks.filter((k) => k.time > end + EPS)
-  const onEnd = ks.find((k) => Math.abs(k.time - end) <= EPS)
-  const next: StreamKeyframe[] = [...before, { time: start, ...atStart, ...patch }]
-  if (end < span.endTime - EPS) next.push(onEnd ?? { time: end, ...atEnd })
-  next.push(...after)
-  return { ...span, keyframes: next }
-}
-
-/**
- * The span at one value from end to end: every change of prominence (or
- * depth) inside it gone, and the other value kept as it was at the start.
- * For setting a whole stretch at once rather than cell by cell.
- */
-export function setValueWhole(span: StreamSpan, patch: Partial<Pick<StreamKeyframe, 'prominence' | 'depth'>>): StreamSpan {
-  return { ...span, keyframes: [{ time: span.startTime, ...valueAt(span, span.startTime), ...patch }] }
-}
-
 // ── Splitting ──
 
 /**
@@ -296,7 +257,8 @@ export function splitStreamSpan(doc: StrataDocument, spanId: string, times: numb
     const pieces: StreamSpan[] = []
     for (let i = 0; i < edges.length - 1; i++) {
       const piece = trimmed(span, edges[i], edges[i + 1], i === 0 ? span.id : newId())
-      pieces.push(i === 0 ? piece : { ...piece, label: null, slug: undefined, annotation: undefined })
+      // Later pieces keep how the stream plays (its way of playing and role), not the words.
+      pieces.push(i === 0 ? piece : { ...piece, label: null, slug: undefined, annotation: undefined, notes: undefined })
     }
     const spans = [...layer.data.spans.filter((s) => s.id !== spanId), ...pieces]
     return { doc: setSpans(doc, layer.id, spans), pieces: pieces.length }

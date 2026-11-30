@@ -4,7 +4,7 @@
  * opening a new row, undo, and the warning before removing the block.
  */
 import { test, expect, type Page } from '@playwright/test'
-import { addStreamsWith, drag, inspectedRange, openDemo, rowY } from './helpers'
+import { addStream, addStreamsWith, drag, inspectedRange, openDemo, rowY } from './helpers'
 
 test.beforeEach(async ({ page }) => {
   await openDemo(page)
@@ -27,7 +27,7 @@ test('a span drawn over another goes on a new row of the same stream', async ({ 
   await drag(page, 400, 560, await rowY(page, 'Kick'))
   // Drawn from empty space before the first span, across it.
   const y = await rowY(page, 'Kick')
-  const span = await page.locator('svg rect[style*="cursor: pointer"]').filter({ visible: true }).evaluateAll((rects, rowMid) => {
+  const span = await page.locator('svg rect[data-section-body]').filter({ visible: true }).evaluateAll((rects, rowMid) => {
     const hit = rects.map((r) => r.getBoundingClientRect()).find((b) => b.top < rowMid && b.bottom > rowMid)
     return hit ? { left: hit.left, right: hit.right } : null
   }, y)
@@ -73,7 +73,7 @@ test('Fill sections fills a stream section by section, landing on the guide line
 
 /** The left and right edges of the stream span in a row, from its body's hit area. */
 async function spanEdges(page: Page, y: number): Promise<[number, number]> {
-  const edges = await page.locator('svg rect[style*="cursor: pointer"]').evaluateAll((rects, rowMid) => {
+  const edges = await page.locator('svg rect[data-section-body]').evaluateAll((rects, rowMid) => {
     const hit = rects.map((r) => r.getBoundingClientRect()).find((b) => b.top < rowMid && b.bottom > rowMid && b.width > 3)
     return hit ? [hit.left, hit.right] : null
   }, y)
@@ -124,7 +124,7 @@ test('Split at a guide line I click cuts the span at the line nearest the click'
   await page.getByRole('button', { name: /^Split/ }).click()
   await page.getByRole('menuitem', { name: /At a guide line I click/ }).click()
   // Measure only once split mode is on and the side panel has settled the timeline.
-  await expect(page.getByText(/to split it at the nearest guide line/)).toBeVisible()
+  await expect(page.getByText(/Splitting at a guide line/)).toBeVisible()
   await page.waitForTimeout(300)
   const y2 = await rowY(page, 'Kick')
   const [left, right] = await spanEdges(page, y2)
@@ -135,7 +135,7 @@ test('Split at a guide line I click cuts the span at the line nearest the click'
   await expect(page.locator('[data-split-target]')).toHaveCount(1)
   await page.mouse.click(inside[0] + 3, y2)
   await expect(page.getByText(/^Split at /)).toBeVisible()
-  const pieces = await page.locator('svg rect[style*="cursor: pointer"]').evaluateAll((rects, rowMid) => rects.map((r) => r.getBoundingClientRect()).filter((b) => b.top < rowMid && b.bottom > rowMid && b.width > 3).length, y2)
+  const pieces = await page.locator('svg rect[data-section-body]').evaluateAll((rects, rowMid) => rects.map((r) => r.getBoundingClientRect()).filter((b) => b.top < rowMid && b.bottom > rowMid && b.width > 3).length, y2)
   expect(pieces).toBe(2)
 })
 
@@ -149,7 +149,7 @@ test('the edge two touching pieces share drags for both, as a Segments boundary 
   await page.waitForTimeout(300)
   const y = await rowY(page, 'Kick')
   const bodies = () =>
-    page.locator('svg rect[style*="cursor: pointer"]').evaluateAll(
+    page.locator('svg rect[data-section-body]').evaluateAll(
       (rects, rowMid) => rects.map((r) => r.getBoundingClientRect()).filter((b) => b.top < rowMid && b.bottom > rowMid && b.width > 3).map((b) => [b.left, b.right]).sort((a, b) => a[0] - b[0]),
       y,
     )
@@ -169,4 +169,91 @@ test('the edge two touching pieces share drags for both, as a Segments boundary 
   await page.keyboard.up('Alt')
   const apart = await bodies()
   expect(apart[1][0] - apart[0][1]).toBeGreaterThan(10)
+})
+
+/** The left and right edges of every section in a row, left to right. */
+async function sections(page: Page, name: string): Promise<Array<[number, number]>> {
+  const y = await rowY(page, name)
+  return page.locator('svg rect[data-section-body]').evaluateAll(
+    (rects, rowMid) => rects.map((r) => r.getBoundingClientRect()).filter((b) => b.top < rowMid && b.bottom > rowMid && b.width > 3).map((b) => [b.left, b.right] as [number, number]).sort((a, b) => a[0] - b[0]),
+    y,
+  )
+}
+
+test('Shift-click selects sections in two streams, and the Inspector sets both', async ({ page }) => {
+  await addStream(page, 'Snare')
+  await page.getByRole('button', { name: 'Fill sections' }).click()
+  for (const n of ['Kick', 'Snare']) await drag(page, 420, 700, await rowY(page, n))
+  await page.keyboard.press('Escape')
+  await page.mouse.click(500, await rowY(page, 'Kick'))
+  // mouse.click takes no modifiers: hold Shift on the keyboard.
+  await page.keyboard.down('Shift')
+  await page.mouse.click(500, await rowY(page, 'Snare'))
+  await page.keyboard.up('Shift')
+  await expect(page.getByText('2 sections', { exact: true })).toBeVisible()
+  await page.getByRole('group', { name: 'Prominence', exact: true }).getByRole('button', { name: 'Foreground' }).click()
+  // Both strands are now the thickest: 20 px tall.
+  for (const n of ['Kick', 'Snare']) {
+    const h = await page.locator('[data-section] polygon').evaluateAll((ps, rowMid) => ps.map((p) => p.getBoundingClientRect()).filter((b) => b.top < rowMid && b.bottom > rowMid).map((b) => b.height), await rowY(page, n))
+    expect(Math.max(...h)).toBeGreaterThan(18)
+  }
+})
+
+test('a stretch picked in the strip, then a number, sets the selected streams there', async ({ page }) => {
+  await page.getByRole('button', { name: 'Fill sections' }).click()
+  await drag(page, 300, 900, await rowY(page, 'Kick'))
+  await page.keyboard.press('Escape')
+  const before = (await sections(page, 'Kick')).length
+  await page.locator('[data-stream-row]').filter({ hasText: 'Kick' }).getByRole('button').first().click()
+  await page.locator('[data-strip-cell]').nth(4).click({ modifiers: ['Shift'] })
+  await expect(page.locator('[data-in-hand]')).toContainText('in 1 stream')
+  await page.keyboard.press('3')
+  await expect(page.getByText(/^Foreground in /)).toBeVisible()
+  // Cut where the stretch begins and ends: more sections than before.
+  expect((await sections(page, 'Kick')).length).toBeGreaterThan(before)
+})
+
+test('Split at every guide line, then ⌘J merges the pieces back', async ({ page }) => {
+  await page.getByRole('button', { name: 'Fill sections' }).click()
+  await drag(page, 300, 900, await rowY(page, 'Kick'))
+  await page.keyboard.press('Escape')
+  const [[l, r]] = await sections(page, 'Kick')
+  await page.mouse.click((l + r) / 2, await rowY(page, 'Kick'))
+  const n0 = (await sections(page, 'Kick')).length
+  await page.getByRole('button', { name: /^Split/ }).click()
+  const at = page.getByRole('menuitem', { name: /At every guide line/ })
+  await at.click()
+  const n1 = (await sections(page, 'Kick')).length
+  expect(n1).toBeGreaterThan(n0)
+  // Select them all along the stream, then merge.
+  const all = await sections(page, 'Kick')
+  await page.mouse.click((all[0][0] + all[0][1]) / 2, await rowY(page, 'Kick'))
+  // The Inspector opened and the timeline narrowed: measure again.
+  const now = await sections(page, 'Kick')
+  await page.keyboard.down('Shift')
+  await page.mouse.click((now[now.length - 1][0] + now[now.length - 1][1]) / 2, await rowY(page, 'Kick'))
+  await page.keyboard.up('Shift')
+  await page.keyboard.press('Control+j')
+  await expect(page.getByText(/^Merged \d+ sections/)).toBeVisible()
+  expect((await sections(page, 'Kick')).length).toBe(n0)
+})
+
+test('Shift-click stream names and ⌘G puts them in a group', async ({ page }) => {
+  await addStream(page, 'Snare')
+  await page.locator('[data-stream-row]').filter({ hasText: 'Kick' }).getByRole('button').first().click()
+  await page.locator('[data-stream-row]').filter({ hasText: 'Snare' }).getByRole('button').first().click({ modifiers: ['Shift'] })
+  await expect(page.getByRole('button', { name: 'Group 2' })).toBeVisible()
+  await page.keyboard.press('Control+g')
+  // Both are drums, so the group takes the family's name.
+  await expect(page.locator('[data-group-row]')).toContainText('Drums')
+})
+
+test('right-click on a section offers Segments’ menu, and its prominence', async ({ page }) => {
+  await drag(page, 400, 560, await rowY(page, 'Kick'))
+  // Drawing selects it, and the Inspector narrows the timeline: find it again.
+  const [[l, r]] = await sections(page, 'Kick')
+  await page.mouse.click((l + r) / 2, await rowY(page, 'Kick'), { button: 'right' })
+  await expect(page.getByRole('menuitem', { name: /Split at the playhead/ })).toBeVisible()
+  await page.getByRole('menuitem', { name: /^Background/ }).click()
+  await expect(page.getByRole('group', { name: 'Prominence', exact: true }).getByRole('button', { name: 'Background' })).toHaveAttribute('aria-pressed', 'true')
 })

@@ -265,7 +265,17 @@
         "streamTypes": {
           "type": "array",
           "items": { "$ref": "#/$defs/VocabTerm" },
-          "description": "The file's own stream names (a Streams row's or span's type), beyond the built-in list shipped in code. Optional."
+          "description": "The file's own names for what a stream is (a stream's type), beyond the built-in list shipped in code. Optional."
+        },
+        "streamPlaying": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/VocabTerm" },
+          "description": "The file's own ways of playing (a stream section's type, such as pizzicato or open), beyond the built-in list shipped in code. Optional."
+        },
+        "streamRoles": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/VocabTerm" },
+          "description": "The file's own texture roles (a stream section's role, such as countermelody), beyond the built-in list shipped in code. Optional."
         }
       }
     },
@@ -489,6 +499,11 @@
             "prominence": { "type": "integer", "minimum": 2, "maximum": 11 },
             "depth": { "type": "integer", "minimum": 2, "maximum": 11 }
           }
+        },
+        "patterns": {
+          "type": "object",
+          "description": "Streams only: a fill pattern per way of playing (a section type's id), so every section played that way shows it. Absent = no patterns.",
+          "additionalProperties": { "type": "string", "enum": ["hatch", "cross", "dots", "lines"] }
         }
       }
     },
@@ -517,7 +532,8 @@
         "id": { "type": "string" },
         "startTime": { "type": "number", "minimum": 0 },
         "endTime": { "type": "number", "minimum": 0 },
-        "type": { "type": ["string", "null"], "description": "A refinement of the stream's type for this stretch (snare-roll in a Snare stream), or null." },
+        "type": { "type": ["string", "null"], "description": "How the stream plays in this section: a vocabulary id for a way of playing (pizzicato, open, fill), built in or one of vocabulary.streamPlaying, or null." },
+        "role": { "type": ["string", "null"], "description": "The section's texture role: a vocabulary id (melody, countermelody, bass-line), built in or one of vocabulary.streamRoles, or null." },
         "label": { "type": ["string", "null"] },
         "slug": { "type": ["string", "null"], "description": "Reference name for commentary links ([[slug]]), in one namespace with Span.slug and PointMarker.slug." },
         "annotation": { "type": ["string", "null"] },

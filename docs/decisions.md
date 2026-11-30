@@ -53,11 +53,16 @@ aren't part of this repository.
 - [Streams is built (format `type: "streams"`): depth is heard distance, both values take 3, 5 or custom steps, the guides start near phrase length, and stream spans take commentary.](#streams-built-2026-11-29)
 - [A stream end on a Segments boundary moves with it, in the same undo step, unless another boundary stays there or the end was left short.](#attached-stream-ends-follow-2026-11-29)
 - [Removing a widget or a stream that holds spans asks first, in a warning that counts what goes; commentary on removed spans stays on its stretch of time.](#a-warning-before-removing-analysis-2026-11-29)
-- [A stream span moves whole by dragging it; a stream's type changes from its ⋯; names drag to reorder streams and groups.](#streams-moving-retyping-and-reordering-2026-11-29)
-- [Streams set up from the sections: with Guides on, ends snap to the guide lines (from one or more Segments layers) and other streams' ends; Paint fills or clears a stream cell by cell and sets prominence for a cell; Split cuts at the playhead or the guides. Depth is set aside: no control offers it and streams draw at full strength, the data and drawing kept behind one switch.](#streams-from-the-sections-2026-11-29)
-- [Streams' tool row is + Stream, Fill sections, the prominence steps as a brush, Split ▾ and a Guides chip; section names run along the top while editing; a new Streams block goes under Segments; the span panel shows Ends only when an end is near a line and folds Notes.](#streams-ui-pass-2026-11-30)
-- [Streams snaps for real (the snap had never moved a time); the beat grid's bars or beats can be a guide; Split ▾ › At a guide line I click cuts a span at the line you pick; while painting, a span's end dots still drag; a click on a section name in the strip goes to its start.](#streams-snapping-the-grid-and-splitting-where-you-click-2026-11-30)
-- [A stretch at one value is one stretch: a keyframe holding the value already held is dropped. Whole span sets a span's prominence in one click; a shared edge between two pieces of a stream drags for both (Alt: one alone); a stream dropped below a group's last stream joins it; Guides can be none; + Stream is a two-column browser.](#streams-one-stretch-per-value-2026-11-30)
+- [A stream's type changes from its ⋯ (its name follows unless the analyst named it).](#streams-moving-retyping-and-reordering-2026-11-29)
+- [Streams set up from the sections: with Guides on, ends snap to the guide lines and other streams' ends; Fill sections fills or clears a stream cell by cell; Split cuts at the playhead or the guides. Depth is set aside: no control offers it and streams draw at full strength, the data and drawing kept behind one switch.](#streams-from-the-sections-2026-11-29)
+- [A new Streams block goes under Segments; the Inspector shows Ends only for an end near a line or left short, and folds Notes.](#streams-ui-pass-2026-11-30)
+- [Streams snaps for real (the snap had never moved a time); the beat grid's bars or beats can be a guide; Split ▾ › At a guide line I click cuts a section at the line you pick; while a tool is on, edges still drag.](#streams-snapping-the-grid-and-splitting-where-you-click-2026-11-30)
+- [A stream is made of sections, as a Segments layer is: each has one prominence, a way of playing (`type`) and a role (`role`), and touching sections draw as one strand; a ramp starts where the analyst picks and runs into what follows. Files from before open cut into sections.](#streams-are-made-of-sections-2026-11-30)
+- [Streams works as Segments does where they do the same thing: click, Shift- and ⌘-click, double-click, ← → ↑ ↓, B and Shift+B, ⌘J, right-click, a shared edge dragging for both, and an Inspector that sets several sections at once.](#streams-are-made-of-sections-2026-11-30)
+- [Streams has three lists of names (what plays, ways of playing, roles), each with the file's own; terms are relabelled by id, never removed from files; a way of playing can carry a fill pattern.](#streams-are-made-of-sections-2026-11-30)
+- [Prominence steps are named (Background, Middle, Foreground) wherever they show; 1 2 3 set them; Shift-click in the section strip picks a stretch for the selected streams.](#streams-are-made-of-sections-2026-11-30)
+- [Streams' tool row is + Stream, Fill sections, the prominence steps, Split ▾, Group, a chip naming the tool in hand, and the Guides chip (which can choose none); each tool has its own pointer, and Esc puts it away.](#streams-are-made-of-sections-2026-11-30)
+- [Streams are grouped by Shift-clicking names and pressing Group (⌘G), or Group by family; names rename on a double-click; a grip drags a stream above or below another, or into a group.](#streams-are-made-of-sections-2026-11-30)
 - [The JSON Schema is the published contract; `src/types/strata.ts` mirrors it, and a test checks what the app writes against it.](decisions-archive.md#file-format-integrity-round-2-2026-09-27)
 - [Every document enters through one reader, which refuses what it can't interpret, names where, and keeps layers it can't draw.](decisions-archive.md#trust-and-format-integrity-round-1-2026-09-27)
 - [Saved files record the app version that wrote them.](decisions-archive.md#file-format-integrity-round-2-2026-09-27)
@@ -162,7 +167,7 @@ aren't part of this repository.
 - [A YouTube link is pasted in any shape and stored in one form.](decisions-archive.md#source-linking-2026-07-02)
 - [Relinking the same media keeps its offset; new media resets it.](decisions-archive.md#source-linking-2026-07-02)
 - [Nothing is ever drawn over the YouTube player; dialogs and menus move clear of it.](decisions-archive.md#menus-keep-clear-of-the-player-2026-10-02)
-- [A dialog sits as near the middle of the window as it can while clear of the player, beside it rather than under it when it fits there.](#dialogs-sit-near-the-middle-2026-11-30)
+- [While a dialog is open, the corner video moves to the window's own top-right corner, and the dialog sits as near the middle as it can while clear of it.](#dialogs-sit-near-the-middle-2026-11-30)
 - [The player is never hidden or under 200×200: it sits docked below the fold or as the corner mini player, which is where it starts.](decisions-archive.md#quick-setup-from-the-tempo-a-plainer-grid-menu-and-quick-pick-2026-10-24)
 
 **Point markers and keys**
@@ -303,7 +308,7 @@ By area, in the order the entries were made:
 
 **Layers:** [Phase 2 Implementation (Layer Management — 2.4 part 1)](decisions-archive.md#phase-2-implementation-layer-management--24-part-1) · [Phase 2 Implementation (Layer Management — 2.4 part 2)](decisions-archive.md#phase-2-implementation-layer-management--24-part-2) · [Color Picker & Layer Defaults (Phase 2.x, 2026-06-30)](decisions-archive.md#color-picker--layer-defaults-phase-2x-2026-06-30) · [Layer Text Size (2026-09-27)](decisions-archive.md#layer-text-size-2026-09-27) · [Levels, Not Layers, in the Interface (2026-10-01)](decisions-archive.md#levels-not-layers-in-the-interface-2026-10-01) · [Group Spans Into Another Layer (2026-10-24)](decisions-archive.md#group-spans-into-another-layer-2026-10-24) · [Schema Review: Three Fields Cut (2026-10-31)](decisions-archive.md#schema-review-three-fields-cut-2026-10-31) · [Choosing What Copy to Layer Takes (2026-10-31)](decisions-archive.md#choosing-what-copy-to-layer-takes-2026-10-31) · [Shared Moments Move Together (2026-11-26)](#shared-moments-move-together-2026-11-26) · [Lining Up Either Way (2026-11-29)](#lining-up-either-way-2026-11-29)
 
-**Timeline and beat grid:** [Timeline](decisions-archive.md#timeline) · [Shared Timeline Axis (Phase 1.6)](decisions-archive.md#shared-timeline-axis-phase-16) · [Timeline Zoom & Scroll (Phase 2 polish)](decisions-archive.md#timeline-zoom--scroll-phase-2-polish) · [Beat Grid (2026-09-29)](decisions-archive.md#beat-grid-2026-09-29) · [Snapping Remembered as a Preference (2026-09-29)](decisions-archive.md#snapping-remembered-as-a-preference-2026-09-29) · [Getting Around the Timeline (2026-10-01)](decisions-archive.md#getting-around-the-timeline-2026-10-01) · [Beat Grid Input: Tap Along (2026-10-01)](decisions-archive.md#beat-grid-input-tap-along-2026-10-01) · [Tap-Along Refinements, Click to Seek, a Visible Pause (2026-10-01)](decisions-archive.md#tap-along-refinements-click-to-seek-a-visible-pause-2026-10-01) · [Click Track and Beat Matching (2026-10-24)](decisions-archive.md#click-track-and-beat-matching-2026-10-24) · [Numbering Hypermeter (2026-11-20)](#numbering-hypermeter-2026-11-20) · [The Bar Layer (2026-11-25)](#the-bar-layer-2026-11-25) · [Bars From Phrases, Phrases From Bars (2026-11-25)](#bars-from-phrases-phrases-from-bars-2026-11-25) · [The Tempo Lane (2026-11-25)](#the-tempo-lane-2026-11-25) · [Tempo Becomes Its Own Widget (2026-11-25)](#tempo-becomes-its-own-widget-2026-11-25) · [Normalize (2026-11-25)](#normalize-2026-11-25) · [The Tempo Widget, Settled (2026-11-25)](#the-tempo-widget-settled-2026-11-25) · [Widgets as Blocks (2026-11-25)](#widgets-as-blocks-2026-11-25) · [Segments, Not Form Diagram (2026-11-25)](#segments-not-form-diagram-2026-11-25) · [The Beat Grid From the Bars (2026-11-25)](#the-beat-grid-from-the-bars-2026-11-25) · [The Bars Menu Waits for the Bar Layer (2026-11-26)](#the-bars-menu-waits-for-the-bar-layer-2026-11-26) · [The Hypermeter Is Its Own Field (2026-11-26)](#the-hypermeter-is-its-own-field-2026-11-26) · [Tempo Gets a Tool Row (2026-11-26)](#tempo-gets-a-tool-row-2026-11-26) · [A Strip Under the Layer (2026-11-26)](#a-strip-under-the-layer-2026-11-26) · [Steady Between Ramps (2026-11-26)](#steady-between-ramps-2026-11-26) · [Normalize Reads in BPM (2026-11-30)](#normalize-reads-in-bpm-2026-11-30) · [Tempo-Map Corners on Another Layer (2026-11-30)](#tempo-map-corners-on-another-layer-2026-11-30) · [One Corner Choice for Every Tempo Map (2026-11-30)](#one-corner-choice-for-every-tempo-map-2026-11-30) · [The Tempo Map (2026-11-26)](#the-tempo-map-2026-11-26) · [Re-Tapping Boundaries (2026-11-26)](#re-tapping-boundaries-2026-11-26) · [The Texture Widget Is Called Streams (2026-11-28)](#the-texture-widget-is-called-streams-2026-11-28) · [Streams, Designed (2026-11-29)](#streams-designed-2026-11-29) · [Streams, Built (2026-11-29)](#streams-built-2026-11-29) · [The Widget You're Editing (2026-11-29)](#the-widget-youre-editing-2026-11-29) · [Attached Stream Ends Follow (2026-11-29)](#attached-stream-ends-follow-2026-11-29) · [UI Pass After Streams (2026-11-29)](#ui-pass-after-streams-2026-11-29) · [A Warning Before Removing Analysis (2026-11-29)](#a-warning-before-removing-analysis-2026-11-29) · [Streams: Moving, Retyping and Reordering (2026-11-29)](#streams-moving-retyping-and-reordering-2026-11-29) · [Streams From the Sections (2026-11-29)](#streams-from-the-sections-2026-11-29) · [Streams UI Pass (2026-11-30)](#streams-ui-pass-2026-11-30) · [Streams: Snapping, the Grid, and Splitting Where You Click (2026-11-30)](#streams-snapping-the-grid-and-splitting-where-you-click-2026-11-30) · [Streams: One Stretch per Value (2026-11-30)](#streams-one-stretch-per-value-2026-11-30) · [Normalize Holds Chosen Lines (2026-11-29)](#normalize-holds-chosen-lines-2026-11-29)
+**Timeline and beat grid:** [Timeline](decisions-archive.md#timeline) · [Shared Timeline Axis (Phase 1.6)](decisions-archive.md#shared-timeline-axis-phase-16) · [Timeline Zoom & Scroll (Phase 2 polish)](decisions-archive.md#timeline-zoom--scroll-phase-2-polish) · [Beat Grid (2026-09-29)](decisions-archive.md#beat-grid-2026-09-29) · [Snapping Remembered as a Preference (2026-09-29)](decisions-archive.md#snapping-remembered-as-a-preference-2026-09-29) · [Getting Around the Timeline (2026-10-01)](decisions-archive.md#getting-around-the-timeline-2026-10-01) · [Beat Grid Input: Tap Along (2026-10-01)](decisions-archive.md#beat-grid-input-tap-along-2026-10-01) · [Tap-Along Refinements, Click to Seek, a Visible Pause (2026-10-01)](decisions-archive.md#tap-along-refinements-click-to-seek-a-visible-pause-2026-10-01) · [Click Track and Beat Matching (2026-10-24)](decisions-archive.md#click-track-and-beat-matching-2026-10-24) · [Numbering Hypermeter (2026-11-20)](#numbering-hypermeter-2026-11-20) · [The Bar Layer (2026-11-25)](#the-bar-layer-2026-11-25) · [Bars From Phrases, Phrases From Bars (2026-11-25)](#bars-from-phrases-phrases-from-bars-2026-11-25) · [The Tempo Lane (2026-11-25)](#the-tempo-lane-2026-11-25) · [Tempo Becomes Its Own Widget (2026-11-25)](#tempo-becomes-its-own-widget-2026-11-25) · [Normalize (2026-11-25)](#normalize-2026-11-25) · [The Tempo Widget, Settled (2026-11-25)](#the-tempo-widget-settled-2026-11-25) · [Widgets as Blocks (2026-11-25)](#widgets-as-blocks-2026-11-25) · [Segments, Not Form Diagram (2026-11-25)](#segments-not-form-diagram-2026-11-25) · [The Beat Grid From the Bars (2026-11-25)](#the-beat-grid-from-the-bars-2026-11-25) · [The Bars Menu Waits for the Bar Layer (2026-11-26)](#the-bars-menu-waits-for-the-bar-layer-2026-11-26) · [The Hypermeter Is Its Own Field (2026-11-26)](#the-hypermeter-is-its-own-field-2026-11-26) · [Tempo Gets a Tool Row (2026-11-26)](#tempo-gets-a-tool-row-2026-11-26) · [A Strip Under the Layer (2026-11-26)](#a-strip-under-the-layer-2026-11-26) · [Steady Between Ramps (2026-11-26)](#steady-between-ramps-2026-11-26) · [Normalize Reads in BPM (2026-11-30)](#normalize-reads-in-bpm-2026-11-30) · [Tempo-Map Corners on Another Layer (2026-11-30)](#tempo-map-corners-on-another-layer-2026-11-30) · [One Corner Choice for Every Tempo Map (2026-11-30)](#one-corner-choice-for-every-tempo-map-2026-11-30) · [The Tempo Map (2026-11-26)](#the-tempo-map-2026-11-26) · [Re-Tapping Boundaries (2026-11-26)](#re-tapping-boundaries-2026-11-26) · [The Texture Widget Is Called Streams (2026-11-28)](#the-texture-widget-is-called-streams-2026-11-28) · [Streams, Designed (2026-11-29)](#streams-designed-2026-11-29) · [Streams, Built (2026-11-29)](#streams-built-2026-11-29) · [The Widget You're Editing (2026-11-29)](#the-widget-youre-editing-2026-11-29) · [Attached Stream Ends Follow (2026-11-29)](#attached-stream-ends-follow-2026-11-29) · [UI Pass After Streams (2026-11-29)](#ui-pass-after-streams-2026-11-29) · [A Warning Before Removing Analysis (2026-11-29)](#a-warning-before-removing-analysis-2026-11-29) · [Streams: Moving, Retyping and Reordering (2026-11-29)](#streams-moving-retyping-and-reordering-2026-11-29) · [Streams From the Sections (2026-11-29)](#streams-from-the-sections-2026-11-29) · [Streams UI Pass (2026-11-30)](#streams-ui-pass-2026-11-30) · [Streams: Snapping, the Grid, and Splitting Where You Click (2026-11-30)](#streams-snapping-the-grid-and-splitting-where-you-click-2026-11-30) · [Streams Are Made of Sections (2026-11-30)](#streams-are-made-of-sections-2026-11-30) · [Normalize Holds Chosen Lines (2026-11-29)](#normalize-holds-chosen-lines-2026-11-29)
 
 **Point markers:** [Point Markers](decisions-archive.md#point-markers) · [Point Markers — Implementation (2026-07-03)](decisions-archive.md#point-markers--implementation-2026-07-03) · [Point Markers — Redesign (2026-07-04)](decisions-archive.md#point-markers--redesign-2026-07-04) · [Marker Band, Absent Events, and the Diagram Control Bar (2026-07-24, cont.)](decisions-archive.md#marker-band-absent-events-and-the-diagram-control-bar-2026-07-24-cont)
 
@@ -2977,52 +2982,97 @@ src/components/ui/popover.tsx; `e2e/normalize.e2e.ts`.
 
 ---
 
-## Streams: One Stretch per Value (2026-11-30)
+## Streams Are Made of Sections (2026-11-30)
 
-*From the maintainer, analysing a nine-minute piece: a synth arpeggio
-stream ran from bar 1 to bar 197, and setting it to the top step
-"changes it by cell": painting with Bars as the guide left a keyframe at
-every bar line, each holding the same value, and nothing set the whole span
-at once. Also: dragging streams should feel like dragging Segments; a
-stream dropped at the bottom of a group stayed outside it; there was no way
-to have no guides; and the + Stream menu, all chips, was hard to read.*
+*From the maintainer, analysing a nine-minute piece. A synth arpeggio ran
+from bar 1 to bar 197, and setting it to the top step "changes it by
+cell": painting with Bars as the guide left a change of prominence at every
+bar line, and nothing set a whole stretch at once. Dragging streams should
+feel like dragging Segments; grouping by drag didn't reach the end of a
+group; there was no way to have no guides; the + Stream menu, all chips,
+was hard to read. And: open and closed hi-hat, drum fills, pizzicato and
+tremolo "should be marked a different way" than as streams of their own;
+texture roles need "a better way"; sections inside a stream should be
+"actual queryable data". He approved the design below on a review page on
+2026-11-30, with three changes: a ramp starts at a point the analyst picks
+inside a section; the Inspector keeps narrowing the timeline as it does,
+since it shows all the work; and a way of playing can carry a fill pattern.
+The built-in lists of names are his, from the same review.*
 
 **Decision.**
-- **One stretch per value.** A keyframe that changes nothing (a held one,
-  with no ramp into or out of it, at the values of the one before) is
-  dropped by `normalizeKeyframes`, which every edit and the file reader go
-  through. Painting section by section leaves one keyframe where the value
-  changes, and a file painted before this opens cleaned up. What a span
-  sounds like doesn't change.
-- **Whole span.** The span's panel has a row of the prominence steps that
-  sets the whole selected span to one in a click, clearing the changes
-  inside it.
-- **A shared edge drags as a Segments boundary does.** Where two spans of
-  one stream touch, a press on the edge moves it for both, snapping as an
-  end does; Alt moves the one end alone, as Alt does on Segments.
-- **Dropping beside a stream.** A name dropped on the top half of another
-  stream goes above it, on the bottom half below it, in its group; so the
-  end of a group is a place to drop. The drop shows as a line on that side,
-  or a frame round a group heading.
-- **Guides can be none.** Unticking every source leaves no guides; the
-  layer nearest phrase length is the default only until the analyst
-  chooses.
-- **+ Stream is a browser.** Families down the left, the pointed-at
-  family's names as a plain list on the right, search across all of them
-  with each match's family beside it, and Enter to add the first. Which
-  names the list holds is a separate vocabulary question for the
-  maintainer.
+- **A stream is made of sections, as a Segments layer is.** A stream span is
+  a section: one prominence, a **way of playing** (`type`, such as
+  pizzicato, open, fill) and a **role** (`role`, a new optional field, such
+  as melody, countermelody, pedal point), with a label and commentary.
+  Sections that touch are one strand; a gap is silence. A change of
+  prominence is a section boundary. Neighbours that end up the same in
+  everything after painting join into one, so a stretch at one level is one
+  section.
+- **A ramp** starts where the analyst chooses inside a section and runs to
+  its end, into the next section's level or, at the end of a strand, to
+  silence. The app keeps its end value true after every edit. R, the
+  Inspector, the right-click menu and a ◆ handle on the strand set it.
+- **Files from before** open with each change of prominence inside a span cut
+  into a section of its own; the first keeps the span's id and words, the
+  rest its way of playing and role. Nothing they sound like changes.
+- **Where Streams and Segments do the same thing, they do it the same way.**
+  Click selects (paused, the playhead goes there); double-click plays;
+  Shift-click selects a run in a stream or adds one in another; ⌘ / Ctrl
+  toggles; ← → move along a stream and ↑ ↓ between streams; B splits a
+  section at the playhead (in a silent stretch it still starts one, and B
+  again ends it) and Shift+B ends it; ⌘J merges; Delete deletes; the
+  right-click menu splits, merges, sets prominence, playing and role, ramps,
+  leaves an end short and deletes. An edge two sections share drags for
+  both, Alt one alone, and a press on an edge selects nothing. A section's
+  body drags its whole strand.
+- **The Inspector** is Segments' shape: Playing and Role (the same browser as
+  + Stream), Label, Prominence as named steps, the ramp, Start and End typed,
+  Ends, Notes, Commentary. With several sections selected it sets them all,
+  showing Mixed where they differ.
+- **Prominence is named** everywhere it shows, Background, Middle,
+  Foreground, with 1 2 3 as its keys (numbers stand in with 5 or a custom
+  count). The tool row's steps are a brush over sections. Shift-click on a
+  section in the strip picks it as a stretch over the selected streams, and a
+  number key sets that level there in each.
+- **Three lists of names:** what plays, ways of playing, roles
+  (lib/streamVocab.ts), each with the file's own terms
+  (`vocabulary.streamTypes`, `streamPlaying`, `streamRoles`). The first
+  list's terms are relabelled by id, never removed from a file: Arpeggio is
+  Synth arpeggio, keeping `arpeggio`; Snare roll and Pizzicato strings still
+  name files that use them, and aren't offered. One browser picks from each:
+  families down the left, names on the right, search across all.
+- **Patterns:** a way of playing can carry a fill pattern
+  (`widgets[streams].patterns`), and every section played that way shows it.
+- **Drawing:** a section's label, way of playing and role are written above
+  it, in a slightly taller row; the lowest step is 3.5 px tall, not a
+  hairline, since a section is sound.
+- **The tool row** names the tool or stretch in hand in a chip, with how to
+  put it away; each tool has its own pointer; Esc puts a tool away, then a
+  stretch, then the selection, and a widget that used Esc for a step keeps
+  the selection. **Guides can be none.**
+- **The strip** has a row for every guide layer, named or not, and bar
+  numbers when the grid is a guide.
+- **Groups:** Shift-click stream names, then Group (⌘G), named after their
+  family when they share one; Group by family in the block's ⋯; a
+  double-click renames a stream or a group; a grip drags a stream above or
+  below another, into its group, or onto an empty group's drop zone.
 
-**Why.** Prominence is heard in stretches; a keyframe per bar made the
-panel unreadable and made a whole-section change take a click per bar.
-The rest brings Streams' gestures into line with what Segments already
-taught the analyst.
+**Why.** Prominence is heard in stretches, and so are articulations and
+roles: a section is the natural unit, and Segments already taught the
+analyst how to work with one. Making the sections the data turns "every
+pizzicato countermelody in the corpus" into a query, and makes Streams feel
+like the tool beside it rather than a different one. Technique and role are
+two fields because a section can be both, and queries want them apart.
 
-`withoutRepeats` and `normalizeKeyframes`, `touchingSpan`,
-`moveSharedEdge`, `moveStreamBeside` in lib/streams.ts; `setValueWhole` and
-`guideLayers` in lib/streamPaint.ts; StreamsBlock (AddStreamMenu,
-RowHeaders, GuidesChip, the canvas); StreamSpanPanel;
-`src/test/streams.test.ts`, `src/test/streamPaint.test.ts`,
+**Open.** How commentary folds into a stream as a whole, rather than one
+piece per section (the maintainer: commentary shouldn't be "a pasting of
+different bits together"). Names for 5 steps.
+
+lib/streamSections.ts, lib/streamVocab.ts, lib/streamGroups.ts,
+lib/streamPaint.ts (fill, strip); widgets/streams (StreamsBlock,
+StreamsCanvas, StreamSpanPanel, StreamTermPicker, figure, keys); the
+reader's `sectionize`; the schema, types and reference;
+`src/test/streamSections.test.ts`, `src/test/compat/format-3-sections.json`,
 `e2e/streams.e2e.ts`.
 
 ---
@@ -3045,9 +3095,11 @@ whole goes in the roomiest area, as before.
 at the top, that was the strip below it, so every dialog sat in the lower
 half of the window, though the side had room at the middle.
 
-**Open.** A wide dialog could reach the true middle if the player moved
-into the corner, or the Inspector folded, while it's open. That changes
-the layout, so it waits for the maintainer.
+**And the video moves out of the way** (approved by the maintainer the same
+day): while a dialog is open, the corner video sits in the window's own
+top-right corner instead of the editor's, at the same size, the same
+element, so it plays on. A wide dialog such as Document settings then has
+the middle free.
 
-`dialogPlace` in lib/playerClearance.ts; KeepsClearOfPlayer;
+`dialogPlace` in lib/playerClearance.ts; KeepsClearOfPlayer and `uiStore.dialogOpen`; PlayerDock;
 `src/test/playerClearance.test.ts`.

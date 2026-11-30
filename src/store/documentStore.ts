@@ -35,6 +35,7 @@ import {
 } from '@/widgets/written-analysis/commentary'
 import type { DocumentState, GroupTarget } from './documentTypes'
 import { afterRemoval, groupBoundaryOnBar, markerSlug, mapLayer, mapSegmentSpans, newSegmentAt, now, patchSpans, pickedOnOneLayer, relabelSpans, rippleByBars, slugBearingIds, withBarRole, withBoundaryMoves, withHypermeter, withLinks, writeHypermeter } from './documentOps'
+import { normalizeStreams } from '@/lib/streamSections'
 
 export type { GroupTarget }
 export { groupBoundaryOnBar }
@@ -695,7 +696,8 @@ const useDocumentStore = create<DocumentState>()(
         if (!doc) return
         const next = fn(doc)
         // A deleted stream or span leaves its commentary on its stretch of time.
-        if (next && next !== doc) set({ document: { ...afterRemoval(doc, next), updatedAt: now() } })
+        // Every ramp runs into what follows it, whatever the edit moved (lib/streamSections.ts).
+        if (next && next !== doc) set({ document: { ...afterRemoval(doc, normalizeStreams(next)), updatedAt: now() } })
       },
 
       setTempoDisplay: (layerId, display) => {

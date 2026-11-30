@@ -130,8 +130,12 @@ export interface Vocabulary {
   pointMarkerTypes: VocabTerm[]
   /** Project-level custom modes (e.g. Renaissance 8-mode/12-mode systems). See lib/modes.ts for the built-in starter list, which ships in code rather than here. */
   modes: VocabTerm[]
-  /** The file's own stream names (widgets/streams.md §3); the built-in ones ship in code (lib/streams.ts). */
+  /** The file's own names for what a stream is (widgets/streams.md §3); the built-in ones ship in code (lib/streamVocab.ts). */
   streamTypes?: VocabTerm[]
+  /** The file's own ways of playing, a stream section's type (widgets/streams.md §3). */
+  streamPlaying?: VocabTerm[]
+  /** The file's own texture roles, a stream section's role (widgets/streams.md §3). */
+  streamRoles?: VocabTerm[]
 }
 
 // ---------------------------------------------------------------------------
@@ -401,8 +405,10 @@ export interface StreamSpan {
   id: string
   startTime: number
   endTime: number
-  /** A refinement of the stream's type for this stretch (snare-roll in a Snare row), or null. */
+  /** How the stream plays in this section: a way of playing's id (pizzicato, open, fill), or null. */
   type?: string | null
+  /** The section's texture role: a role's id (melody, countermelody, bass-line), or null. */
+  role?: string | null
   label?: string | null
   slug?: string | null
   annotation?: string | null
@@ -456,6 +462,8 @@ export interface WidgetBlock {
   groups?: StreamsGroup[]
   /** Streams only: how many steps the controls offer (the data is always 0–1). Absent = 3 each. */
   steps?: { prominence: number; depth: number }
+  /** Streams only: a fill pattern per way of playing (a section type's id), so every section played that way shows it. */
+  patterns?: Record<string, FillPattern>
 }
 
 // ---------------------------------------------------------------------------

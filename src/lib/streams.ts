@@ -21,53 +21,22 @@ import { segmentSpans } from '@/lib/layers'
 import { NEAR_MISS_SEC } from '@/lib/nearMisses'
 import { slugify, uniqueSlug } from '@/lib/slug'
 import { widgetBlocks } from '@/lib/widgets'
+import { findStreamTerm, searchStreamVocab, type StreamTerm } from '@/lib/streamVocab'
 
 // ── What a stream can be called ──
 
-export interface StreamTerm {
-  id: string
-  label: string
-}
+// The names live in lib/streamVocab.ts; these keep the first API, for what
+// plays (a stream's type).
+export { STREAM_LIBRARY, type StreamTerm } from '@/lib/streamVocab'
 
-/** The built-in stream names, by family (widgets/streams.md §3). A proposal under review. */
-export const STREAM_LIBRARY: Array<{ group: string; color: string; terms: StreamTerm[] }> = [
-  { group: 'Drums and percussion', color: '#92400e', terms: t('Kick', 'Snare', 'Hi-hat', 'Ride', 'Crash', 'Toms', 'Claps', 'Snaps', 'Shaker', 'Tambourine', 'Congas', 'Bongos', 'Timpani', 'Drum kit', 'Percussion', 'Drum loop') },
-  { group: 'Bass', color: '#4338ca', terms: t('Bass', 'Electric bass', 'Double bass', 'Synth bass', 'Sub-bass', '808') },
-  { group: 'Synths', color: '#0f766e', terms: t('Lead synth', 'Arpeggio', 'Pad', 'Pluck', 'Stab', 'Supersaw', 'Drone', 'Synth') },
-  { group: 'Keyboards', color: '#7c3aed', terms: t('Piano', 'Electric piano', 'Organ', 'Harpsichord', 'Keys') },
-  { group: 'Guitars', color: '#b45309', terms: t('Electric guitar', 'Acoustic guitar', 'Lead guitar', 'Rhythm guitar', 'Banjo', 'Mandolin') },
-  { group: 'Strings', color: '#9f1239', terms: t('Violin', 'Viola', 'Cello', 'Strings', 'Harp', 'Pizzicato strings') },
-  { group: 'Brass', color: '#a16207', terms: t('Trumpet', 'Trombone', 'Horn', 'Tuba', 'Brass section') },
-  { group: 'Woodwinds', color: '#15803d', terms: t('Flute', 'Clarinet', 'Oboe', 'Bassoon', 'Saxophone', 'Woodwinds') },
-  { group: 'Voice', color: '#0369a1', terms: t('Lead vocal', 'Backing vocals', 'Harmony vocal', 'Choir', 'Rap vocal', 'Spoken word', 'Vocal chop') },
-  { group: 'Effects and production', color: '#be123c', terms: t('Riser', 'Downlifter', 'Sweep', 'Impact', 'Siren', 'Noise', 'Snare roll', 'Filter sweep', 'Reverse', 'Sample', 'Field recording') },
-]
-
-function t(...labels: string[]): StreamTerm[] {
-  return labels.map((label) => ({ id: slugify(label) ?? label.toLowerCase(), label }))
-}
-
-const BUILT_IN = new Map(STREAM_LIBRARY.flatMap((g) => g.terms.map((term) => [term.id, { ...term, family: g.group, color: g.color }] as const)))
-
-/** A stream name: built in, or one of the file's own (vocabulary.streamTypes). */
+/** What a stream is: built in, or one of the file's own (vocabulary.streamTypes). */
 export function streamTerm(id: string | null | undefined, own: VocabTerm[] = []): (StreamTerm & { family?: string; color?: string; definition?: string }) | undefined {
-  if (!id) return undefined
-  const b = BUILT_IN.get(id)
-  if (b) return b
-  const o = own.find((x) => x.id === id)
-  return o ? { id: o.id, label: o.label, definition: o.description } : undefined
+  return findStreamTerm('instrument', id, own)
 }
 
-/** Stream names matching `query`, built in first, then the file's own. */
+/** Names for what plays matching `query`, built in first, then the file's own. */
 export function searchStreamTerms(query: string, own: VocabTerm[] = []): Array<StreamTerm & { family?: string }> {
-  const q = query.trim().toLowerCase()
-  const all = [...BUILT_IN.values(), ...own.map((o) => ({ id: o.id, label: o.label, family: undefined }))]
-  if (!q) return all
-  return all
-    .map((x) => ({ x, i: x.label.toLowerCase().indexOf(q) }))
-    .filter(({ i }) => i >= 0)
-    .sort((a, b) => a.i - b.i || a.x.label.localeCompare(b.x.label))
-    .map(({ x }) => x)
+  return searchStreamVocab('instrument', query, own)
 }
 
 // ── Depth, set aside ──
@@ -128,7 +97,7 @@ export function normalizeKeyframes(span: Pick<StreamSpan, 'startTime' | 'endTime
  * Keyframes with every one that changes nothing taken out: a held keyframe
  * (no ramp in or out) with the same values as the one before it. Painting
  * section by section left one at every guide line; a stretch at one value is
- * one stretch (docs/decisions.md, "Streams: One Stretch per Value").
+ * one stretch (docs/decisions.md, "Streams Are Made of Sections").
  */
 function withoutRepeats(ks: StreamKeyframe[]): StreamKeyframe[] {
   const out: StreamKeyframe[] = [ks[0]]
@@ -152,37 +121,6 @@ export function valueAt(span: Pick<StreamSpan, 'startTime' | 'endTime' | 'keyfra
   if (!b || !a.ramp || b.time <= a.time) return { prominence: a.prominence, depth: a.depth }
   const f = (t - a.time) / (b.time - a.time)
   return { prominence: a.prominence + (b.prominence - a.prominence) * f, depth: a.depth + (b.depth - a.depth) * f }
-}
-
-/** The span with prominence or depth set at `t`, adding a keyframe there if there is none. */
-export function setValueAt(span: StreamSpan, t: number, patch: Partial<Pick<StreamKeyframe, 'prominence' | 'depth'>>): StreamSpan {
-  const time = Math.max(span.startTime, Math.min(span.endTime, t))
-  const ks = normalizeKeyframes(span)
-  const at = ks.findIndex((k) => Math.abs(k.time - time) < KEY_EPS)
-  if (at >= 0) ks[at] = { ...ks[at], ...patch }
-  else {
-    const here = valueAt(span, time)
-    const before = [...ks].reverse().find((k) => k.time < time)
-    ks.push({ time, ...here, ...patch, ...(before?.ramp ? { ramp: true } : {}) })
-    ks.sort((a, b) => a.time - b.time)
-  }
-  return { ...span, keyframes: ks }
-}
-
-/** Step prominence or depth at `t` by `delta` steps. */
-export function stepValueAt(span: StreamSpan, t: number, kind: 'prominence' | 'depth', delta: number, steps: number): StreamSpan {
-  const now = valueAt(span, t)[kind]
-  return setValueAt(span, t, { [kind]: fromStep(toStep(now, steps) + delta, steps) })
-}
-
-/** The span with the ramp from the keyframe at or before `t` turned on or off. Null when there is no next keyframe. */
-export function toggleRampAt(span: StreamSpan, t: number): StreamSpan | null {
-  const ks = normalizeKeyframes(span)
-  let i = -1
-  for (let j = 0; j < ks.length; j++) if (ks[j].time <= t + KEY_EPS) i = j
-  if (i < 0 || i === ks.length - 1) return null
-  ks[i] = { ...ks[i], ramp: !ks[i].ramp }
-  return { ...span, keyframes: ks }
 }
 
 // ── Moments ──
@@ -465,11 +403,17 @@ export function labelStreamSpan(doc: StrataDocument, spanId: string, label: stri
 }
 
 /** The Streams block's groups or steps changed. */
-export function setStreamsBlock(doc: StrataDocument, patch: Partial<Pick<WidgetBlock, 'groups' | 'steps'>>): StrataDocument {
+export function setStreamsBlock(doc: StrataDocument, patch: Partial<Pick<WidgetBlock, 'groups' | 'steps' | 'patterns'>>): StrataDocument {
   const blocks = widgetBlocks(doc)
   const has = blocks.some((w) => w.type === 'streams')
   const list = has ? blocks : [...blocks, { type: 'streams' as BlockType }]
-  return { ...doc, widgets: list.map((w) => (w.type === 'streams' ? { ...w, ...patch } : w)) }
+  // A field patched to undefined goes from the block, so the file doesn't keep it.
+  const patched = (w: WidgetBlock): WidgetBlock => {
+    const out = { ...w, ...patch } as Record<string, unknown>
+    for (const k of Object.keys(patch)) if (out[k] === undefined) delete out[k]
+    return out as unknown as WidgetBlock
+  }
+  return { ...doc, widgets: list.map((w) => (w.type === 'streams' ? patched(w) : w)) }
 }
 
 /** A new group, coloured from the first stream's family if it has one. */
@@ -544,34 +488,6 @@ export function followMoments(prev: StrataDocument, next: StrataDocument): Strat
 }
 
 // ── Moving, renaming and reordering ──
-
-/**
- * A whole span moved so it starts at `start`, keeping its length and its
- * keyframes' places within it, kept inside the track and between its
- * neighbours. Ends left short stay so only if they don't move.
- */
-export function moveStreamSpan(doc: StrataDocument, spanId: string, start: number): StrataDocument {
-  const hit = findStreamSpan(doc, spanId)
-  if (!hit) return doc
-  const { span } = hit
-  const len = span.endTime - span.startTime
-  const others = hit.layer.data.spans.filter((s) => s.id !== spanId)
-  const before = others.filter((o) => o.endTime <= span.startTime + ON_EPS)
-  const after = others.filter((o) => o.startTime >= span.endTime - ON_EPS)
-  const floor = Math.max(0, ...before.map((o) => o.endTime))
-  const ceil = Math.min(doc.duration || Infinity, ...after.map((o) => o.startTime))
-  const a = Math.max(floor, Math.min(start, ceil - len))
-  const shift = a - span.startTime
-  if (Math.abs(shift) < 1e-6 || a < floor - ON_EPS) return doc
-  return updateStreamSpan(doc, spanId, (s) => ({
-    ...s,
-    startTime: s.startTime + shift,
-    endTime: s.endTime + shift,
-    keyframes: s.keyframes.map((k) => ({ ...k, time: k.time + shift })),
-    startApart: undefined,
-    endApart: undefined,
-  }))
-}
 
 /** A stream's type changed; its name follows when it was still the old type's name (or empty). */
 export function setStreamType(doc: StrataDocument, layerId: string, type: string | null): StrataDocument {
