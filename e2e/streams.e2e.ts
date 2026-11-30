@@ -138,3 +138,35 @@ test('Split at a guide line I click cuts the span at the line nearest the click'
   const pieces = await page.locator('svg rect[style*="cursor: pointer"]').evaluateAll((rects, rowMid) => rects.map((r) => r.getBoundingClientRect()).filter((b) => b.top < rowMid && b.bottom > rowMid && b.width > 3).length, y2)
   expect(pieces).toBe(2)
 })
+
+test('the edge two touching pieces share drags for both, as a Segments boundary does', async ({ page }) => {
+  await page.getByRole('button', { name: 'Fill sections' }).click()
+  await drag(page, 420, 700, await rowY(page, 'Kick'))
+  await page.keyboard.press('Escape')
+  await page.mouse.click(560, await rowY(page, 'Kick'))
+  await page.getByRole('button', { name: /^Split/ }).click()
+  await page.getByRole('menuitem', { name: /At every guide line/ }).click()
+  await page.waitForTimeout(300)
+  const y = await rowY(page, 'Kick')
+  const bodies = () =>
+    page.locator('svg rect[style*="cursor: pointer"]').evaluateAll(
+      (rects, rowMid) => rects.map((r) => r.getBoundingClientRect()).filter((b) => b.top < rowMid && b.bottom > rowMid && b.width > 3).map((b) => [b.left, b.right]).sort((a, b) => a[0] - b[0]),
+      y,
+    )
+  const before = await bodies()
+  expect(before.length).toBeGreaterThan(1)
+  const edge = before[0][1]
+  await drag(page, edge, edge + 30, y)
+  const after = await bodies()
+  // Still touching: the first piece's end and the second's start moved together.
+  expect(after.length).toBe(before.length)
+  expect(Math.abs(after[0][1] - after[1][0])).toBeLessThan(1)
+  expect(after[0][1]).toBeGreaterThan(edge + 5)
+  // Alt moves one end alone, as on Segments: the pieces part.
+  const moved = after[0][1]
+  await page.keyboard.down('Alt')
+  await drag(page, moved, moved + 20, y)
+  await page.keyboard.up('Alt')
+  const apart = await bodies()
+  expect(apart[1][0] - apart[0][1]).toBeGreaterThan(10)
+})

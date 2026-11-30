@@ -14,6 +14,9 @@ import {
   moveStreamSpan,
   setStreamType,
   moveStreamBefore,
+  moveStreamBeside,
+  moveSharedEdge,
+  touchingSpan,
   moveStreamToGroup,
   moveGroupBefore,
   streamGroups,
@@ -384,6 +387,34 @@ describe('moving, renaming and reordering', () => {
     expect(orderedStreams(joined)[0].label).toBe('Riser')
     const g2 = addGroup(pad.doc, 'Synths', '#0f766e')
     expect(streamGroups(moveGroupBefore(g2.doc, g2.groupId, g.groupId)).map((x) => x.label)).toEqual(['Synths', 'Drums'])
+  })
+
+  it('drops below a group’s last stream into the end of that group', () => {
+    const { doc } = base()
+    const g = addGroup(doc, 'Drums', '#92400e')
+    const kick = addStream(g.doc, { type: 'kick', label: 'Kick', group: g.groupId })
+    const snare = addStream(kick.doc, { type: 'snare', label: 'Snare', group: g.groupId })
+    const ordered = moveStreamBefore(snare.doc, snare.layerId, kick.layerId)
+    // Riser, ungrouped, dropped under the group's last stream (Kick).
+    const riser = orderedStreams(ordered).find((l) => l.label === 'Riser')!
+    const moved = moveStreamBeside(ordered, riser.id, kick.layerId, 'after')
+    expect(orderedStreams(moved).map((l) => [l.label, l.data.group])).toEqual([['Snare', g.groupId], ['Kick', g.groupId], ['Riser', g.groupId]])
+  })
+})
+
+describe('a shared edge', () => {
+  it('moves for both spans of a stream that touch, as a Segments boundary does', () => {
+    const { doc, layerId, spanId } = base()
+    const a = addStreamSpan(doc, layerId, 20, 30)!
+    const b = addStreamSpan(a.doc, layerId, 30, 40)!
+    expect(touchingSpan(b.doc, a.spanId, 'end')?.id).toBe(b.spanId)
+    expect(touchingSpan(b.doc, spanId, 'start')).toBeNull()
+    const later = moveSharedEdge(b.doc, a.spanId, b.spanId, 34)
+    expect([findStreamSpan(later, a.spanId)!.span.endTime, findStreamSpan(later, b.spanId)!.span.startTime]).toEqual([34, 34])
+    const earlier = moveSharedEdge(b.doc, a.spanId, b.spanId, 25)
+    expect([findStreamSpan(earlier, a.spanId)!.span.endTime, findStreamSpan(earlier, b.spanId)!.span.startTime]).toEqual([25, 25])
+    // Never past the far end of either.
+    expect(findStreamSpan(moveSharedEdge(b.doc, a.spanId, b.spanId, 99), b.spanId)!.span.startTime).toBeCloseTo(39.9)
   })
 })
 

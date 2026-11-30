@@ -41,6 +41,8 @@ import {
   isAttached,
   moments,
   moveStreamEnd,
+  moveSharedEdge,
+  touchingSpan,
   nearMoment,
   removeGroup,
   removeStream,
@@ -48,7 +50,7 @@ import {
   losesData,
   setStreamType,
   moveStreamSpan,
-  moveStreamBefore,
+  moveStreamBeside,
   moveStreamToGroup,
   moveGroupBefore,
   searchStreamTerms,
@@ -348,7 +350,8 @@ function GuidesChip({ doc }: { doc: StrataDocument }) {
     // Bars and beats are one choice: picking one drops the other.
     const rest = ids.filter((x) => x !== id && !((id === GRID_BARS || id === GRID_BEATS) && (x === GRID_BARS || x === GRID_BEATS)))
     const next = picked ? rest : [...rest, id]
-    setGuideIds(next.length ? next : null)
+    // An empty list is a choice too: no guides, not the default layer.
+    setGuideIds(next)
     if (!on) setOn(true)
   }
   const names = [...chosen.map((l) => l.label || 'Untitled'), ...(gridOn ? [gridOn === 'beats' ? 'grid beats' : 'grid bars'] : [])]
@@ -454,17 +457,28 @@ export function StreamsSettings() {
   )
 }
 
-/** Add stream: the built-in names by family, the file's own, or a new one with a one-line definition. */
+/**
+ * Add stream, laid out like a DAW's browser: the families down the left, the
+ * names in the family you point at as a plain list on the right; typing
+ * searches every name, each shown with its family. A name of your own gets a
+ * one-line definition. Enter adds the first match.
+ */
 function AddStreamMenu({ doc }: { doc: StrataDocument }) {
   const applyStreams = useDocumentStore((s) => s.applyStreams)
   const selectStream = useUIStore((s) => s.selectStream)
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [definition, setDefinition] = useState('')
+  const [family, setFamily] = useState<string>(STREAM_LIBRARY[0].group)
   const own = doc.vocabulary.streamTypes ?? []
   const hits = searchStreamTerms(query, own)
   const newId = slugify(query)
   const isNew = !!newId && !streamTerm(newId, own)
+  const families = [
+    ...STREAM_LIBRARY.map((g) => ({ group: g.group, color: g.color as string | undefined, terms: g.terms })),
+    ...(own.length ? [{ group: 'This file', color: undefined, terms: own.map((o) => ({ id: o.id, label: o.label })) }] : []),
+  ]
+  const shown = families.find((f) => f.group === family) ?? families[0]
 
   const add = (type: string | null, label: string, ownTerm?: VocabTerm) => {
     let made: string | null = null
@@ -479,6 +493,7 @@ function AddStreamMenu({ doc }: { doc: StrataDocument }) {
     setQuery('')
     setDefinition('')
   }
+  const row = 'flex w-full items-center justify-between gap-2 rounded px-2 py-1 text-left text-[12px] hover:bg-accent focus:bg-accent focus:outline-none'
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -487,29 +502,62 @@ function AddStreamMenu({ doc }: { doc: StrataDocument }) {
           <Plus size={11} /> Stream
         </button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="flex w-72 flex-col gap-1 p-2 text-xs">
+      <PopoverContent align="start" className="flex w-[min(30rem,calc(100vw-2rem))] flex-col gap-1.5 p-2 text-xs">
         <input
           autoFocus
           aria-label="Search stream names"
           className={inputClass}
-          placeholder="Kick, Pad, Riser, or a name of your own"
+          placeholder="Search, or type a name of your own"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter' || !query.trim()) return
+            e.preventDefault()
+            const first = hits[0]
+            if (first) add(first.id, first.label)
+          }}
         />
-        <div className="max-h-64 overflow-y-auto" role="listbox" aria-label="Stream names">
-          {(query ? [{ group: 'Matches', terms: hits }] : [...STREAM_LIBRARY.map((g) => ({ group: g.group, terms: g.terms })), ...(own.length ? [{ group: 'This file', terms: own.map((o) => ({ id: o.id, label: o.label })) }] : [])]).map((g) => (
-            <div key={g.group}>
-              <div className="px-1 pt-1.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">{g.group}</div>
-              <div className="flex flex-wrap gap-1 px-1 py-0.5">
-                {g.terms.map((term) => (
-                  <button key={term.id} type="button" role="option" aria-selected={false} className="rounded border border-border px-1.5 py-0.5 hover:bg-accent" onClick={() => add(term.id, term.label)}>
-                    {term.label}
-                  </button>
-                ))}
-              </div>
+        {query.trim() ? (
+          <div className="max-h-72 overflow-y-auto" role="listbox" aria-label="Matching stream names">
+            {hits.map((term) => (
+              <button key={term.id} type="button" role="option" aria-selected={false} className={row} onClick={() => add(term.id, term.label)}>
+                <span className="truncate">{term.label}</span>
+                <span className="shrink-0 text-[11px] text-muted-foreground">{term.family ?? 'This file'}</span>
+              </button>
+            ))}
+            {!hits.length && !isNew && <p className="px-2 py-1 text-muted-foreground">No match</p>}
+          </div>
+        ) : (
+          <div className="flex h-72 min-h-0 gap-1">
+            <div className="flex w-52 shrink-0 flex-col overflow-y-auto border-r border-border pr-1" role="tablist" aria-label="Families" aria-orientation="vertical">
+              {families.map((f) => (
+                <button
+                  key={f.group}
+                  type="button"
+                  role="tab"
+                  aria-selected={f.group === shown.group}
+                  className={`${row} ${f.group === shown.group ? 'bg-accent font-medium' : ''}`}
+                  onMouseEnter={() => setFamily(f.group)}
+                  onFocus={() => setFamily(f.group)}
+                  onClick={() => setFamily(f.group)}
+                >
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ background: f.color ?? 'var(--ink-faint)' }} />
+                    <span className="truncate">{f.group}</span>
+                  </span>
+                  <ChevronRight size={11} className="shrink-0 text-muted-foreground" />
+                </button>
+              ))}
             </div>
-          ))}
-        </div>
+            <div className="min-w-0 flex-1 overflow-y-auto" role="listbox" aria-label={`${shown.group} names`}>
+              {shown.terms.map((term) => (
+                <button key={term.id} type="button" role="option" aria-selected={false} className={row} onClick={() => add(term.id, term.label)}>
+                  <span className="truncate">{term.label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         {isNew && (
           <form
             className="flex flex-col gap-1 border-t border-border pt-1.5"
@@ -542,11 +590,17 @@ function RowHeaders({ doc, rows, height, width, reading, onFold }: { doc: Strata
   const selected = useUIStore((s) => s.streamLayerId)
   const selectStream = useUIStore((s) => s.selectStream)
   const applyStreams = useDocumentStore((s) => s.applyStreams)
-  const [over, setOver] = useState<string | null>(null)
+  // Where a drop would land: on which row, and above or below it (a stream's row only).
+  const [over, setOver] = useState<{ id: string; side: 'before' | 'after' } | null>(null)
   const narrow = width <= 60
-  // Drag a stream's name onto another stream (to go just above it, in its
-  // group) or onto a group's heading (to join it); drag a group's heading onto
-  // another to reorder groups.
+  // Drag a stream's name onto another stream: the top half puts it just
+  // above, the bottom half just below, in that stream's group; below a
+  // group's last stream is the end of the group. Onto a group's heading, it
+  // joins the group at its top. A group's heading onto another reorders groups.
+  const sideOf = (e: React.DragEvent): 'before' | 'after' => {
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
+    return e.clientY > r.top + r.height / 2 ? 'after' : 'before'
+  }
   const dragProps = (kind: 'stream' | 'group', id: string) =>
     reading
       ? {}
@@ -560,26 +614,36 @@ function RowHeaders({ doc, rows, height, width, reading, onFold }: { doc: Strata
             const types = e.dataTransfer.types
             if (types.includes(STREAM_MIME) || (kind === 'group' && types.includes(GROUP_MIME))) {
               e.preventDefault()
-              setOver(id)
+              const side = kind === 'stream' && types.includes(STREAM_MIME) ? sideOf(e) : 'before'
+              setOver((o) => (o?.id === id && o.side === side ? o : { id, side }))
             }
           },
-          onDragLeave: () => setOver((o) => (o === id ? null : o)),
+          onDragLeave: () => setOver((o) => (o?.id === id ? null : o)),
           onDrop: (e: React.DragEvent) => {
             e.preventDefault()
             setOver(null)
             const stream = e.dataTransfer.getData(STREAM_MIME)
             const group = e.dataTransfer.getData(GROUP_MIME)
-            if (stream && kind === 'stream') applyStreams((d) => moveStreamBefore(d, stream, id))
-            else if (stream && kind === 'group') applyStreams((d) => moveStreamToGroup(d, stream, id))
+            if (stream && kind === 'stream') {
+              const side = sideOf(e)
+              applyStreams((d) => moveStreamBeside(d, stream, id, side))
+            } else if (stream && kind === 'group') applyStreams((d) => moveStreamToGroup(d, stream, id))
             else if (group && kind === 'group') applyStreams((d) => moveGroupBefore(d, group, id))
           },
+          onDragEnd: () => setOver(null),
         }
-  const dropLine = (id: string) => (over === id ? { boxShadow: 'inset 0 2px 0 var(--ink-primary)' } : {})
+  // A line where the drop lands; onto a heading, the whole heading lights up, since the stream joins the group.
+  const dropLine = (id: string, kind: 'stream' | 'group') =>
+    over?.id !== id
+      ? {}
+      : kind === 'group'
+        ? { boxShadow: 'inset 0 0 0 2px var(--ink-primary)', borderRadius: 3 }
+        : { boxShadow: over.side === 'after' ? 'inset 0 -2px 0 var(--ink-primary)' : 'inset 0 2px 0 var(--ink-primary)' }
   return (
     <div className="relative shrink-0 border-r" style={{ width, height, borderColor: 'var(--hairline)' }}>
       {rows.map((row) =>
         row.kind === 'group' ? (
-          <div key={row.group.id} {...dragProps('group', row.group.id)} className="absolute left-0 right-0 flex items-center gap-1 pl-1 pr-1" style={{ top: row.y, height: STREAM_GROUP_H, ...dropLine(row.group.id) }}>
+          <div key={row.group.id} {...dragProps('group', row.group.id)} className="absolute left-0 right-0 flex items-center gap-1 pl-1 pr-1" style={{ top: row.y, height: STREAM_GROUP_H, ...dropLine(row.group.id, 'group') }}>
             <span aria-hidden className="absolute left-0 rounded-sm" style={{ top: 4, width: 3, height: STREAM_GROUP_H - 4 + (row.folded ? 0 : row.count * (STREAM_ROW_H + STREAM_ROW_GAP)), background: row.group.color }} />
             <button type="button" className="ml-1 flex min-w-0 items-center gap-0.5 text-[10px] font-semibold uppercase tracking-wide" style={{ color: 'var(--ink-muted)' }} onClick={() => onFold(row.group.id)} aria-expanded={!row.folded} title={row.folded ? `Show ${row.group.label}` : `Fold ${row.group.label}`}>
               {row.folded ? <ChevronRight size={11} /> : <ChevronDown size={11} />}
@@ -591,9 +655,9 @@ function RowHeaders({ doc, rows, height, width, reading, onFold }: { doc: Strata
           <div
             key={row.layer.id}
             {...dragProps('stream', row.layer.id)}
-            title={reading ? undefined : 'Drag to reorder, or onto a group to join it'}
+            title={reading ? undefined : 'Drag to reorder: drop above or below a stream to sit beside it in its group, or onto a group’s name to join it'}
             className="absolute left-0 right-0 flex items-center justify-between gap-1 pr-1"
-            style={{ top: row.y, height: STREAM_ROW_H, paddingLeft: row.indent ? 14 : 8, background: !reading && selected === row.layer.id ? 'var(--guide-faint)' : undefined, ...dropLine(row.layer.id) }}
+            style={{ top: row.y, height: STREAM_ROW_H, paddingLeft: row.indent ? 14 : 8, background: !reading && selected === row.layer.id ? 'var(--guide-faint)' : undefined, ...dropLine(row.layer.id, 'stream') }}
           >
             <button type="button" className="min-w-0 truncate text-left text-[12px]" style={{ color: 'var(--ink-primary)', fontWeight: !reading && selected === row.layer.id ? 600 : 400 }} title={row.layer.label} onClick={() => !reading && selectStream(row.layer.id, null)}>
               {narrow ? '' : row.layer.label}
@@ -774,6 +838,8 @@ function GroupMenu({ doc, groupId }: { doc: StrataDocument; groupId: string }) {
 
 type Drag =
   | { kind: 'end'; spanId: string; end: 'start' | 'end'; t: number }
+  // The edge two touching spans of one stream share, moving for both, as a Segments boundary does.
+  | { kind: 'edge'; leftId: string; rightId: string; t: number }
   | { kind: 'draw'; layerId: string; from: number; t: number }
   // The whole span: `grab` is where in it the pointer took hold; `start` is where it would begin.
   | { kind: 'move'; spanId: string; grab: number; start: number; from: number }
@@ -830,6 +896,7 @@ function StreamsCanvas({ doc, rows, height, reading }: { doc: StrataDocument; ro
     if (!drag) return { doc, rows }
     let d = doc
     if (drag.kind === 'end') d = moveStreamEnd(doc, drag.spanId, drag.end, drag.t)
+    else if (drag.kind === 'edge') d = moveSharedEdge(doc, drag.leftId, drag.rightId, drag.t)
     else if (drag.kind === 'move') d = moveStreamSpan(doc, drag.spanId, drag.start)
     else if (drag.kind === 'paint') d = paintResult(doc, drag)
     else {
@@ -911,6 +978,15 @@ function StreamsCanvas({ doc, rows, height, reading }: { doc: StrataDocument; ro
       setDrag({ kind: 'move', spanId: span.id, grab: t - span.startTime, start: span.startTime, from: span.startTime })
       return
     }
+    // Where another span of this stream touches this end, the edge they share
+    // moves for both; Alt moves this end alone (docs/decisions.md, "Streams:
+    // One Stretch per Value").
+    const other = e.altKey ? null : touchingSpan(doc, span.id, part)
+    if (other) {
+      const [leftId, rightId] = part === 'end' ? [span.id, other.id] : [other.id, span.id]
+      setDrag({ kind: 'edge', leftId, rightId, t: part === 'start' ? span.startTime : span.endTime })
+      return
+    }
     setDrag({ kind: 'end', spanId: span.id, end: part, t: part === 'start' ? span.startTime : span.endTime })
   }
 
@@ -958,6 +1034,11 @@ function StreamsCanvas({ doc, rows, height, reading }: { doc: StrataDocument; ro
       setDrag({ ...drag, start })
       return
     }
+    if (drag.kind === 'edge') {
+      // Snaps as an end does; where it began counts as a target, so it can go back.
+      setDrag({ ...drag, t: snapped(timeAt(e.clientX), e.altKey, drag.leftId) })
+      return
+    }
     const t = snapped(timeAt(e.clientX), e.altKey, drag.kind === 'end' ? drag.spanId : undefined)
     setDrag({ ...drag, t })
   }
@@ -968,6 +1049,10 @@ function StreamsCanvas({ doc, rows, height, reading }: { doc: StrataDocument; ro
     setDrag(null)
     if (d.kind === 'end') {
       applyStreams((doc0) => moveStreamEnd(doc0, d.spanId, d.end, d.t))
+      return
+    }
+    if (d.kind === 'edge') {
+      applyStreams((doc0) => moveSharedEdge(doc0, d.leftId, d.rightId, d.t))
       return
     }
     if (d.kind === 'paint') {

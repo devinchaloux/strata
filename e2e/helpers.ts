@@ -23,7 +23,9 @@ export async function addStreamsWith(page: Page, name: string): Promise<void> {
 
 export async function addStream(page: Page, name: string): Promise<void> {
   await page.getByRole('button', { name: 'Stream', exact: true }).click()
-  await page.getByRole('option', { name, exact: true }).click()
+  // The menu shows one family at a time; searching finds a name in any.
+  await page.getByRole('textbox', { name: 'Search stream names' }).fill(name)
+  await page.getByRole('option', { name: new RegExp(`^${name}\\b`) }).first().click()
 }
 
 /** The vertical middle of a stream's row, from its name in the header column. */

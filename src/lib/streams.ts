@@ -121,7 +121,25 @@ export function normalizeKeyframes(span: Pick<StreamSpan, 'startTime' | 'endTime
   if (!ks.length) return [{ time: span.startTime, prominence: 0.5, depth: 0.5 }]
   if (ks[0].time > span.startTime + KEY_EPS) ks.unshift({ ...ks[0], time: span.startTime, ramp: false })
   else ks[0] = { ...ks[0], time: span.startTime }
-  return ks
+  return withoutRepeats(ks)
+}
+
+/**
+ * Keyframes with every one that changes nothing taken out: a held keyframe
+ * (no ramp in or out) with the same values as the one before it. Painting
+ * section by section left one at every guide line; a stretch at one value is
+ * one stretch (docs/decisions.md, "Streams: One Stretch per Value").
+ */
+function withoutRepeats(ks: StreamKeyframe[]): StreamKeyframe[] {
+  const out: StreamKeyframe[] = [ks[0]]
+  for (let i = 1; i < ks.length; i++) {
+    const prev = out[out.length - 1]
+    const k = ks[i]
+    const same = Math.abs(k.prominence - prev.prominence) < 1e-6 && Math.abs(k.depth - prev.depth) < 1e-6
+    if (same && !prev.ramp && !k.ramp) continue
+    out.push(k)
+  }
+  return out
 }
 
 /** Prominence and depth at `t`: held from the keyframe before, or ramped to the next. */
@@ -412,6 +430,30 @@ export function moveStreamEnd(doc: StrataDocument, spanId: string, end: 'start' 
   })
 }
 
+/** The span in the same stream that touches `spanId` at that end, if any: the other side of a shared edge. */
+export function touchingSpan(doc: StrataDocument, spanId: string, end: 'start' | 'end'): StreamSpan | null {
+  const hit = findStreamSpan(doc, spanId)
+  if (!hit) return null
+  const at = end === 'start' ? hit.span.startTime : hit.span.endTime
+  return hit.layer.data.spans.find((o) => o.id !== spanId && Math.abs((end === 'start' ? o.endTime : o.startTime) - at) <= ON_EPS) ?? null
+}
+
+/**
+ * The edge two touching spans of one stream share, moved to `t` for both, as
+ * a Segments boundary moves (docs/decisions.md, "Streams: One Stretch per
+ * Value"). Neither span can shrink below a tenth of a second.
+ */
+export function moveSharedEdge(doc: StrataDocument, leftId: string, rightId: string, t: number): StrataDocument {
+  const left = findStreamSpan(doc, leftId)?.span
+  const right = findStreamSpan(doc, rightId)?.span
+  if (!left || !right) return doc
+  const time = Math.max(left.startTime + 0.1, Math.min(right.endTime - 0.1, t))
+  // Whichever side the edge moves away from goes first, so the other has room.
+  return time >= left.endTime
+    ? moveStreamEnd(moveStreamEnd(doc, rightId, 'start', time), leftId, 'end', time)
+    : moveStreamEnd(moveStreamEnd(doc, leftId, 'end', time), rightId, 'start', time)
+}
+
 /** A stream span's label set, with a slug made from it the first time (one namespace with Segments' spans and markers). */
 export function labelStreamSpan(doc: StrataDocument, spanId: string, label: string, taken: Set<string>): StrataDocument {
   return updateStreamSpan(doc, spanId, (s) => {
@@ -567,13 +609,22 @@ export function renameStreamTerm(doc: StrataDocument, termId: string, label: str
  * order they show in.
  */
 export function moveStreamBefore(doc: StrataDocument, layerId: string, targetId: string): StrataDocument {
+  return moveStreamBeside(doc, layerId, targetId, 'before')
+}
+
+/**
+ * A stream moved to just above or just below another, into the other's group.
+ * Below a group's last stream is the bottom of that group, so a stream can be
+ * dropped onto the end of a group as well as its top.
+ */
+export function moveStreamBeside(doc: StrataDocument, layerId: string, targetId: string, side: 'before' | 'after'): StrataDocument {
   if (layerId === targetId) return doc
   const order = orderedStreams(doc)
   const moving = order.find((l) => l.id === layerId)
   const target = order.find((l) => l.id === targetId)
   if (!moving || !target) return doc
   const rest = order.filter((l) => l.id !== layerId)
-  rest.splice(rest.indexOf(target), 0, { ...moving, data: { ...moving.data, group: target.data.group } })
+  rest.splice(rest.indexOf(target) + (side === 'after' ? 1 : 0), 0, { ...moving, data: { ...moving.data, group: target.data.group } })
   // Top of the drawing order has the highest displayOrder.
   const placed = new Map(rest.map((l, i) => [l.id, { group: l.data.group, displayOrder: rest.length - i }]))
   return {

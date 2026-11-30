@@ -4,8 +4,8 @@
  * prominence cell by cell, and splitting.
  */
 import { describe, it, expect } from 'vitest'
-import { addStream, addStreamSpan, findStreamSpan, labelStreamSpan, streamLayers, valueAt } from '@/lib/streams'
-import { cellAt, cellsBetween, clearStream, fillStream, guideLines, isCovered, setValueBetween, splitStreamSpan, streamEnds, stripLayers } from '@/lib/streamPaint'
+import { addStream, addStreamSpan, findStreamSpan, labelStreamSpan, normalizeKeyframes, streamLayers, valueAt } from '@/lib/streams'
+import { cellAt, cellsBetween, clearStream, fillStream, guideLines, isCovered, setValueBetween, setValueWhole, splitStreamSpan, streamEnds, stripLayers } from '@/lib/streamPaint'
 import { makeDoc, makeLayer, makeSpan } from './fixtures'
 import type { StrataDocument } from '@/types/strata'
 
@@ -27,6 +27,8 @@ describe('guides', () => {
     const { doc } = base()
     expect(guideLines(doc, null)).toEqual([0, 8, 16, 24, 32])
     expect(guideLines(doc, ['bars', 'phrases'])).toHaveLength(17)
+    // None chosen is a choice: no guides, not the default.
+    expect(guideLines(doc, [])).toEqual([])
     // A chosen layer that is gone falls back to the default.
     expect(guideLines(doc, ['gone'])).toEqual([0, 8, 16, 24, 32])
   })
@@ -91,6 +93,42 @@ describe('painting a value', () => {
     const s = findStreamSpan(made.doc, made.spanId)!.span
     const next = setValueBetween(s, 8, 24, { prominence: 0 })
     expect(next.keyframes.map((k) => k.time)).toEqual([0, 8])
+  })
+
+  it('leaves one keyframe per change, not one per section painted', () => {
+    const { doc, layerId } = base()
+    const made = addStreamSpan(doc, layerId, 0, 32)!
+    let s = findStreamSpan(made.doc, made.spanId)!.span
+    // Bar by bar from 8 to 24, all at the top step: one stretch, not eight.
+    for (let t = 8; t < 24; t += 2) s = { ...s, keyframes: normalizeKeyframes(setValueBetween(s, t, t + 2, { prominence: 1 })) }
+    expect(s.keyframes.map((k) => [k.time, k.prominence])).toEqual([[0, 0.5], [8, 1], [24, 0.5]])
+    // Painting the value it already has leaves nothing behind.
+    const same = normalizeKeyframes(setValueBetween(s, 2, 4, { prominence: 0.5 }))
+    expect(same.map((k) => k.time)).toEqual([0, 8, 24])
+  })
+
+  it('sets the whole span at one value in one go', () => {
+    const { doc, layerId } = base()
+    const made = addStreamSpan(doc, layerId, 0, 32)!
+    const s = findStreamSpan(made.doc, made.spanId)!.span
+    const painted = setValueBetween(setValueBetween(s, 8, 16, { prominence: 1 }), 20, 24, { prominence: 0 })
+    const whole = setValueWhole(painted, { prominence: 1 })
+    expect(whole.keyframes).toHaveLength(1)
+    expect(valueAt(whole, 22).prominence).toBe(1)
+  })
+
+  it('keeps a keyframe a ramp starts from or runs to', () => {
+    const ks = normalizeKeyframes({
+      startTime: 0,
+      endTime: 10,
+      keyframes: [
+        { time: 0, prominence: 0.5, depth: 0.5, ramp: true },
+        { time: 4, prominence: 0.5, depth: 0.5 },
+        { time: 6, prominence: 0.5, depth: 0.5, ramp: true },
+        { time: 8, prominence: 1, depth: 0.5 },
+      ],
+    })
+    expect(ks.map((k) => k.time)).toEqual([0, 4, 6, 8])
   })
 })
 

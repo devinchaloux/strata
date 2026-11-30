@@ -43,10 +43,12 @@ function gridChoice(doc: StrataDocument, ids: string[] | null): 'bars' | 'beats'
 
 /**
  * The layers the guides come from: the chosen ones that still have spans, in
- * display order. With nothing usable chosen (no layer left and no grid), the
- * default: the layer nearest phrase length.
+ * display order. Never chosen (null), or every chosen one gone, the default:
+ * the layer nearest phrase length. Chosen as none (an empty list), none
+ * (docs/decisions.md, "Streams: One Stretch per Value").
  */
 export function guideLayers(doc: StrataDocument, ids: string[] | null): Layer[] {
+  if (ids && ids.length === 0) return []
   const usable = doc.layers.filter((l) => l.type === 'segmentation' && segmentSpans(l).length > 0)
   const chosen = ids ? usable.filter((l) => ids.includes(l.id)) : []
   if (chosen.length) return chosen.sort((a, b) => b.displayOrder - a.displayOrder)
@@ -266,6 +268,15 @@ export function setValueBetween(span: StreamSpan, a: number, b: number, patch: P
   if (end < span.endTime - EPS) next.push(onEnd ?? { time: end, ...atEnd })
   next.push(...after)
   return { ...span, keyframes: next }
+}
+
+/**
+ * The span at one value from end to end: every change of prominence (or
+ * depth) inside it gone, and the other value kept as it was at the start.
+ * For setting a whole stretch at once rather than cell by cell.
+ */
+export function setValueWhole(span: StreamSpan, patch: Partial<Pick<StreamKeyframe, 'prominence' | 'depth'>>): StreamSpan {
+  return { ...span, keyframes: [{ time: span.startTime, ...valueAt(span, span.startTime), ...patch }] }
 }
 
 // ── Splitting ──

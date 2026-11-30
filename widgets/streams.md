@@ -155,7 +155,8 @@ timeline.
 - **Guides** (remembered per viewer): faint dashed lines from one or more
   Segments layers' boundaries down through the streams, chosen in the
   **Guides** chip at the right of the tool row ("Guides: Phrases ▾"), which
-  also turns them off. The beat grid can be a guide too, by its bar lines or
+  also turns them off. Unticking every source leaves none ("Guides: none"):
+  no lines, no snapping to them, and nothing to fill or paint by. The beat grid can be a guide too, by its bar lines or
   every beat (**Beat grid: bars** / **beats**), for music at a steady tempo
   with no bar layer. While editing, thin rows above the first stream name
   the sections: one per guide layer with names on at least half its spans,
@@ -200,6 +201,11 @@ Segments' shared moments do ("Shared Moments Move Together"). A riser's end
 on the buildup's end stays there when the buildup moves. An end anywhere else
 is **free**. **Alt-drag** moves an attached end alone.
 
+**A shared edge.** Where two spans of one stream touch (after a split), the
+edge between them drags as one, as a Segments boundary does: both pieces
+follow, snapping as an end does. **Alt-drag** moves the one end alone, so
+the pieces part.
+
 Order doesn't matter. Starting with Streams and adding Segments later, the
 new layer's boundaries snap to the moments the streams already make.
 
@@ -229,7 +235,12 @@ set aside for now (§4).
 
 The tool row's **Prominence** steps are a brush: press one, then click or
 drag sections inside a span to set that value there (§5.8); press it again
-to stop. ↑ / ↓ set the value at the playhead instead, adding a keyframe
+to stop. **Whole span**, in the span's panel, sets the whole selected span to
+one step in a click, clearing every change inside it. A stretch at one value
+is one stretch: a keyframe that holds the value already held is dropped, on
+every edit and when a file opens, so painting section by section leaves one
+keyframe where the value changes, not one per section ("Streams: One Stretch
+per Value"). ↑ / ↓ set the value at the playhead instead, adding a keyframe
 there if there is none (§5.6). **R** turns on a ramp from the keyframe
 before the playhead to the next, as does the Ramp checkbox in the span's
 panel. The panel lists the keyframes (time, prominence) with Ramp and
@@ -288,6 +299,18 @@ it. **The Prominence steps** set prominence for exactly the cells clicked or
 dragged inside a span. Each click or drag is one undo step. With no guides
 (no Segments layer with spans), neither shows. While filling or painting, a
 span's end dots still drag: only its body and empty row space paint.
+
+**+ Stream** opens a browser like a DAW's: the families down the left, the
+names of the family under the pointer as a plain list on the right, and a
+search over every name (each shown with its family; Enter adds the first).
+A name that matches none is added as the file's own, with a one-line
+definition.
+
+**Reordering and grouping.** A stream's name drags: dropped on the top half
+of another stream it goes just above it, on the bottom half just below,
+in that stream's group, so dropping under a group's last stream adds it to
+the end of the group. Dropped on a group's heading, it joins the group at
+its top; a line (or, on a heading, a frame) shows where it will land.
 
 **The tool row, left to right** ("Streams UI Pass"): + Stream, Fill
 sections, Prominence 1 2 3, Split ▾ (with a span selected), a one-line hint

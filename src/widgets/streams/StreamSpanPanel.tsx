@@ -14,9 +14,9 @@ import { inputClass } from '@/components/Field'
 import { analysisLayers } from '@/lib/layers'
 import { slugsInUse } from '@/lib/slug'
 import { formatClock } from '@/lib/youtube'
-import { DEPTH_SHOWN, blockSteps, findStreamSpan, moments, nearMoment, labelStreamSpan, normalizeKeyframes, stepName, toStep, updateStreamSpan } from '@/lib/streams'
+import { DEPTH_SHOWN, blockSteps, fromStep, findStreamSpan, moments, nearMoment, labelStreamSpan, normalizeKeyframes, stepName, toStep, updateStreamSpan } from '@/lib/streams'
 import { blockForSpan } from '@/widgets/written-analysis/commentary'
-import { guideLines, streamEnds } from '@/lib/streamPaint'
+import { guideLines, setValueWhole, streamEnds } from '@/lib/streamPaint'
 
 export function StreamSpanPanel({ spanId }: { spanId: string }) {
   const doc = useDocumentStore((s) => s.document)
@@ -60,6 +60,24 @@ export function StreamSpanPanel({ spanId }: { spanId: string }) {
 
       <div className="flex flex-col gap-1">
         <span className="text-[12px] font-medium text-muted-foreground">How it sounds</span>
+        {/* The whole span at one step in one click, however many changes it holds. */}
+        <span className="text-[11px] text-muted-foreground">Whole span</span>
+        <div className="flex gap-1" role="group" aria-label="Prominence for the whole span">
+          {Array.from({ length: steps.prominence }, (_, i) => {
+            const on = keys.length === 1 && toStep(keys[0].prominence, steps.prominence) === i
+            return (
+              <button
+                key={i}
+                type="button"
+                aria-pressed={on}
+                className={`flex-1 rounded border px-1 py-0.5 text-[11px] ${on ? 'border-foreground bg-accent' : 'border-border hover:bg-accent'}`}
+                onClick={() => edit((s) => setValueWhole(s, { prominence: fromStep(i, steps.prominence) }))}
+              >
+                {stepName('prominence', i, steps.prominence)}
+              </button>
+            )
+          })}
+        </div>
         <table className="w-full text-[12px]">
           <thead>
             <tr className="text-left text-[11px] text-muted-foreground">
