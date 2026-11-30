@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { freeRegion, overlayWithHole, nudgeClear, CLEARANCE } from '@/lib/playerClearance'
+import { dialogPlace, freeRegion, overlayWithHole, nudgeClear, CLEARANCE } from '@/lib/playerClearance'
 
 const viewport = { w: 1440, h: 900 }
 
@@ -17,6 +17,26 @@ describe('freeRegion', () => {
   it('uses the side when above and below are too short', () => {
     const player = { x: 900, y: 100, w: 400, h: 700 }
     expect(freeRegion(viewport, player)).toEqual({ x: 0, y: 0, w: 892, h: 900 })
+  })
+})
+
+describe('dialogPlace', () => {
+  it('keeps a dialog at the middle of the window beside a mini player at the top right', () => {
+    // The editor's own layout: the video sits top right above the diagram.
+    const player = { x: 1000, y: 52, w: 355, h: 200 }
+    const p = dialogPlace({ w: 1400, h: 900 }, player, { w: 448, h: 300 })
+    expect(p.y).toBe(450)
+    expect(p.x + 448 / 2).toBeLessThanOrEqual(player.x - CLEARANCE)
+  })
+
+  it('is at the very middle when the player is out of the way', () => {
+    const p = dialogPlace(viewport, { x: 0, y: 760, w: 300, h: 140 }, { w: 448, h: 300 })
+    expect([p.x, p.y]).toEqual([720, 450])
+  })
+
+  it('falls back to the roomiest area when the dialog fits nowhere whole', () => {
+    const p = dialogPlace(viewport, { x: 300, y: 200, w: 840, h: 500 }, { w: 1400, h: 880 })
+    expect(p.region).toEqual(freeRegion(viewport, { x: 300, y: 200, w: 840, h: 500 }, { w: 1400, h: 880 }))
   })
 })
 

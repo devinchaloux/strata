@@ -2,12 +2,12 @@
  * Rendered inside every modal's content, which Radix mounts only while the
  * modal is open. While any is open, it measures the YouTube player and sets
  * CSS variables the shared overlay and content classes read: a hole in the
- * dimming over the player, and a position and height for the dialog in the
- * largest free area. With no YouTube player, or one scrolled out of view,
+ * dimming over the player, and a position and height for the dialog as near
+ * the middle of the window as it can be while clear of the player. With no YouTube player, or one scrolled out of view,
  * nothing is set and dialogs centre as usual. See lib/playerClearance.ts for the rule this follows.
  */
 import { useEffect } from 'react'
-import { freeRegion, getPlayerElement, overlayWithHole } from '@/lib/playerClearance'
+import { dialogPlace, getPlayerElement, overlayWithHole } from '@/lib/playerClearance'
 
 const VARS = ['--modal-hole', '--modal-x', '--modal-y', '--modal-max-h'] as const
 let open = 0
@@ -32,11 +32,12 @@ function place() {
   // where it fits. offsetWidth/Height ignore the transform that centres it.
   const dialogs = document.querySelectorAll<HTMLElement>('[role="dialog"], [role="alertdialog"]')
   const dialog = dialogs[dialogs.length - 1]
-  const need = dialog ? { w: dialog.offsetWidth, h: dialog.offsetHeight } : undefined
-  const region = freeRegion(viewport, player, need)
+  const need = dialog ? { w: dialog.offsetWidth, h: dialog.offsetHeight } : { w: 0, h: 0 }
+  // As near the middle of the window as it can be while clear of the player.
+  const { x, y, region } = dialogPlace(viewport, player, need)
   root.setProperty('--modal-hole', overlayWithHole(viewport, player))
-  root.setProperty('--modal-x', `${region.x + region.w / 2}px`)
-  root.setProperty('--modal-y', `${region.y + region.h / 2}px`)
+  root.setProperty('--modal-x', `${x}px`)
+  root.setProperty('--modal-y', `${y}px`)
   root.setProperty('--modal-max-h', `${Math.max(160, region.h - 32)}px`)
 }
 

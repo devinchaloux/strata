@@ -162,6 +162,7 @@ aren't part of this repository.
 - [A YouTube link is pasted in any shape and stored in one form.](decisions-archive.md#source-linking-2026-07-02)
 - [Relinking the same media keeps its offset; new media resets it.](decisions-archive.md#source-linking-2026-07-02)
 - [Nothing is ever drawn over the YouTube player; dialogs and menus move clear of it.](decisions-archive.md#menus-keep-clear-of-the-player-2026-10-02)
+- [A dialog sits as near the middle of the window as it can while clear of the player, beside it rather than under it when it fits there.](#dialogs-sit-near-the-middle-2026-11-30)
 - [The player is never hidden or under 200×200: it sits docked below the fold or as the corner mini player, which is where it starts.](decisions-archive.md#quick-setup-from-the-tempo-a-plainer-grid-menu-and-quick-pick-2026-10-24)
 
 **Point markers and keys**
@@ -310,7 +311,7 @@ By area, in the order the entries were made:
 
 **Commentary and lyrics:** [Written Analysis Widget (2026-09-27)](decisions-archive.md#written-analysis-widget-2026-09-27) · [Commentary Links to Point Markers (2026-09-27)](decisions-archive.md#commentary-links-to-point-markers-2026-09-27) · [Commentary on a Stretch of Time (2026-09-27)](decisions-archive.md#commentary-on-a-stretch-of-time-2026-09-27) · [Hiding Commentary (2026-09-27)](decisions-archive.md#hiding-commentary-2026-09-27) · [The Commentary Stack (2026-10-01)](decisions-archive.md#the-commentary-stack-2026-10-01) · [Lyrics Stay in the File; Shared Views Leave Them Out by Default (2026-10-01)](decisions-archive.md#lyrics-stay-in-the-file-shared-views-leave-them-out-by-default-2026-10-01) · [Shared Links Treat Lyrics Like Any Other View (2026-10-03)](decisions-archive.md#shared-links-treat-lyrics-like-any-other-view-2026-10-03) · [Lyrics Show in the Editor (2026-10-24)](decisions-archive.md#lyrics-show-in-the-editor-2026-10-24) · [Fixes From a Real Analysis: Stray Type List, Bar Over the Inspector, Untitled Spans (2026-10-24)](decisions-archive.md#fixes-from-a-real-analysis-stray-type-list-bar-over-the-inspector-untitled-spans-2026-10-24) · [Commentary in Markdown, Edited in Place (2026-10-24)](decisions-archive.md#commentary-in-markdown-edited-in-place-2026-10-24) · [One Commentary Editor (2026-11-05)](#one-commentary-editor-2026-11-05)
 
-**The player and the source:** [Player Chrome (Phase 0.3)](decisions-archive.md#player-chrome-phase-03) · [Source Linking (2026-07-02)](decisions-archive.md#source-linking-2026-07-02) · [Video Curtain Covers Every Dialog (2026-09-27)](decisions-archive.md#video-curtain-covers-every-dialog-2026-09-27) · [Dialogs Stay Clear of the Player (2026-09-27)](decisions-archive.md#dialogs-stay-clear-of-the-player-2026-09-27) · [Video Below the Fold (2026-09-27)](decisions-archive.md#video-below-the-fold-2026-09-27) · [Menus Keep Clear of the Player (2026-10-02)](decisions-archive.md#menus-keep-clear-of-the-player-2026-10-02) · [Click Track and Beat Matching (2026-10-24)](decisions-archive.md#click-track-and-beat-matching-2026-10-24)
+**The player and the source:** [Player Chrome (Phase 0.3)](decisions-archive.md#player-chrome-phase-03) · [Source Linking (2026-07-02)](decisions-archive.md#source-linking-2026-07-02) · [Video Curtain Covers Every Dialog (2026-09-27)](decisions-archive.md#video-curtain-covers-every-dialog-2026-09-27) · [Dialogs Stay Clear of the Player (2026-09-27)](decisions-archive.md#dialogs-stay-clear-of-the-player-2026-09-27) · [Video Below the Fold (2026-09-27)](decisions-archive.md#video-below-the-fold-2026-09-27) · [Menus Keep Clear of the Player (2026-10-02)](decisions-archive.md#menus-keep-clear-of-the-player-2026-10-02) · [Dialogs Sit Near the Middle (2026-11-30)](#dialogs-sit-near-the-middle-2026-11-30) · [Click Track and Beat Matching (2026-10-24)](decisions-archive.md#click-track-and-beat-matching-2026-10-24)
 
 **Reading, sharing, embedding and export:** [Sharing](decisions-archive.md#sharing) · [Embeddable Viewer](decisions-archive.md#embeddable-viewer) · [Export (2026-09-27)](decisions-archive.md#export-2026-09-27) · [The Reading View (2026-10-01)](decisions-archive.md#the-reading-view-2026-10-01) · [Sharing by Link (2026-10-01)](decisions-archive.md#sharing-by-link-2026-10-01) · [Export: Choose Layers, Cut Spans at the Range (2026-10-02)](decisions-archive.md#export-choose-layers-cut-spans-at-the-range-2026-10-02) · [Share From the Toolbar; Dropbox and OneDrive Links (2026-10-02)](decisions-archive.md#share-from-the-toolbar-dropbox-and-onedrive-links-2026-10-02) · [Example Analyses (2026-10-02)](decisions-archive.md#example-analyses-2026-10-02) · [Embedding an Analysis (2026-10-03)](decisions-archive.md#embedding-an-analysis-2026-10-03) · [Starting an Analysis from a Link (2026-10-03)](decisions-archive.md#starting-an-analysis-from-a-link-2026-10-03) · [Embed Zoom (2026-11-06)](#embed-zoom-2026-11-06) · [Embed Layout on Wide Screens (2026-11-06)](#embed-layout-on-wide-screens-2026-11-06) · [Layer Names Sized to Fit (2026-11-06)](#layer-names-sized-to-fit-2026-11-06) · [Save as PDF Through the Print Dialog (2026-11-23)](#save-as-pdf-through-the-print-dialog-2026-11-23) · [Commentary in the PDF (2026-11-23)](#commentary-in-the-pdf-2026-11-23) · [Read and Play on a Phone (2026-11-23)](#read-and-play-on-a-phone-2026-11-23) · [Following the Playhead (2026-11-23)](#following-the-playhead-2026-11-23) · [Hiding Layers in the Reading View (2026-11-23)](#hiding-layers-in-the-reading-view-2026-11-23) · [The Toolbar Folds When Narrow (2026-11-23)](#the-toolbar-folds-when-narrow-2026-11-23) · [Link-Only Through the Beta (2026-11-23)](#link-only-through-the-beta-2026-11-23) · [Google Drive Links Through a Drive-Only Proxy (2026-11-28)](#google-drive-links-through-a-drive-only-proxy-2026-11-28) · [Reading View Has a View Menu (2026-11-26)](#reading-view-has-a-view-menu-2026-11-26) · [Saving Back to the Page That Opened Strata (2026-11-27)](#saving-back-to-the-page-that-opened-strata-2026-11-27) · [Several Widgets in One Figure (2026-11-28)](#several-widgets-in-one-figure-2026-11-28) · [Opening to Save Back Starts Editing (2026-11-29)](#opening-to-save-back-starts-editing-2026-11-29)
 
@@ -3023,3 +3024,30 @@ taught the analyst.
 RowHeaders, GuidesChip, the canvas); StreamSpanPanel;
 `src/test/streams.test.ts`, `src/test/streamPaint.test.ts`,
 `e2e/streams.e2e.ts`.
+
+---
+
+## Dialogs Sit Near the Middle (2026-11-30)
+
+*From the maintainer: the warning before removing a stream, and Document
+settings, opened far down the window, "way too low - it should be
+centered".*
+
+**Decision.** A dialog still never covers the YouTube player ("Dialogs Stay
+Clear of the Player"). Of the free areas round the player that it fits in
+whole, it takes the one that lets it sit nearest the middle of the window,
+at the point nearest the middle. With the mini player at the top right, a
+small dialog sits at the window's middle height, to the player's left; a
+wide one sits under the player, as high as it can. One that fits nowhere
+whole goes in the roomiest area, as before.
+
+**Why.** Each dialog was centred in the largest free area. With the player
+at the top, that was the strip below it, so every dialog sat in the lower
+half of the window, though the side had room at the middle.
+
+**Open.** A wide dialog could reach the true middle if the player moved
+into the corner, or the Inspector folded, while it's open. That changes
+the layout, so it waits for the maintainer.
+
+`dialogPlace` in lib/playerClearance.ts; KeepsClearOfPlayer;
+`src/test/playerClearance.test.ts`.
