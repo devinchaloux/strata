@@ -28,7 +28,7 @@ import { useDocumentStore } from '@/store/documentStore'
 import { useUIStore } from '@/store/uiStore'
 import { autoLogLambda, findFlats, heldIndices, holdBoundaries, normalizePlan, planFrom, rampsOffered, runTimes, LOG_LAMBDA_MAX, LOG_LAMBDA_MIN, type NormalizeMode } from '@/lib/normalize'
 import { sharedLines } from '@/lib/linkedBoundaries'
-import { detectTempoMap, fitTempoMap, rateText, type MapPiece } from '@/lib/tempoMap'
+import { detectTempoMap, fitTempoMap, mapText, rateText, type MapPiece } from '@/lib/tempoMap'
 import { beatsPerBarAt, TEMPO_MOVES_BPM } from '@/lib/tempoLane'
 import { segmentSpans } from '@/lib/layers'
 import type { Span } from '@/types/strata'
@@ -54,7 +54,19 @@ export function NormalizePanel({ spans, onClose }: { spans: Span[]; onClose: () 
   const [chosen, setMode] = useState<NormalizeMode | null>(null)
   const mode: NormalizeMode = chosen === 'ramps' && !offered ? 'smooth' : (chosen ?? (offered ? 'ramps' : 'smooth'))
   const [movedPieces, setMovedPieces] = useState<MapPiece[] | null>(null)
+  const [showMap, setShowMap] = useState(false)
   const pieces = movedPieces ?? proposed
+  // A corner dragged on the diagram: move it to that bar, each side keeping two bars.
+  const cornerMove = useUIStore((s) => s.normalizeCornerMove)
+  const [seenMove, setSeenMove] = useState(cornerMove?.n ?? 0)
+  if (cornerMove && cornerMove.n !== seenMove) {
+    setSeenMove(cornerMove.n)
+    const { i, to } = cornerMove
+    const ps = pieces
+    if (ps[i + 1] && to - ps[i].from >= 2 && ps[i + 1].to - to >= 2 && to !== ps[i].to) {
+      setMovedPieces(ps.map((p, j) => (j === i ? { ...p, to } : j === i + 1 ? { ...p, from: to } : p)))
+    }
+  }
   const [logLambda, setLogLambda] = useState<number | null>(null)
   const [intoNew, setIntoNew] = useState(false)
   const g = logLambda ?? auto
@@ -176,7 +188,7 @@ export function NormalizePanel({ spans, onClose }: { spans: Span[]; onClose: () 
       )}
 
       {shared.length > 0 && (
-        <div className="flex items-center gap-1" role="group" aria-label="Hold lines">
+        <div className="flex w-full items-center gap-1" role="group" aria-label="Hold lines">
           <span className="text-muted-foreground">Hold</span>
           {shared.map((h) => {
             const on = holdIds.includes(h.layerId)
@@ -215,42 +227,60 @@ export function NormalizePanel({ spans, onClose }: { spans: Span[]; onClose: () 
       </span>
 
       {mode === 'ramps' && map && (
-        <div className="flex w-full flex-wrap items-center gap-x-1.5 gap-y-1 text-[11.5px] tabular-nums text-muted-foreground" aria-label="Tempo map">
-          {map.segments.map((seg, i) => (
-            <span key={`${seg.from}-${seg.kind}`} className="flex items-center gap-1.5">
-              {seg.kind === 'steady' ? (
-                <span className="rounded bg-card px-1.5 py-0.5 font-medium text-foreground ring-1 ring-border">{seg.startBpm.toFixed(2)} BPM</span>
-              ) : seg.kind === 'ramp' ? (
-                <button
-                  type="button"
-                  onClick={() => reshape(i, seg.shape ?? 'percent')}
-                  className="rounded bg-card px-1.5 py-0.5 text-foreground ring-1 ring-border hover:bg-accent"
-                  title={`${Math.round(seg.startBpm)} to ${Math.round(seg.endBpm)} BPM. Click to change by the same ${seg.shape === 'percent' ? 'BPM' : 'percentage'} each bar.`}
-                >
-                  {rateText(seg)}
-                </button>
-              ) : (
-                <span title="A bar far off its neighbours, kept as marked">as marked</span>
-              )}
-              {i < map.segments.length - 1 && seg.kind !== 'asMarked' && map.segments[i + 1].kind !== 'asMarked' ? (
-                <span className="flex items-center gap-1">
-                  <span>to</span>
-                  <Corner name={barName(seg.to - 1)} label={`Corner after bar ${barName(seg.to - 1)}`} onStep={(by) => nudge(i, by)} />
-                  {seg.kind === 'ramp' && map.segments[i + 1].kind === 'ramp' && (
-                    <button type="button" onClick={() => join(i)} className="px-0.5 text-muted-foreground hover:text-foreground" aria-label={`Join the ramps at bar ${barName(seg.to - 1)}`} title="Join these two ramps into one">
-                      ×
-                    </button>
-                  )}
-                </span>
-              ) : i < map.segments.length - 1 ? (
-                <span>·</span>
-              ) : null}
+        // The tempo map in BPM only, one stretch a line, folded under a summary
+        // (docs/decisions.md, "Normalize Reads in BPM").
+        <div className="flex w-full flex-col gap-1 text-[11.5px] tabular-nums text-muted-foreground" aria-label="Tempo map">
+          <div className="flex flex-wrap items-center gap-x-3">
+            <span>
+              {[
+                [map.segments.filter((x) => x.kind === 'ramp').length, 'ramp'],
+                [map.segments.filter((x) => x.kind === 'steady').length, 'steady'],
+                [map.segments.filter((x) => x.kind === 'asMarked').length, 'as marked'],
+              ]
+                .filter(([n]) => n)
+                .map(([n, what]) => (what === 'ramp' ? `${n} ramp${n === 1 ? '' : 's'}` : `${n} ${what}`))
+                .join(' · ')}
             </span>
-          ))}
-          {movedPieces && (
-            <button type="button" onClick={() => setMovedPieces(null)} className="ml-2 text-[11px] font-medium text-foreground underline">
-              Back to proposed
+            <button type="button" className="font-medium text-foreground underline-offset-2 hover:underline" onClick={() => setShowMap(!showMap)} aria-expanded={showMap}>
+              {showMap ? 'Hide the tempo map ▴' : 'Show the tempo map ▾'}
             </button>
+            {movedPieces && (
+              <button type="button" onClick={() => setMovedPieces(null)} className="text-[11px] font-medium text-foreground underline">
+                Back to proposed
+              </button>
+            )}
+          </div>
+          {showMap && (
+            <ol className="flex flex-col gap-0.5">
+              {map.segments.map((seg, i) => {
+                const last = i === map.segments.length - 1
+                const next = map.segments[i + 1]
+                const movable = !last && seg.kind !== 'asMarked' && next?.kind !== 'asMarked'
+                return (
+                  <li key={`${seg.from}-${seg.kind}`} className="flex flex-wrap items-center gap-x-2">
+                    <span className="w-24 shrink-0">{seg.to - seg.from === 1 ? `Bar ${barName(seg.from)}` : `Bars ${barName(seg.from)}–${barName(seg.to - 1)}`}</span>
+                    <span className="w-14 shrink-0">{seg.kind === 'ramp' ? 'ramp' : seg.kind === 'steady' ? 'steady' : ''}</span>
+                    <span className="min-w-28 font-medium text-foreground">{mapText(seg)}</span>
+                    {seg.kind === 'ramp' && (
+                      <button
+                        type="button"
+                        onClick={() => reshape(i, seg.shape ?? 'percent')}
+                        className="rounded px-1 text-[11px] hover:bg-accent"
+                        title={`Its curve changes ${rateText(seg)}. Click for the same ${seg.shape === 'percent' ? 'BPM' : 'percentage'} each bar instead.`}
+                      >
+                        curve: {seg.shape === 'percent' ? 'even %' : 'even BPM'}
+                      </button>
+                    )}
+                    {movable && <Corner name={barName(seg.to - 1)} label={`Stretch ends at bar ${barName(seg.to - 1)}`} onStep={(by) => nudge(i, by)} />}
+                    {seg.kind === 'ramp' && next?.kind === 'ramp' && (
+                      <button type="button" onClick={() => join(i)} className="rounded px-1 text-[11px] hover:bg-accent" title="Make this ramp and the next one ramp">
+                        join with next
+                      </button>
+                    )}
+                  </li>
+                )
+              })}
+            </ol>
           )}
         </div>
       )}
@@ -279,7 +309,7 @@ export function NormalizePanel({ spans, onClose }: { spans: Span[]; onClose: () 
   )
 }
 
-/** A corner of a steady stretch: its bar, with − and + to move it a bar earlier or later. */
+/** Where a stretch ends: its last bar, with − and + to move the corner a bar earlier or later. */
 function Corner({ name, label, onStep }: { name: string; label: string; onStep: (by: number) => void }) {
   const step = 'h-5 w-5 rounded border border-border bg-card text-foreground hover:bg-accent'
   return (
@@ -287,7 +317,7 @@ function Corner({ name, label, onStep }: { name: string; label: string; onStep: 
       <button type="button" className={step} onClick={() => onStep(-1)} aria-label="A bar earlier">
         −
       </button>
-      <span className="min-w-[2ch] text-center font-medium text-foreground">{name}</span>
+      <span className="min-w-[2ch] text-center text-foreground">ends at bar {name}</span>
       <button type="button" className={step} onClick={() => onStep(1)} aria-label="A bar later">
         +
       </button>

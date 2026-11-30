@@ -376,7 +376,20 @@ export function rampsPlan(times: number[], pieces: MapPiece[]): NormalizePlan {
   return planFrom(times, fitTempoMap(times, pieces).times)
 }
 
-/** A ramp's rate as the strip and the tempo widget write it: "+3.9%/bar", "−2.9 BPM/bar". */
+/**
+ * A stretch of the tempo map as the strip and the tempo widget write it, in
+ * BPM only (docs/decisions.md, "Normalize Reads in BPM"): a steady stretch's
+ * tempo ("126.01 BPM"), a ramp's tempo where it starts and ends ("104 → 120
+ * BPM"), or "as marked".
+ */
+export function mapText(s: MapSegment): string {
+  if (s.kind === 'steady') return `${s.startBpm.toFixed(2)} BPM`
+  if (s.kind === 'asMarked') return 'as marked'
+  const bpm = (v: number) => (Math.abs(s.endBpm - s.startBpm) < 2 ? v.toFixed(1) : Math.round(v).toString())
+  return `${bpm(s.startBpm)} → ${bpm(s.endBpm)} BPM`
+}
+
+/** A ramp's rate per bar, for the shape menu: "+3.9%/bar", "−2.9 BPM/bar". */
 export function rateText(s: MapSegment): string {
   const sign = s.rate < 0 ? '−' : '+'
   const v = Math.abs(s.rate)

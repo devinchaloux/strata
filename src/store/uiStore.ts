@@ -322,6 +322,13 @@ export interface UIState {
   /** Normalize's preview (lib/normalize.ts): where a run's boundaries would go, drawn over the layer, and, for Steady between ramps, where each steady stretch starts and ends. */
   normalizePreview: { layerId: string; times: number[]; corners?: number[] } | null
   setNormalizePreview: (preview: { layerId: string; times: number[]; corners?: number[] } | null) => void
+  /**
+   * A corner of the tempo map dragged on the diagram (docs/decisions.md,
+   * "Normalize Reads in BPM"): corner `i` (after the map's i-th stretch) to
+   * the run's boundary `to`. The Normalize strip owns the map and applies it.
+   */
+  normalizeCornerMove: { i: number; to: number; n: number } | null
+  requestNormalizeCornerMove: (i: number, to: number) => void
   /** Normalize's mode (docs/decisions.md, "Where Controls Live"): the bars it is open on, or null when closed. */
   normalizing: string[] | null
   setNormalizing: (spanIds: string[] | null) => void
@@ -582,6 +589,8 @@ const useUIStore = create<UIState>()((set, get) => ({
   setBarGroup: (n) => set({ barGroup: Math.max(1, Math.min(16, Math.round(n))) }),
   normalizePreview: null,
   setNormalizePreview: (normalizePreview) => set({ normalizePreview }),
+  normalizeCornerMove: null,
+  requestNormalizeCornerMove: (i, to) => set((s) => ({ normalizeCornerMove: { i, to, n: (s.normalizeCornerMove?.n ?? 0) + 1 } })),
   toast: null,
   showToast: (text, options) => set((s) => ({ toast: { text, undo: options?.undo ?? true, n: (s.toast?.n ?? 0) + 1 } })),
   clearToast: () => set({ toast: null }),

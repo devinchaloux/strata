@@ -4,7 +4,7 @@
  * fitted as one continuous tempo line.
  */
 import { describe, it, expect } from 'vitest'
-import { detectTempoMap, fitTempoMap, rampsPlan, rateText, type MapPiece } from '@/lib/tempoMap'
+import { detectTempoMap, fitTempoMap, mapText, rampsPlan, rateText, type MapPiece } from '@/lib/tempoMap'
 
 function rng(seed: number) {
   let s = seed >>> 0
@@ -128,5 +128,21 @@ describe('fitTempoMap', () => {
     expect(plan.times[0]).toBe(times[0])
     expect(plan.times[70]).toBe(times[70])
     expect(plan.moved).toBeGreaterThan(0)
+  })
+})
+
+// The strip and the tempo widget write the map in BPM only ("Normalize Reads in BPM").
+describe('mapText', () => {
+  const seg = (over: Partial<Parameters<typeof mapText>[0]>) => ({ from: 0, to: 4, kind: 'ramp' as const, startBpm: 104.2, endBpm: 120.4, rate: 3.7, shape: 'percent' as const, ...over })
+  it('writes a ramp as where it starts and ends, whatever its curve', () => {
+    expect(mapText(seg({}))).toBe('104 → 120 BPM')
+    expect(mapText(seg({ shape: 'bpm', rate: 4 }))).toBe('104 → 120 BPM')
+  })
+  it('keeps a decimal on a ramp that moves less than 2 BPM', () => {
+    expect(mapText(seg({ startBpm: 125.4, endBpm: 126.6 }))).toBe('125.4 → 126.6 BPM')
+  })
+  it('writes a steady stretch as its tempo, and an odd bar as marked', () => {
+    expect(mapText(seg({ kind: 'steady', startBpm: 125.99, endBpm: 125.99, rate: 0 }))).toBe('125.99 BPM')
+    expect(mapText(seg({ kind: 'asMarked' }))).toBe('as marked')
   })
 })
