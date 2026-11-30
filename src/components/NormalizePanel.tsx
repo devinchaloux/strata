@@ -28,7 +28,7 @@ import { useDocumentStore } from '@/store/documentStore'
 import { useUIStore } from '@/store/uiStore'
 import { autoLogLambda, findFlats, heldIndices, holdBoundaries, normalizePlan, planFrom, rampsOffered, runTimes, LOG_LAMBDA_MAX, LOG_LAMBDA_MIN, type NormalizeMode } from '@/lib/normalize'
 import { sharedLines } from '@/lib/linkedBoundaries'
-import { detectTempoMap, fitTempoMap, mapText, rateText, type MapPiece } from '@/lib/tempoMap'
+import { detectTempoMap, fitTempoMap, mapText, nearestAllowed, rateText, snapCorners, type MapPiece } from '@/lib/tempoMap'
 import { beatsPerBarAt, TEMPO_MOVES_BPM } from '@/lib/tempoLane'
 import { segmentSpans } from '@/lib/layers'
 import type { Span } from '@/types/strata'
@@ -55,22 +55,6 @@ export function NormalizePanel({ spans, onClose }: { spans: Span[]; onClose: () 
   const mode: NormalizeMode = chosen === 'ramps' && !offered ? 'smooth' : (chosen ?? (offered ? 'ramps' : 'smooth'))
   const [movedPieces, setMovedPieces] = useState<MapPiece[] | null>(null)
   const [showMap, setShowMap] = useState(false)
-  const pieces = movedPieces ?? proposed
-  // A corner dragged on the diagram: move it to that bar, each side keeping two bars.
-  const cornerMove = useUIStore((s) => s.normalizeCornerMove)
-  const [seenMove, setSeenMove] = useState(cornerMove?.n ?? 0)
-  if (cornerMove && cornerMove.n !== seenMove) {
-    setSeenMove(cornerMove.n)
-    const { i, to } = cornerMove
-    const ps = pieces
-    if (ps[i + 1] && to - ps[i].from >= 2 && ps[i + 1].to - to >= 2 && to !== ps[i].to) {
-      setMovedPieces(ps.map((p, j) => (j === i ? { ...p, to } : j === i + 1 ? { ...p, from: to } : p)))
-    }
-  }
-  const [logLambda, setLogLambda] = useState<number | null>(null)
-  const [intoNew, setIntoNew] = useState(false)
-  const g = logLambda ?? auto
-  const map = useMemo(() => (times && mode === 'ramps' && pieces.length ? fitTempoMap(times, pieces, beats) : null), [times, mode, pieces, beats])
   const firstId = spans[0]?.id
   const layerId = useMemo(
     () => doc?.layers.find((l) => l.type === 'segmentation' && l.data.spans.some((s) => s.id === firstId))?.id ?? null,
@@ -78,6 +62,36 @@ export function NormalizePanel({ spans, onClose }: { spans: Span[]; onClose: () 
   )
   // Layers sharing some of the run's lines, and the ones chosen to hold.
   const shared = useMemo(() => (doc && layerId && times ? sharedLines(doc, layerId, times) : []), [doc, layerId, times])
+  // Corners on another layer ("Tempo-Map Corners on Another Layer"): off (bars) by
+  // default; with a layer chosen, corners sit only on the run's boundaries on its lines.
+  const [cornerLayerId, setCornerLayerId] = useState<string | null>(null)
+  const cornerLayer = shared.find((h) => h.layerId === cornerLayerId) ?? null
+  const allowed = useMemo(() => (times && cornerLayer ? [...heldIndices(times, [cornerLayer.lines])].sort((a, b) => a - b) : null), [times, cornerLayer])
+  const snapped = useMemo(() => (allowed ? snapCorners(proposed, allowed) : proposed), [proposed, allowed])
+  const pieces = movedPieces ?? snapped
+  /** Where a corner may go, between its neighbours' first and last bars: any bar, or only the chosen layer's lines. */
+  const cornerTarget = (i: number, at: number): number | null => {
+    const lo = pieces[i].from + 2
+    const hi = pieces[i + 1].to - 2
+    if (allowed) return nearestAllowed(allowed, at, lo, hi)
+    return at >= lo && at <= hi ? at : null
+  }
+  // A corner dragged on the diagram: move it to that bar, each side keeping two bars.
+  const cornerMove = useUIStore((s) => s.normalizeCornerMove)
+  const [seenMove, setSeenMove] = useState(cornerMove?.n ?? 0)
+  if (cornerMove && cornerMove.n !== seenMove) {
+    setSeenMove(cornerMove.n)
+    const { i } = cornerMove
+    const to = pieces[i + 1] ? cornerTarget(i, cornerMove.to) : null
+    if (to !== null && to !== pieces[i].to) {
+      setMovedPieces(pieces.map((p, j) => (j === i ? { ...p, to } : j === i + 1 ? { ...p, from: to } : p)))
+    }
+  }
+  const [logLambda, setLogLambda] = useState<number | null>(null)
+  const [intoNew, setIntoNew] = useState(false)
+  const g = logLambda ?? auto
+  const map = useMemo(() => (times && mode === 'ramps' && pieces.length ? fitTempoMap(times, pieces, beats) : null), [times, mode, pieces, beats])
+  // Layers sharing some of the run's lines, and the ones chosen to hold.
   const [holdIds, setHoldIds] = useState<string[]>([])
   const held = useMemo(
     () => (times ? heldIndices(times, shared.filter((h) => holdIds.includes(h.layerId)).map((h) => h.lines)) : new Set<number>()),
@@ -124,8 +138,10 @@ export function NormalizePanel({ spans, onClose }: { spans: Span[]; onClose: () 
   const barName = (k: number) => ordered[k]?.label?.trim() || String(k + 1)
   /** Move the corner after piece `i` by a bar, each side keeping two bars. */
   const nudge = (i: number, by: number) => {
-    const c = pieces[i].to + by
-    if (c - pieces[i].from < 2 || pieces[i + 1].to - c < 2) return
+    // A bar at a time, or, with corners on a layer, to that layer's next line.
+    const here = pieces[i].to
+    const c = allowed ? (by > 0 ? allowed.find((k) => k > here) : [...allowed].reverse().find((k) => k < here)) : here + by
+    if (c === undefined || c - pieces[i].from < 2 || pieces[i + 1].to - c < 2) return
     setMovedPieces(pieces.map((p, j) => (j === i ? { ...p, to: c } : j === i + 1 ? { ...p, from: c } : p)))
   }
   /** Take away the corner between two ramps: one ramp from the first's start to the second's end. */
@@ -244,6 +260,27 @@ export function NormalizePanel({ spans, onClose }: { spans: Span[]; onClose: () 
             <button type="button" className="font-medium text-foreground underline-offset-2 hover:underline" onClick={() => setShowMap(!showMap)} aria-expanded={showMap}>
               {showMap ? 'Hide the tempo map ▴' : 'Show the tempo map ▾'}
             </button>
+            {shared.length > 0 && (
+              <label className="flex items-center gap-1" title="Put the map's corners only on another layer's lines, such as phrase boundaries: tempo changes in a DAW track usually land there.">
+                Corners on
+                <select
+                  className="rounded border border-border bg-card px-1 py-0.5 text-[11.5px] text-foreground"
+                  value={cornerLayerId ?? ''}
+                  onChange={(e) => {
+                    setCornerLayerId(e.target.value || null)
+                    setMovedPieces(null)
+                  }}
+                  aria-label="Corners on"
+                >
+                  <option value="">any bar</option>
+                  {shared.map((h) => (
+                    <option key={h.layerId} value={h.layerId}>
+                      {h.label || 'Untitled'} lines
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             {movedPieces && (
               <button type="button" onClick={() => setMovedPieces(null)} className="text-[11px] font-medium text-foreground underline">
                 Back to proposed

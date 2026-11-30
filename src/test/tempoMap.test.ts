@@ -146,3 +146,27 @@ describe('mapText', () => {
     expect(mapText(seg({ kind: 'asMarked' }))).toBe('as marked')
   })
 })
+
+// Corners on another layer ("Tempo-Map Corners on Another Layer").
+describe('snapCorners', () => {
+  it('moves each corner to the nearest allowed boundary, keeping two bars a side', async () => {
+    const { snapCorners } = await import('@/lib/tempoMap')
+    const pieces: MapPiece[] = [
+      { from: 0, to: 11, kind: 'ramp' },
+      { from: 11, to: 30, kind: 'steady' },
+      { from: 30, to: 40, kind: 'ramp' },
+    ]
+    const out = snapCorners(pieces, [0, 8, 16, 24, 32, 40])
+    expect(out.map((p) => [p.from, p.to])).toEqual([[0, 8], [8, 32], [32, 40]])
+  })
+
+  it('leaves a corner with no allowed boundary in reach, and corners beside a bar kept as marked', async () => {
+    const { snapCorners } = await import('@/lib/tempoMap')
+    const pieces: MapPiece[] = [
+      { from: 0, to: 5, kind: 'ramp' },
+      { from: 5, to: 6, kind: 'asMarked' },
+      { from: 6, to: 12, kind: 'steady' },
+    ]
+    expect(snapCorners(pieces, [0, 4, 12]).map((p) => [p.from, p.to])).toEqual([[0, 5], [5, 6], [6, 12]])
+  })
+})
