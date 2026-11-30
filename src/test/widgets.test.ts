@@ -125,6 +125,20 @@ describe('tempoView', () => {
     expect(deviationRange(v as never)).toBeLessThanOrEqual(40)
   })
 
+  it('keeps the map’s corners on another layer’s lines when asked, as Normalize does', () => {
+    // 24 bars steady at 120 BPM, then 16 ramping up to 140, under phrases of 4 bars.
+    const times = [0]
+    for (let k = 0; k < 40; k++) times.push(times[k] + 240 / (k < 24 ? 120 : 120 + ((k - 23) * 20) / 16))
+    const ramp: Span[] = times.slice(1).map((t, k) => ({ id: `r${k}`, startTime: times[k], endTime: t }))
+    const phrases: Span[] = Array.from({ length: 10 }, (_, k) => ({ id: `p${k}`, startTime: times[k * 4], endTime: times[k * 4 + 4] }))
+    const t = tempo('Bars', { display: { show: ['map'] } })
+    const d = makeDoc([makeLayer('Bars', ramp), makeLayer('Phrases', phrases), t], { duration: times[40] })
+    const phraseLines = new Set(phrases.flatMap((p) => [p.startTime, p.endTime]))
+    const on = tempoView(d, t, 'Phrases')
+    expect(on.mapCorners.length).toBeGreaterThan(0)
+    for (const c of on.mapCorners) expect([...phraseLines].some((x) => Math.abs(x - c) < 0.05)).toBe(true)
+  })
+
   it('has nothing to draw when its source is gone', () => {
     const t = tempo('Gone')
     const v = tempoView(doc(t), t)

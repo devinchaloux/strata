@@ -78,7 +78,8 @@ function TempoRow({ doc, layer, headerWidth, reading }: { doc: StrataDocument; l
   const scrollOffset = useUIStore((s) => s.scrollOffset)
   const viewportWidth = useUIStore((s) => s.viewportWidth)
   // Worked out again only when the analysis changes, not on every zoom and scroll.
-  const view = useMemo(() => tempoView(doc, layer), [doc, layer])
+  const cornerLayerId = useUIStore((s) => s.mapCornerLayerId)
+  const view = useMemo(() => tempoView(doc, layer, cornerLayerId), [doc, layer, cornerLayerId])
   const pps = computePps(zoom)
   const height = tempoRowHeight(layer)
   const width = Math.max(scrollableWidth(doc.duration, zoom), viewportWidth)

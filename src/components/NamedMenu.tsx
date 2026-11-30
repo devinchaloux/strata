@@ -6,6 +6,7 @@
  * closes the menu and acts. Used by the app bar's File and Help menus.
  */
 import { useState, type ReactNode } from 'react'
+import { MenuHint } from './MenuHint'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 
 export interface NamedMenuItem {
@@ -70,12 +71,7 @@ export function NamedMenu({
               </button>
             </div>
           ))}
-          <p
-            className="-mx-1.5 -mb-1.5 mt-1 min-h-[2rem] rounded-b-md border-t border-border bg-(--guide-faint) px-3 py-2 text-[12px] leading-snug text-muted-foreground"
-            aria-live="polite"
-          >
-            {hint ?? rest ?? ' '}
-          </p>
+          <MenuHint>{hint ?? rest ?? ' '}</MenuHint>
         </div>
       </PopoverContent>
     </Popover>

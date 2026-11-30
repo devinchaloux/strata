@@ -327,6 +327,14 @@ export interface UIState {
    * "Normalize Reads in BPM"): corner `i` (after the map's i-th stretch) to
    * the run's boundary `to`. The Normalize strip owns the map and applies it.
    */
+  /**
+   * Where the tempo map's corners may sit (docs/decisions.md, "Tempo-Map
+   * Corners on Another Layer"): a Segments layer's id, so corners land only on
+   * its lines, or null for any bar. One choice for Normalize, the Tempo widget
+   * and exported figures, so they draw the same map. Session only.
+   */
+  mapCornerLayerId: string | null
+  setMapCornerLayerId: (id: string | null) => void
   normalizeCornerMove: { i: number; to: number; n: number } | null
   requestNormalizeCornerMove: (i: number, to: number) => void
   /** Normalize's mode (docs/decisions.md, "Where Controls Live"): the bars it is open on, or null when closed. */
@@ -589,6 +597,8 @@ const useUIStore = create<UIState>()((set, get) => ({
   setBarGroup: (n) => set({ barGroup: Math.max(1, Math.min(16, Math.round(n))) }),
   normalizePreview: null,
   setNormalizePreview: (normalizePreview) => set({ normalizePreview }),
+  mapCornerLayerId: null,
+  setMapCornerLayerId: (mapCornerLayerId) => set({ mapCornerLayerId }),
   normalizeCornerMove: null,
   requestNormalizeCornerMove: (i, to) => set((s) => ({ normalizeCornerMove: { i, to, n: (s.normalizeCornerMove?.n ?? 0) + 1 } })),
   toast: null,

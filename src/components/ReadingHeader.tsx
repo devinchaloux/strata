@@ -13,6 +13,7 @@
  * there, since a phone reads and plays (decisions.md, "Read and Play on a
  * Phone").
  */
+import { MenuHint } from './MenuHint'
 import { useState } from 'react'
 import { Check, ChevronDown } from 'lucide-react'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -61,12 +62,9 @@ function ViewMenu({ rows, rest }: { rows: ViewRow[]; rest: string }) {
               </button>
             </div>
           ))}
-          <p
-            className="-mx-1.5 -mb-1.5 mt-1 min-h-[2rem] rounded-b-md border-t border-border bg-(--guide-faint) px-3 py-2 text-[12px] leading-snug text-muted-foreground"
-            aria-live="polite"
-          >
+          <MenuHint>
             {hint ?? rest}
-          </p>
+          </MenuHint>
         </div>
       </PopoverContent>
     </Popover>
