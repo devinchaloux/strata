@@ -157,9 +157,11 @@ timeline.
   **Guides** chip at the right of the tool row ("Guides: Phrases ▾"), which
   also turns them off. The beat grid can be a guide too, by its bar lines or
   every beat (**Beat grid: bars** / **beats**), for music at a steady tempo
-  with no bar layer. While editing, a thin strip above the first stream
-  names the sections: from the coarsest guide layer with names on at least
-  half its spans, else the coarsest such layer that isn't the bar layer. They start on the layer whose spans are
+  with no bar layer. While editing, thin rows above the first stream name
+  the sections: one per guide layer with names on at least half its spans,
+  top to bottom, else the coarsest such layer that isn't the bar layer.
+  Clicking a name moves the playhead to that section's start; a
+  double-click plays from there. They start on the layer whose spans are
   nearest phrase length, about 8 to 30 seconds: bars are finer than quick
   entry needs, and sections coarser. While on, a stream's ends snap to them
   and to other streams' ends, and to nothing else: 12 px for a drag, 0.35 s

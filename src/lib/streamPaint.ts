@@ -104,21 +104,22 @@ export function cellsBetween(lines: number[], a: number, b: number, duration: nu
 }
 
 /**
- * The layer whose section names run along the top of Streams while it is
- * being edited (docs/decisions.md, "Streams UI Pass"): the coarsest guide
- * layer with names on at least half its spans, else the coarsest such
- * Segments layer that isn't the bar layer, else none.
+ * The layers whose section names run along the top of Streams while it is
+ * being edited, one row each (docs/decisions.md, "Streams UI Pass"): every
+ * guide layer with names on at least half its spans, top to bottom as
+ * Segments shows them; else the coarsest such Segments layer that isn't the
+ * bar layer; else none.
  */
-export function stripLayer(doc: StrataDocument, guideIds: string[] | null): Layer | null {
-  // Named means most of it is: a layer with one stray label would leave the strip nearly empty.
+export function stripLayers(doc: StrataDocument, guideIds: string[] | null): Layer[] {
+  // Named means most of it is: a layer with one stray label would leave its row nearly empty.
   const named = (l: Layer) => {
     const spans = segmentSpans(l)
     return spans.length > 0 && spans.filter((s) => (s.label ?? '').trim()).length * 2 >= spans.length
   }
-  const coarsest = (ls: Layer[]) => [...ls].sort((a, b) => segmentSpans(a).length - segmentSpans(b).length)[0] ?? null
   const fromGuides = guideLayers(doc, guideIds).filter(named)
-  if (fromGuides.length) return coarsest(fromGuides)
-  return coarsest(doc.layers.filter((l) => l.type === 'segmentation' && l.role !== 'bars' && named(l)))
+  if (fromGuides.length) return fromGuides
+  const coarsest = doc.layers.filter((l) => l.type === 'segmentation' && l.role !== 'bars' && named(l)).sort((a, b) => segmentSpans(a).length - segmentSpans(b).length)[0]
+  return coarsest ? [coarsest] : []
 }
 
 // ── Painting spans ──

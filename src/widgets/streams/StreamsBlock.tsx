@@ -26,7 +26,7 @@ import { inputClass } from '@/components/Field'
 import { EditingTag } from '@/components/EditingTag'
 import { RemoveWarning } from '@/components/RemoveWarning'
 import { NamedMenu } from '@/components/NamedMenu'
-import { GRID_BARS, GRID_BEATS, cellAt, cellsBetween, chosenGrid, clearStream, fillStream, guideInside, guideLayers, guideLines, hasGrid, isCovered, setValueBetween, splitStreamSpan, streamEnds, stripLayer } from '@/lib/streamPaint'
+import { GRID_BARS, GRID_BEATS, cellAt, cellsBetween, chosenGrid, clearStream, fillStream, guideInside, guideLayers, guideLines, hasGrid, isCovered, setValueBetween, splitStreamSpan, streamEnds, stripLayers } from '@/lib/streamPaint'
 import {
   STREAM_LIBRARY,
   addGroup,
@@ -123,11 +123,11 @@ export function StreamsBlock({ headerWidth, reading, controls }: { headerWidth: 
 // ── The section strip ──
 
 /**
- * The names of the sections the streams are painted from, in a thin strip
- * over the first stream, on the guides' lines ("Streams UI Pass"). They come
- * from the coarsest guide layer with names, or, when no guide layer has any,
- * the coarsest named Segments layer that isn't the bar layer (stripLayer).
- * While editing with Guides on only; the reading view and exports leave it out.
+ * The names of the sections the streams are painted from, over the first
+ * stream, on the guides' lines ("Streams UI Pass"): one thin row per guide
+ * layer with names, or, when none has any, the coarsest named Segments layer
+ * that isn't the bar layer (stripLayers). While editing with Guides on only;
+ * the reading view and exports leave it out.
  */
 const STRIP_H = 16
 
@@ -136,29 +136,43 @@ function SectionStrip({ doc, headerWidth }: { doc: StrataDocument; headerWidth: 
   const guideIds = useUIStore((s) => s.streamGuideLayerIds)
   const zoom = useUIStore((s) => s.zoom)
   const scrollOffset = useUIStore((s) => s.scrollOffset)
-  const layer = on ? stripLayer(doc, guideIds) : null
-  if (!layer) return null
+  const layers = on ? stripLayers(doc, guideIds) : []
+  if (!layers.length) return null
   const pps = computePps(zoom)
   return (
-    <div className="flex w-full border-b" style={{ height: STRIP_H, borderColor: 'var(--hairline)' }} aria-label={`Sections from ${layer.label}`}>
-      <div className="shrink-0" style={{ width: headerWidth }} />
-      <div className="relative min-w-0 flex-1 overflow-hidden">
-        {segmentSpans(layer).map((sp) => {
-          const left = sp.startTime * pps - scrollOffset
-          const width = (sp.endTime - sp.startTime) * pps
-          const text = (sp.label ?? '').trim()
-          return (
-            <span
-              key={sp.id}
-              className="absolute top-0 truncate border-l px-1 text-[10px] leading-4"
-              style={{ left, width, borderColor: 'var(--ink-faint)', color: 'var(--ink-muted)' }}
-              title={text}
-            >
-              {text}
-            </span>
-          )
-        })}
-      </div>
+    <div className="flex w-full flex-col border-b" style={{ borderColor: 'var(--hairline)' }}>
+      {layers.map((layer) => (
+        <div key={layer.id} className="flex w-full" style={{ height: STRIP_H }} aria-label={`Sections from ${layer.label}`}>
+          {/* The layer's name, drawn by CSS from data-name, so it isn't a second copy of the name in the page's text. */}
+          <div
+            className="shrink-0 truncate pl-2 text-[10px] leading-4 before:content-[attr(data-name)]"
+            style={{ width: headerWidth, color: 'var(--ink-faint)' }}
+            data-name={layer.label}
+            title={layer.label}
+          />
+          <div className="relative min-w-0 flex-1 overflow-hidden">
+            {segmentSpans(layer).map((sp) => {
+              const left = sp.startTime * pps - scrollOffset
+              const width = (sp.endTime - sp.startTime) * pps
+              const text = (sp.label ?? '').trim()
+              return (
+                // A click goes to the section's start; a double-click plays from there, as on Segments.
+                <button
+                  key={sp.id}
+                  type="button"
+                  className="absolute top-0 truncate border-l px-1 text-left text-[10px] leading-4 hover:bg-accent"
+                  style={{ left, width, borderColor: 'var(--ink-faint)', color: 'var(--ink-muted)' }}
+                  title={`Go to ${text || 'this section'} (${formatClock(sp.startTime)}); double-click to play from there`}
+                  onClick={() => useUIStore.getState().requestSeek(sp.startTime)}
+                  onDoubleClick={() => useUIStore.getState().requestSeek(sp.startTime, true)}
+                >
+                  {text}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      ))}
     </div>
   )
 }

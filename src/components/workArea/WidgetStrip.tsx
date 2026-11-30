@@ -48,7 +48,9 @@ export function WidgetStrip({ blocks, zoom }: { blocks: WidgetBlock[]; zoom: Zoo
               Add widget
             </button>
           </PopoverTrigger>
-          <PopoverContent align="start" className="flex w-72 flex-col gap-1 p-2 text-[13px]">
+          {/* Choosing a widget moves on to it: focus doesn't go back to Add widget, which,
+              arriving late on a slow machine, closed the new block's first menu. */}
+          <PopoverContent align="start" className="flex w-72 flex-col gap-1 p-2 text-[13px]" onCloseAutoFocus={(e) => e.preventDefault()}>
             {canAddStreams && (
               <button
                 className="flex flex-col items-start rounded px-2 py-1.5 text-left hover:bg-accent"

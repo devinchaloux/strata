@@ -5,7 +5,7 @@
  */
 import { describe, it, expect } from 'vitest'
 import { addStream, addStreamSpan, findStreamSpan, labelStreamSpan, streamLayers, valueAt } from '@/lib/streams'
-import { cellAt, cellsBetween, clearStream, fillStream, guideLines, isCovered, setValueBetween, splitStreamSpan, streamEnds, stripLayer } from '@/lib/streamPaint'
+import { cellAt, cellsBetween, clearStream, fillStream, guideLines, isCovered, setValueBetween, splitStreamSpan, streamEnds, stripLayers } from '@/lib/streamPaint'
 import { makeDoc, makeLayer, makeSpan } from './fixtures'
 import type { StrataDocument } from '@/types/strata'
 
@@ -129,20 +129,23 @@ describe('splitting', () => {
 })
 
 describe('the section strip', () => {
-  it('names come from the coarsest guide layer with names, else the coarsest named layer but bars', () => {
+  it('rows come from every named guide layer, else the coarsest named layer but bars', () => {
     const { doc } = base()
     // No layer has names yet.
-    expect(stripLayer(doc, null)).toBeNull()
+    expect(stripLayers(doc, null)).toEqual([])
     const named = {
       ...doc,
       layers: doc.layers.map((l) => (l.id === 'phrases' && l.type === 'segmentation' ? { ...l, data: { ...l.data, spans: l.data.spans.map((s, k) => ({ ...s, label: `P${k + 1}` })) } } : l)),
     }
-    expect(stripLayer(named, null)?.id).toBe('phrases')
+    expect(stripLayers(named, null).map((l) => l.id)).toEqual(['phrases'])
     // Guides from the bars only: the bars have no names, so the named phrases still give the strip.
-    expect(stripLayer(named, ['bars'])?.id).toBe('phrases')
+    expect(stripLayers(named, ['bars']).map((l) => l.id)).toEqual(['phrases'])
+    // Two named guide layers: a row each, top to bottom.
+    const both = { ...named, layers: named.layers.map((l) => (l.id === 'bars' && l.type === 'segmentation' ? { ...l, data: { ...l.data, spans: l.data.spans.map((s, k) => ({ ...s, label: String(k + 1) })) } } : l)) }
+    expect(stripLayers(both, ['bars', 'phrases']).map((l) => l.id)).toEqual(['phrases', 'bars'])
     // One stray name doesn't make a layer named.
     const stray = { ...doc, layers: doc.layers.map((l) => (l.id === 'phrases' && l.type === 'segmentation' ? { ...l, data: { ...l.data, spans: l.data.spans.map((s, k) => ({ ...s, label: k === 0 ? 'E' : null })) } } : l)) }
-    expect(stripLayer(stray, null)).toBeNull()
+    expect(stripLayers(stray, null)).toEqual([])
   })
 })
 

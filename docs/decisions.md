@@ -56,7 +56,7 @@ aren't part of this repository.
 - [A stream span moves whole by dragging it; a stream's type changes from its ⋯; names drag to reorder streams and groups.](#streams-moving-retyping-and-reordering-2026-11-29)
 - [Streams set up from the sections: with Guides on, ends snap to the guide lines (from one or more Segments layers) and other streams' ends; Paint fills or clears a stream cell by cell and sets prominence for a cell; Split cuts at the playhead or the guides. Depth is set aside: no control offers it and streams draw at full strength, the data and drawing kept behind one switch.](#streams-from-the-sections-2026-11-29)
 - [Streams' tool row is + Stream, Fill sections, the prominence steps as a brush, Split ▾ and a Guides chip; section names run along the top while editing; a new Streams block goes under Segments; the span panel shows Ends only when an end is near a line and folds Notes.](#streams-ui-pass-2026-11-30)
-- [Streams snaps for real (the snap had never moved a time); the beat grid's bars or beats can be a guide; Split ▾ › At a guide line I click cuts a span at the line you pick; while painting, a span's end dots still drag.](#streams-snapping-the-grid-and-splitting-where-you-click-2026-11-30)
+- [Streams snaps for real (the snap had never moved a time); the beat grid's bars or beats can be a guide; Split ▾ › At a guide line I click cuts a span at the line you pick; while painting, a span's end dots still drag; a click on a section name in the strip goes to its start.](#streams-snapping-the-grid-and-splitting-where-you-click-2026-11-30)
 - [The JSON Schema is the published contract; `src/types/strata.ts` mirrors it, and a test checks what the app writes against it.](decisions-archive.md#file-format-integrity-round-2-2026-09-27)
 - [Every document enters through one reader, which refuses what it can't interpret, names where, and keeps layers it can't draw.](decisions-archive.md#trust-and-format-integrity-round-1-2026-09-27)
 - [Saved files record the app version that wrote them.](decisions-archive.md#file-format-integrity-round-2-2026-09-27)
@@ -2830,6 +2830,18 @@ steady tempo, the beat grid as a guide.*
   and **Beat grid: beats** (one or the other) beside the Segments layers,
   when the analysis has a grid. Their lines guide snapping, filling and
   splitting like a layer's.
+- **The section strip has a row per guide layer.** Every guide layer with
+  names on at least half its spans gets its own row, top to bottom as
+  Segments shows them, with the layer's name beside it. It was the coarsest
+  one only.
+- **The section strip seeks.** A click on a name in the strip above the
+  streams moves the playhead to that section's start; a double-click plays
+  from there, as a click and double-click on a Segments span do.
+- **Choosing from Add widget keeps focus on the new block.** The Add widget
+  menu no longer hands focus back to its button as it closes. On a slow
+  machine, that focus arrived after the new block's first menu (+ Stream) had
+  opened, and closed it. It is the likeliest cause of two browser-test
+  failures in CI that wouldn't reproduce locally.
 
 **Why.** The snap was the point of the guides, and splitting at every bar
 line would cut a stream into hundreds of pieces. A steady-tempo piece often
