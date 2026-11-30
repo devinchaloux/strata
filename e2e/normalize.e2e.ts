@@ -68,3 +68,39 @@ test('Corners on Phrases lines puts every movable corner on a phrase line', asyn
   expect(ends.length).toBeGreaterThan(0)
   for (const e of ends) expect(Number(e.replace(/\D/g, '')) % 4).toBe(0)
 })
+
+test('the Tempo menus keep still as the pointer crosses their rows, and stay off the play bar', async ({ page }) => {
+  const doc = JSON.parse(readFileSync('public/demos/alive.strata', 'utf8'))
+  const times = [0]
+  for (let k = 0; k < 40; k++) times.push(times[k] + 240 / (k < 24 ? 120 : 120 + ((k - 23) * 20) / 16))
+  const spans = times.slice(1).map((t, k) => ({ id: `bar${k}`, startTime: times[k], endTime: t, label: String(k + 1) }))
+  doc.layers = [{ ...doc.layers[0], id: 'bars', label: 'Bars', role: 'bars', displayOrder: 0, data: { spans } }]
+  const url = `${E2E_ORIGIN}/e2e/ramp-tempo.strata`
+  await page.route(url, (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify(doc) }))
+  await page.goto(`/?src=${encodeURIComponent(url)}`)
+  await page.getByRole('button', { name: 'Edit a copy' }).click()
+  await page.getByRole('button', { name: 'Add widget' }).click()
+  await page.getByRole('button', { name: /^Tempo/ }).first().click()
+  await page.getByText('Tempo', { exact: true }).first().click()
+
+  await page.getByRole('button', { name: /^View/ }).click()
+  const menu = page.locator('[data-radix-popper-content-wrapper]').last()
+  // Where the menu sits and how tall it is, as the pointer crosses each row: within a pixel of rounding.
+  const tops: number[] = []
+  const heights: number[] = []
+  for (const row of ['As marked', 'Smoothed', 'Deviation', 'Tempo map']) {
+    await page.getByText(row, { exact: true }).hover()
+    await page.waitForTimeout(150)
+    const b = (await menu.boundingBox())!
+    tops.push(b.y)
+    heights.push(b.height)
+  }
+  expect(Math.max(...tops) - Math.min(...tops)).toBeLessThanOrEqual(1.5)
+  expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(1.5)
+  await page.keyboard.press('Escape')
+
+  await page.getByRole('button', { name: /^Scale/ }).click()
+  const scale = (await page.locator('[data-radix-popper-content-wrapper]').last().boundingBox())!
+  const viewport = page.viewportSize()!
+  expect(scale.y + scale.height).toBeLessThanOrEqual(viewport.height - 48)
+})

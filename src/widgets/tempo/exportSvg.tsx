@@ -7,6 +7,7 @@
  *
  * `react-dom/server` is imported on demand, as for the Segments export.
  */
+import { useUIStore } from '@/store/uiStore'
 import { DeviationLines, TempoLines } from './figure'
 import { escapeXml } from '@/lib/xml'
 import { PRINT_TEMPO_THEME, bandTops, tempoRowHeight, viewHasLines } from './theme'
@@ -59,7 +60,8 @@ export async function tempoFigurePart(
   const rows: string[] = []
   let y = 0
   for (const layer of exportTempoLayers(doc, opts.layerIds)) {
-    const view = tempoView(doc, layer)
+    // The same corners as on screen ("Tempo-Map Corners on Another Layer").
+    const view = tempoView(doc, layer, useUIStore.getState().mapCornerLayerId)
     if (!view.source || !viewHasLines(view)) continue
     const { tempoTop, devTop } = bandTops(layer)
     const lines = renderToStaticMarkup(

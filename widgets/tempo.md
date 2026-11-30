@@ -78,6 +78,9 @@ beat source, each span is one beat.
   or the same number of BPM each bar), the way a DAW's tempo track is built,
   fitted as one continuous line and drawn over the others. Each piece is labelled where it
   fits, in BPM only ("126.00 BPM", "104 → 120 BPM"; docs/decisions.md, "Normalize Reads in BPM"), with its corners dashed.
+  Its corners follow **Corners on** (any bar, or another layer's lines such as
+  phrase boundaries), one choice shared with Normalize and exported figures
+  for the session ("One Corner Choice for Every Tempo Map").
   Worked out from the bars (lib/tempoMap.ts); no bar moves. Normalize's Steady
   between ramps fits the bars to the same map. docs/decisions.md, "The Tempo
   Map".
@@ -104,7 +107,8 @@ deviation beyond it is drawn clipped, with a cap.
   names' collapse are shared, on the ruler under every block.
 - **The tool row,** while Tempo is the widget being edited, under the top bar (docs/decisions.md,
   "Tempo Gets a Tool Row"): **View ▾** (As marked, Smoothed, Deviation, Tempo map, each
-  a check; Smoothing, from Auto, active when Smoothed or Deviation is shown)
+  a check; Corners on, while Tempo map is shown; Smoothing, from Auto, active
+  when Smoothed or Deviation is shown)
   and **Scale ▾** (From the data, or Fixed, a range in BPM). Each names the
   tempo layer it acts on in its header, and with several, chooses which;
   rows are names, with one hint line at the foot. Reading view has no tool

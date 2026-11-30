@@ -64,7 +64,8 @@ export function NormalizePanel({ spans, onClose }: { spans: Span[]; onClose: () 
   const shared = useMemo(() => (doc && layerId && times ? sharedLines(doc, layerId, times) : []), [doc, layerId, times])
   // Corners on another layer ("Tempo-Map Corners on Another Layer"): off (bars) by
   // default; with a layer chosen, corners sit only on the run's boundaries on its lines.
-  const [cornerLayerId, setCornerLayerId] = useState<string | null>(null)
+  const cornerLayerId = useUIStore((s) => s.mapCornerLayerId)
+  const setCornerLayerId = useUIStore((s) => s.setMapCornerLayerId)
   const cornerLayer = shared.find((h) => h.layerId === cornerLayerId) ?? null
   const allowed = useMemo(() => (times && cornerLayer ? [...heldIndices(times, [cornerLayer.lines])].sort((a, b) => a - b) : null), [times, cornerLayer])
   const snapped = useMemo(() => (allowed ? snapCorners(proposed, allowed) : proposed), [proposed, allowed])
@@ -265,7 +266,7 @@ export function NormalizePanel({ spans, onClose }: { spans: Span[]; onClose: () 
                 Corners on
                 <select
                   className="rounded border border-border bg-card px-1 py-0.5 text-[11.5px] text-foreground"
-                  value={cornerLayerId ?? ''}
+                  value={cornerLayer?.layerId ?? ''}
                   onChange={(e) => {
                     setCornerLayerId(e.target.value || null)
                     setMovedPieces(null)

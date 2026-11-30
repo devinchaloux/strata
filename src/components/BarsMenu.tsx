@@ -11,6 +11,7 @@
  * "…" and opens a short form whose button names the outcome ("Count 198
  * bars"). What a row changes shows on the diagram, with a toast and Undo.
  */
+import { MenuHint } from './MenuHint'
 import { useState, type ReactNode } from 'react'
 import { ChevronDown, ChevronLeft } from 'lucide-react'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -32,11 +33,7 @@ const plural = (k: number, word: string) => `${k} ${word}${k === 1 ? '' : 's'}`
 
 /** The line at the foot of the menu or form: one sentence, about one thing. */
 function Hint({ children }: { children: ReactNode }) {
-  return (
-    <p className="-mx-1.5 -mb-1.5 mt-1 min-h-[2rem] rounded-b-md border-t border-border bg-(--guide-faint) px-3 py-2 text-[12px] leading-snug text-muted-foreground" aria-live="polite">
-      {children}
-    </p>
-  )
+  return <MenuHint>{children}</MenuHint>
 }
 
 export function BarsMenu() {

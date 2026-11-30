@@ -6,10 +6,10 @@
  * stored. widgets/tempo.md; docs/decisions.md, "Widgets as Blocks".
  */
 import type { Layer, StrataDocument, TempoLayer } from '@/types/strata'
-import { autoLogLambda, smoothAnchored, smoothTimes } from '@/lib/normalize'
+import { autoLogLambda, heldIndices, smoothAnchored, smoothTimes } from '@/lib/normalize'
 import { segmentSpans } from '@/lib/layers'
 import { segmentAt, sortedSegments } from '@/lib/beatGrid'
-import { detectTempoMap, fitTempoMap, mapText } from '@/lib/tempoMap'
+import { detectTempoMap, fitTempoMap, mapText, snapCorners } from '@/lib/tempoMap'
 
 /** Height of the lane, in px, from the top of its band to the ruler. */
 export const TEMPO_LANE_HEIGHT = 52
@@ -148,10 +148,16 @@ export interface TempoView {
 
 /** The last map worked out, by its run: detection takes a moment, and the view redraws on every zoom and scroll. */
 let lastMap: { key: string; value: ReturnType<typeof fitTempoMap>; pieces: ReturnType<typeof detectTempoMap> } | null = null
-function mapOf(run: number[], beats: number) {
-  const key = `${beats}|${run.join(',')}`
+/**
+ * A run's tempo map, its corners kept to `cornerLines` (another layer's
+ * boundary times) when given, as Normalize does ("Tempo-Map Corners on Another
+ * Layer").
+ */
+function mapOf(run: number[], beats: number, cornerLines: number[] | null) {
+  const key = `${beats}|${run.join(',')}|${cornerLines ? cornerLines.join(',') : ''}`
   if (lastMap?.key !== key) {
-    const pieces = detectTempoMap(run)
+    const detected = detectTempoMap(run)
+    const pieces = cornerLines ? snapCorners(detected, [...heldIndices(run, [cornerLines])].sort((a, b) => a - b)) : detected
     lastMap = { key, pieces, value: fitTempoMap(run, pieces, beats) }
   }
   return lastMap
@@ -176,8 +182,11 @@ export function boundaryRuns(steps: TempoStep[]): number[][] {
  * at 10^smoothing, or at its automatic setting when smoothing is absent; it
  * only shapes the drawing and moves no boundary.
  */
-export function tempoView(doc: StrataDocument, layer: TempoLayer): TempoView {
+export function tempoView(doc: StrataDocument, layer: TempoLayer, cornerLayerId: string | null = null): TempoView {
   const display = layer.data?.display ?? {}
+  // The map's corners kept to another layer's lines, when chosen and still there.
+  const cornerLayer = cornerLayerId ? doc.layers.find((l) => l.id === cornerLayerId && l.type === 'segmentation') : undefined
+  const cornerLines = cornerLayer ? segmentSpans(cornerLayer).flatMap((s) => [s.startTime, s.endTime]) : null
   const show = display.show?.length ? display.show : ['marked']
   const source = doc.layers.find((l) => l.id === layer.data?.source?.layerId && l.type === 'segmentation') ?? null
   const beatsAt = beatsPerBarAt(doc)
@@ -208,7 +217,7 @@ export function tempoView(doc: StrataDocument, layer: TempoLayer): TempoView {
         k += run.length - 1
         continue
       }
-      const { value } = mapOf(run, beats)
+      const { value } = mapOf(run, beats, cornerLines)
       const fit = value.times
       for (let j = 0; j < run.length - 1; j++, k++) {
         const len = fit[j + 1] - fit[j]

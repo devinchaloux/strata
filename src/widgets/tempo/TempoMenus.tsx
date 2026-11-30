@@ -7,6 +7,9 @@
  * the pointer or keyboard focus. These are drawing choices, saved in the file:
  * no bar moves.
  */
+import { useUIStore } from '@/store/uiStore'
+import { segmentSpans } from '@/lib/layers'
+import { MenuHint } from '@/components/MenuHint'
 import { useState, type ReactNode } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { useDocumentStore } from '@/store/documentStore'
@@ -29,11 +32,7 @@ const rowClass = 'flex w-full cursor-pointer items-center gap-2 rounded px-2.5 p
 
 /** The line at the foot of a menu: one sentence, about one thing. */
 function Hint({ children }: { children: ReactNode }) {
-  return (
-    <p className="-mx-1.5 -mb-1.5 mt-1 min-h-[2rem] rounded-b-md border-t border-border bg-(--guide-faint) px-3 py-2 text-[12px] leading-snug text-muted-foreground" aria-live="polite">
-      {children}
-    </p>
-  )
+  return <MenuHint>{children}</MenuHint>
 }
 
 /** A menu over one of the block's tempo layers: its chip, its header (choosing the layer when there are several) and its hint line. */
@@ -106,6 +105,7 @@ export function TempoViewMenu({ layers }: { layers: TempoLayer[] }) {
                 {name}
               </label>
             ))}
+            {show.includes('map') && <CornersOn layer={layer} about={about} />}
             <div className="my-1 border-t border-border" />
             <div
               className="flex flex-col gap-1 px-2.5 py-1.5"
@@ -182,5 +182,36 @@ export function TempoScaleMenu({ layers }: { layers: TempoLayer[] }) {
         )
       }}
     </TempoMenu>
+  )
+}
+
+/**
+ * Where the tempo map's corners may sit: any bar, or only another layer's
+ * lines, such as phrase boundaries. The same choice as Normalize's
+ * ("Tempo-Map Corners on Another Layer").
+ */
+function CornersOn({ layer, about }: { layer: TempoLayer; about: (text: string) => { onMouseEnter: () => void; onFocus: () => void } }) {
+  const doc = useDocumentStore((s) => s.document)
+  const cornerLayerId = useUIStore((s) => s.mapCornerLayerId)
+  const setCornerLayerId = useUIStore((s) => s.setMapCornerLayerId)
+  const others = (doc?.layers ?? []).filter((l) => l.type === 'segmentation' && l.id !== layer.data.source?.layerId && segmentSpans(l).length > 0)
+  if (!others.length) return null
+  return (
+    <label className="flex items-center justify-between gap-2 px-2.5 py-1.5 pl-8 text-[13px] text-foreground" {...about("Put the map's corners only on another layer's lines, such as phrase boundaries, where a DAW track's tempo usually changes.")}>
+      Corners on
+      <select
+        aria-label="Corners on"
+        className="max-w-[8.5rem] truncate rounded border border-border bg-transparent px-1 text-[12px]"
+        value={cornerLayerId ?? ''}
+        onChange={(e) => setCornerLayerId(e.target.value || null)}
+      >
+        <option value="">any bar</option>
+        {others.map((l) => (
+          <option key={l.id} value={l.id}>
+            {l.label || 'Untitled'} lines
+          </option>
+        ))}
+      </select>
+    </label>
   )
 }

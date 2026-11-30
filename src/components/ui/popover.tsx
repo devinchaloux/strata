@@ -152,10 +152,18 @@ function useClearOfPlayer() {
   return { attach, style: shift.dx || shift.dy ? { translate: `${shift.dx}px ${shift.dy}px` } : undefined }
 }
 
+/**
+ * Room Radix keeps free at each window edge when it places a panel. The play
+ * bar (48 px) runs along the bottom of the window, so a menu that would reach
+ * into it opens upward instead of crowding it (docs/decisions.md, "Menus Keep
+ * Still").
+ */
+const PLAY_BAR_CLEARANCE = { top: 8, right: 8, left: 8, bottom: 56 }
+
 const PopoverContent = React.forwardRef<
   React.ElementRef<typeof PopoverPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof PopoverPrimitive.Content>
->(({ className, align = 'center', sideOffset = 4, style, ...props }, ref) => {
+>(({ className, align = 'center', sideOffset = 4, collisionPadding = PLAY_BAR_CLEARANCE, style, ...props }, ref) => {
   const clear = useClearOfPlayer()
   const { attach } = clear
   const panel = React.useRef<HTMLDivElement | null>(null)
@@ -181,6 +189,7 @@ const PopoverContent = React.forwardRef<
         ref={setRefs}
         align={align}
         sideOffset={sideOffset}
+        collisionPadding={collisionPadding}
         style={{ ...style, ...clear.style }}
         className={cn(
           'z-50 w-72 rounded-md border bg-popover p-4 text-popover-foreground shadow-md outline-hidden data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2',
