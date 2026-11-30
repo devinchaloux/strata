@@ -77,7 +77,7 @@ beat source, each span is one beat.
 - **Tempo map:** steady stretches and ramps at an even rate (the same percent
   or the same number of BPM each bar), the way a DAW's tempo track is built,
   fitted as one continuous line and drawn over the others. Each piece is labelled where it
-  fits ("126.00 BPM", "+3.8%/bar", "−3.0 BPM/bar"), with its corners dashed.
+  fits, in BPM only ("126.00 BPM", "104 → 120 BPM"; docs/decisions.md, "Normalize Reads in BPM"), with its corners dashed.
   Worked out from the bars (lib/tempoMap.ts); no bar moves. Normalize's Steady
   between ramps fits the bars to the same map. docs/decisions.md, "The Tempo
   Map".

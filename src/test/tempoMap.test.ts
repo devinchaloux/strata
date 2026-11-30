@@ -4,7 +4,7 @@
  * fitted as one continuous tempo line.
  */
 import { describe, it, expect } from 'vitest'
-import { detectTempoMap, fitTempoMap, rampsPlan, rateText, type MapPiece } from '@/lib/tempoMap'
+import { detectTempoMap, fitTempoMap, mapText, rampsPlan, rateText, type MapPiece } from '@/lib/tempoMap'
 
 function rng(seed: number) {
   let s = seed >>> 0
@@ -128,5 +128,45 @@ describe('fitTempoMap', () => {
     expect(plan.times[0]).toBe(times[0])
     expect(plan.times[70]).toBe(times[70])
     expect(plan.moved).toBeGreaterThan(0)
+  })
+})
+
+// The strip and the tempo widget write the map in BPM only ("Normalize Reads in BPM").
+describe('mapText', () => {
+  const seg = (over: Partial<Parameters<typeof mapText>[0]>) => ({ from: 0, to: 4, kind: 'ramp' as const, startBpm: 104.2, endBpm: 120.4, rate: 3.7, shape: 'percent' as const, ...over })
+  it('writes a ramp as where it starts and ends, whatever its curve', () => {
+    expect(mapText(seg({}))).toBe('104 → 120 BPM')
+    expect(mapText(seg({ shape: 'bpm', rate: 4 }))).toBe('104 → 120 BPM')
+  })
+  it('keeps a decimal on a ramp that moves less than 2 BPM', () => {
+    expect(mapText(seg({ startBpm: 125.4, endBpm: 126.6 }))).toBe('125.4 → 126.6 BPM')
+  })
+  it('writes a steady stretch as its tempo, and an odd bar as marked', () => {
+    expect(mapText(seg({ kind: 'steady', startBpm: 125.99, endBpm: 125.99, rate: 0 }))).toBe('125.99 BPM')
+    expect(mapText(seg({ kind: 'asMarked' }))).toBe('as marked')
+  })
+})
+
+// Corners on another layer ("Tempo-Map Corners on Another Layer").
+describe('snapCorners', () => {
+  it('moves each corner to the nearest allowed boundary, keeping two bars a side', async () => {
+    const { snapCorners } = await import('@/lib/tempoMap')
+    const pieces: MapPiece[] = [
+      { from: 0, to: 11, kind: 'ramp' },
+      { from: 11, to: 30, kind: 'steady' },
+      { from: 30, to: 40, kind: 'ramp' },
+    ]
+    const out = snapCorners(pieces, [0, 8, 16, 24, 32, 40])
+    expect(out.map((p) => [p.from, p.to])).toEqual([[0, 8], [8, 32], [32, 40]])
+  })
+
+  it('leaves a corner with no allowed boundary in reach, and corners beside a bar kept as marked', async () => {
+    const { snapCorners } = await import('@/lib/tempoMap')
+    const pieces: MapPiece[] = [
+      { from: 0, to: 5, kind: 'ramp' },
+      { from: 5, to: 6, kind: 'asMarked' },
+      { from: 6, to: 12, kind: 'steady' },
+    ]
+    expect(snapCorners(pieces, [0, 4, 12]).map((p) => [p.from, p.to])).toEqual([[0, 5], [5, 6], [6, 12]])
   })
 })

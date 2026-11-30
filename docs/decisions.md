@@ -54,6 +54,9 @@ aren't part of this repository.
 - [A stream end on a Segments boundary moves with it, in the same undo step, unless another boundary stays there or the end was left short.](#attached-stream-ends-follow-2026-11-29)
 - [Removing a widget or a stream that holds spans asks first, in a warning that counts what goes; commentary on removed spans stays on its stretch of time.](#a-warning-before-removing-analysis-2026-11-29)
 - [A stream span moves whole by dragging it; a stream's type changes from its ⋯; names drag to reorder streams and groups.](#streams-moving-retyping-and-reordering-2026-11-29)
+- [Streams set up from the sections: with Guides on, ends snap to the guide lines (from one or more Segments layers) and other streams' ends; Paint fills or clears a stream cell by cell and sets prominence for a cell; Split cuts at the playhead or the guides. Depth is set aside: no control offers it and streams draw at full strength, the data and drawing kept behind one switch.](#streams-from-the-sections-2026-11-29)
+- [Streams' tool row is + Stream, Fill sections, the prominence steps as a brush, Split ▾ and a Guides chip; section names run along the top while editing; a new Streams block goes under Segments; the span panel shows Ends only when an end is near a line and folds Notes.](#streams-ui-pass-2026-11-30)
+- [Streams snaps for real (the snap had never moved a time); the beat grid's bars or beats can be a guide; Split ▾ › At a guide line I click cuts a span at the line you pick; while painting, a span's end dots still drag; a click on a section name in the strip goes to its start.](#streams-snapping-the-grid-and-splitting-where-you-click-2026-11-30)
 - [The JSON Schema is the published contract; `src/types/strata.ts` mirrors it, and a test checks what the app writes against it.](decisions-archive.md#file-format-integrity-round-2-2026-09-27)
 - [Every document enters through one reader, which refuses what it can't interpret, names where, and keeps layers it can't draw.](decisions-archive.md#trust-and-format-integrity-round-1-2026-09-27)
 - [Saved files record the app version that wrote them.](decisions-archive.md#file-format-integrity-round-2-2026-09-27)
@@ -185,6 +188,7 @@ aren't part of this repository.
 - [A layer can name its library (`Layer.library`).](decisions-archive.md#quick-entry-2026-10-02)
 - [Packs switch on in the Libraries dialog.](decisions-archive.md#the-libraries-dialog-2026-10-01)
 - [Adding a type of your own asks for a one-line definition, kept in its `description`; it can stay empty.](#a-definition-for-your-own-types-2026-11-28)
+- [A stream term of the file's own can be renamed from a stream's ⋯; its id stays, and streams still named after it follow.](#renaming-your-own-stream-terms-2026-11-29)
 - [Only released libraries are offered: the beta releases General, Pop/Rock, EDM and Form letters; a file's hidden terms still show.](#a-smaller-first-vocabulary-2026-11-28)
 
 **Commentary and lyrics**
@@ -214,6 +218,8 @@ aren't part of this repository.
 - [The beat grid can be hidden without losing it (Grid menu, or Grid in the reading view's Show); snapping still works, and the choice is remembered in the browser.](#showing-and-hiding-the-grid-2026-11-26)
 - [Normalize's Smooth keeps bars far off their neighbours (more than 25% off the running median of seven) as marked and smooths the runs between them.](#the-controls-rebuilt-2026-11-26)
 - [Normalize offers Steady between ramps only when the bars have a steady stretch of 16 bars or more and, elsewhere, a tempo more than 4 BPM from it; its corners are proposals, moved a bar at a time.](#steady-between-ramps-2026-11-26)
+- [The tempo map reads in BPM only (a steady tempo, or a ramp's start → end), folded under a one-line summary; a corner moves by dragging it on the diagram or stepping its "ends at bar"; a ramp's curve is a setting on its line.](#normalize-reads-in-bpm-2026-11-30)
+- [The tempo map's corners can be kept to another layer's lines (Corners on: Phrases lines, say); it starts on any bar.](#tempo-map-corners-on-another-layer-2026-11-30)
 - [R re-taps: the nearest boundary on the active layer moves to the average of its re-taps this session, the original mark set aside.](#re-tapping-boundaries-2026-11-26)
 - [A tempo map is steady stretches and ramps at an even rate, a percent or a number of BPM a bar, fitted as one continuous line; the tempo widget shows it, and Steady between ramps fits the bars to it.](#the-tempo-map-2026-11-26)
 - [The Inspector sits on a tinted ground, each section a white group; labels are in sentence case and fields are filled, not outlined; Merge is one menu.](#the-controls-rebuilt-2026-11-26)
@@ -293,11 +299,11 @@ By area, in the order the entries were made:
 
 **Layers:** [Phase 2 Implementation (Layer Management — 2.4 part 1)](decisions-archive.md#phase-2-implementation-layer-management--24-part-1) · [Phase 2 Implementation (Layer Management — 2.4 part 2)](decisions-archive.md#phase-2-implementation-layer-management--24-part-2) · [Color Picker & Layer Defaults (Phase 2.x, 2026-06-30)](decisions-archive.md#color-picker--layer-defaults-phase-2x-2026-06-30) · [Layer Text Size (2026-09-27)](decisions-archive.md#layer-text-size-2026-09-27) · [Levels, Not Layers, in the Interface (2026-10-01)](decisions-archive.md#levels-not-layers-in-the-interface-2026-10-01) · [Group Spans Into Another Layer (2026-10-24)](decisions-archive.md#group-spans-into-another-layer-2026-10-24) · [Schema Review: Three Fields Cut (2026-10-31)](decisions-archive.md#schema-review-three-fields-cut-2026-10-31) · [Choosing What Copy to Layer Takes (2026-10-31)](decisions-archive.md#choosing-what-copy-to-layer-takes-2026-10-31) · [Shared Moments Move Together (2026-11-26)](#shared-moments-move-together-2026-11-26) · [Lining Up Either Way (2026-11-29)](#lining-up-either-way-2026-11-29)
 
-**Timeline and beat grid:** [Timeline](decisions-archive.md#timeline) · [Shared Timeline Axis (Phase 1.6)](decisions-archive.md#shared-timeline-axis-phase-16) · [Timeline Zoom & Scroll (Phase 2 polish)](decisions-archive.md#timeline-zoom--scroll-phase-2-polish) · [Beat Grid (2026-09-29)](decisions-archive.md#beat-grid-2026-09-29) · [Snapping Remembered as a Preference (2026-09-29)](decisions-archive.md#snapping-remembered-as-a-preference-2026-09-29) · [Getting Around the Timeline (2026-10-01)](decisions-archive.md#getting-around-the-timeline-2026-10-01) · [Beat Grid Input: Tap Along (2026-10-01)](decisions-archive.md#beat-grid-input-tap-along-2026-10-01) · [Tap-Along Refinements, Click to Seek, a Visible Pause (2026-10-01)](decisions-archive.md#tap-along-refinements-click-to-seek-a-visible-pause-2026-10-01) · [Click Track and Beat Matching (2026-10-24)](decisions-archive.md#click-track-and-beat-matching-2026-10-24) · [Numbering Hypermeter (2026-11-20)](#numbering-hypermeter-2026-11-20) · [The Bar Layer (2026-11-25)](#the-bar-layer-2026-11-25) · [Bars From Phrases, Phrases From Bars (2026-11-25)](#bars-from-phrases-phrases-from-bars-2026-11-25) · [The Tempo Lane (2026-11-25)](#the-tempo-lane-2026-11-25) · [Tempo Becomes Its Own Widget (2026-11-25)](#tempo-becomes-its-own-widget-2026-11-25) · [Normalize (2026-11-25)](#normalize-2026-11-25) · [The Tempo Widget, Settled (2026-11-25)](#the-tempo-widget-settled-2026-11-25) · [Widgets as Blocks (2026-11-25)](#widgets-as-blocks-2026-11-25) · [Segments, Not Form Diagram (2026-11-25)](#segments-not-form-diagram-2026-11-25) · [The Beat Grid From the Bars (2026-11-25)](#the-beat-grid-from-the-bars-2026-11-25) · [The Bars Menu Waits for the Bar Layer (2026-11-26)](#the-bars-menu-waits-for-the-bar-layer-2026-11-26) · [The Hypermeter Is Its Own Field (2026-11-26)](#the-hypermeter-is-its-own-field-2026-11-26) · [Tempo Gets a Tool Row (2026-11-26)](#tempo-gets-a-tool-row-2026-11-26) · [A Strip Under the Layer (2026-11-26)](#a-strip-under-the-layer-2026-11-26) · [Steady Between Ramps (2026-11-26)](#steady-between-ramps-2026-11-26) · [The Tempo Map (2026-11-26)](#the-tempo-map-2026-11-26) · [Re-Tapping Boundaries (2026-11-26)](#re-tapping-boundaries-2026-11-26) · [The Texture Widget Is Called Streams (2026-11-28)](#the-texture-widget-is-called-streams-2026-11-28) · [Streams, Designed (2026-11-29)](#streams-designed-2026-11-29) · [Streams, Built (2026-11-29)](#streams-built-2026-11-29) · [The Widget You're Editing (2026-11-29)](#the-widget-youre-editing-2026-11-29) · [Attached Stream Ends Follow (2026-11-29)](#attached-stream-ends-follow-2026-11-29) · [UI Pass After Streams (2026-11-29)](#ui-pass-after-streams-2026-11-29) · [A Warning Before Removing Analysis (2026-11-29)](#a-warning-before-removing-analysis-2026-11-29) · [Streams: Moving, Retyping and Reordering (2026-11-29)](#streams-moving-retyping-and-reordering-2026-11-29) · [Normalize Holds Chosen Lines (2026-11-29)](#normalize-holds-chosen-lines-2026-11-29)
+**Timeline and beat grid:** [Timeline](decisions-archive.md#timeline) · [Shared Timeline Axis (Phase 1.6)](decisions-archive.md#shared-timeline-axis-phase-16) · [Timeline Zoom & Scroll (Phase 2 polish)](decisions-archive.md#timeline-zoom--scroll-phase-2-polish) · [Beat Grid (2026-09-29)](decisions-archive.md#beat-grid-2026-09-29) · [Snapping Remembered as a Preference (2026-09-29)](decisions-archive.md#snapping-remembered-as-a-preference-2026-09-29) · [Getting Around the Timeline (2026-10-01)](decisions-archive.md#getting-around-the-timeline-2026-10-01) · [Beat Grid Input: Tap Along (2026-10-01)](decisions-archive.md#beat-grid-input-tap-along-2026-10-01) · [Tap-Along Refinements, Click to Seek, a Visible Pause (2026-10-01)](decisions-archive.md#tap-along-refinements-click-to-seek-a-visible-pause-2026-10-01) · [Click Track and Beat Matching (2026-10-24)](decisions-archive.md#click-track-and-beat-matching-2026-10-24) · [Numbering Hypermeter (2026-11-20)](#numbering-hypermeter-2026-11-20) · [The Bar Layer (2026-11-25)](#the-bar-layer-2026-11-25) · [Bars From Phrases, Phrases From Bars (2026-11-25)](#bars-from-phrases-phrases-from-bars-2026-11-25) · [The Tempo Lane (2026-11-25)](#the-tempo-lane-2026-11-25) · [Tempo Becomes Its Own Widget (2026-11-25)](#tempo-becomes-its-own-widget-2026-11-25) · [Normalize (2026-11-25)](#normalize-2026-11-25) · [The Tempo Widget, Settled (2026-11-25)](#the-tempo-widget-settled-2026-11-25) · [Widgets as Blocks (2026-11-25)](#widgets-as-blocks-2026-11-25) · [Segments, Not Form Diagram (2026-11-25)](#segments-not-form-diagram-2026-11-25) · [The Beat Grid From the Bars (2026-11-25)](#the-beat-grid-from-the-bars-2026-11-25) · [The Bars Menu Waits for the Bar Layer (2026-11-26)](#the-bars-menu-waits-for-the-bar-layer-2026-11-26) · [The Hypermeter Is Its Own Field (2026-11-26)](#the-hypermeter-is-its-own-field-2026-11-26) · [Tempo Gets a Tool Row (2026-11-26)](#tempo-gets-a-tool-row-2026-11-26) · [A Strip Under the Layer (2026-11-26)](#a-strip-under-the-layer-2026-11-26) · [Steady Between Ramps (2026-11-26)](#steady-between-ramps-2026-11-26) · [Normalize Reads in BPM (2026-11-30)](#normalize-reads-in-bpm-2026-11-30) · [Tempo-Map Corners on Another Layer (2026-11-30)](#tempo-map-corners-on-another-layer-2026-11-30) · [The Tempo Map (2026-11-26)](#the-tempo-map-2026-11-26) · [Re-Tapping Boundaries (2026-11-26)](#re-tapping-boundaries-2026-11-26) · [The Texture Widget Is Called Streams (2026-11-28)](#the-texture-widget-is-called-streams-2026-11-28) · [Streams, Designed (2026-11-29)](#streams-designed-2026-11-29) · [Streams, Built (2026-11-29)](#streams-built-2026-11-29) · [The Widget You're Editing (2026-11-29)](#the-widget-youre-editing-2026-11-29) · [Attached Stream Ends Follow (2026-11-29)](#attached-stream-ends-follow-2026-11-29) · [UI Pass After Streams (2026-11-29)](#ui-pass-after-streams-2026-11-29) · [A Warning Before Removing Analysis (2026-11-29)](#a-warning-before-removing-analysis-2026-11-29) · [Streams: Moving, Retyping and Reordering (2026-11-29)](#streams-moving-retyping-and-reordering-2026-11-29) · [Streams From the Sections (2026-11-29)](#streams-from-the-sections-2026-11-29) · [Streams UI Pass (2026-11-30)](#streams-ui-pass-2026-11-30) · [Streams: Snapping, the Grid, and Splitting Where You Click (2026-11-30)](#streams-snapping-the-grid-and-splitting-where-you-click-2026-11-30) · [Normalize Holds Chosen Lines (2026-11-29)](#normalize-holds-chosen-lines-2026-11-29)
 
 **Point markers:** [Point Markers](decisions-archive.md#point-markers) · [Point Markers — Implementation (2026-07-03)](decisions-archive.md#point-markers--implementation-2026-07-03) · [Point Markers — Redesign (2026-07-04)](decisions-archive.md#point-markers--redesign-2026-07-04) · [Marker Band, Absent Events, and the Diagram Control Bar (2026-07-24, cont.)](decisions-archive.md#marker-band-absent-events-and-the-diagram-control-bar-2026-07-24-cont)
 
-**Vocabulary and types:** [Vocabulary](decisions-archive.md#vocabulary) · [UI Copy Pass & Point Marker Vocabulary (2026-07-24)](decisions-archive.md#ui-copy-pass--point-marker-vocabulary-2026-07-24) · [Vocabulary Libraries (2026-10-01)](decisions-archive.md#vocabulary-libraries-2026-10-01) · [A Span's Label Follows Its Type (2026-10-01)](decisions-archive.md#a-spans-label-follows-its-type-2026-10-01) · [Vocabulary Packs (2026-10-01)](decisions-archive.md#vocabulary-packs-2026-10-01) · [The Libraries Dialog (2026-10-01)](decisions-archive.md#the-libraries-dialog-2026-10-01) · [The Type Picker Follows the Layer (2026-10-01)](decisions-archive.md#the-type-picker-follows-the-layer-2026-10-01) · [Sound Layers Come From a Shared List (2026-10-01)](decisions-archive.md#sound-layers-come-from-a-shared-list-2026-10-01) · [A Smaller First Vocabulary (2026-11-28)](#a-smaller-first-vocabulary-2026-11-28) · [A Definition for Your Own Types (2026-11-28)](#a-definition-for-your-own-types-2026-11-28)
+**Vocabulary and types:** [Vocabulary](decisions-archive.md#vocabulary) · [UI Copy Pass & Point Marker Vocabulary (2026-07-24)](decisions-archive.md#ui-copy-pass--point-marker-vocabulary-2026-07-24) · [Vocabulary Libraries (2026-10-01)](decisions-archive.md#vocabulary-libraries-2026-10-01) · [A Span's Label Follows Its Type (2026-10-01)](decisions-archive.md#a-spans-label-follows-its-type-2026-10-01) · [Vocabulary Packs (2026-10-01)](decisions-archive.md#vocabulary-packs-2026-10-01) · [The Libraries Dialog (2026-10-01)](decisions-archive.md#the-libraries-dialog-2026-10-01) · [The Type Picker Follows the Layer (2026-10-01)](decisions-archive.md#the-type-picker-follows-the-layer-2026-10-01) · [Sound Layers Come From a Shared List (2026-10-01)](decisions-archive.md#sound-layers-come-from-a-shared-list-2026-10-01) · [A Smaller First Vocabulary (2026-11-28)](#a-smaller-first-vocabulary-2026-11-28) · [A Definition for Your Own Types (2026-11-28)](#a-definition-for-your-own-types-2026-11-28) · [Renaming Your Own Stream Terms (2026-11-29)](#renaming-your-own-stream-terms-2026-11-29)
 
 **Commentary and lyrics:** [Written Analysis Widget (2026-09-27)](decisions-archive.md#written-analysis-widget-2026-09-27) · [Commentary Links to Point Markers (2026-09-27)](decisions-archive.md#commentary-links-to-point-markers-2026-09-27) · [Commentary on a Stretch of Time (2026-09-27)](decisions-archive.md#commentary-on-a-stretch-of-time-2026-09-27) · [Hiding Commentary (2026-09-27)](decisions-archive.md#hiding-commentary-2026-09-27) · [The Commentary Stack (2026-10-01)](decisions-archive.md#the-commentary-stack-2026-10-01) · [Lyrics Stay in the File; Shared Views Leave Them Out by Default (2026-10-01)](decisions-archive.md#lyrics-stay-in-the-file-shared-views-leave-them-out-by-default-2026-10-01) · [Shared Links Treat Lyrics Like Any Other View (2026-10-03)](decisions-archive.md#shared-links-treat-lyrics-like-any-other-view-2026-10-03) · [Lyrics Show in the Editor (2026-10-24)](decisions-archive.md#lyrics-show-in-the-editor-2026-10-24) · [Fixes From a Real Analysis: Stray Type List, Bar Over the Inspector, Untitled Spans (2026-10-24)](decisions-archive.md#fixes-from-a-real-analysis-stray-type-list-bar-over-the-inspector-untitled-spans-2026-10-24) · [Commentary in Markdown, Edited in Place (2026-10-24)](decisions-archive.md#commentary-in-markdown-edited-in-place-2026-10-24) · [One Commentary Editor (2026-11-05)](#one-commentary-editor-2026-11-05)
 
@@ -2670,3 +2676,247 @@ they opened it to work on it. A reader following a shared link still lands
 on the reading view.
 
 `openShared` in App.tsx.
+
+---
+
+## Renaming Your Own Stream Terms (2026-11-29)
+
+*From the maintainer: he added "Synth Arp" as a stream of his own before
+noticing the built-in names capitalize only the first word, and had no way
+to change it.*
+
+**Decision.** A stream whose type is one of the file's own terms shows that
+term's name in its ⋯, under What it is, as a field: "This file's term,
+renamed everywhere". Changing it renames the term. Its id stays, since files,
+queries and links refer to the id, and every stream still named after the
+term takes the new name. A stream the analyst named otherwise keeps its
+name. Built-in terms can't be renamed, and the stream's own Name field is
+unchanged.
+
+**Why.** A term typed in a hurry shouldn't be fixed for good, and renaming
+each stream by hand would leave the term's old name in the file's list.
+
+`renameStreamTerm` in lib/streams.ts; the stream's ⋯ in StreamsBlock;
+`src/test/streams.test.ts`.
+
+---
+
+## Streams From the Sections (2026-11-29)
+
+*From the maintainer, after starting Streams on a nine-minute analysis: "I
+need quick draw stuff for Streams based on the segmentation I've already
+made because I don't want to have to listen to a whole 9 minute piece x 10
+for each stream." Also: Streams needs to snap to the guides, to break a
+stream at chosen points to change its prominence, and fewer dimensions until
+analyses show what the second one should stand for. He approved the plan
+below on 2026-11-29.*
+
+**Decision.**
+- **Snap to the guides.** The guides come from one or more Segments layers,
+  chosen with checkboxes in the block's ⋯ (default: the layer nearest
+  phrase length, as before). With Guides on, a dragged end snaps within
+  12 px to a guide line or another stream's end, and a B tap within 0.35 s.
+  Bar lines and other layers' lines no longer compete. With Guides off,
+  snapping is as before: every moment, 6 px, and 0.12 s for a tap. The
+  near-miss marks follow the same targets.
+- **Paint spans.** A cell is the stretch between two guide lines (the
+  track's start and end close the first and last). **Paint › Spans** (or P)
+  turns painting on. A click in a stream's row fills that cell, and a drag
+  fills every cell it crosses. Starting on a filled cell clears instead. A
+  fill joins the spans it touches, unless one carries a label, an annotation
+  or commentary, which the fill stops against. A cleared cell cuts back the
+  spans across its edges and splits one that runs across it. Esc or pressing
+  Spans again stops painting. One undo step per click or drag.
+- **Paint prominence.** Paint's numbered steps set prominence for exactly
+  the cells clicked or dragged inside a span: a keyframe at the cell's start
+  with the step, and one at its end giving back what was there.
+- **Split.** With a span selected, **Split** (or S) cuts it at the playhead,
+  and **Split at guides** at every guide line inside it. The first piece
+  keeps the span's id, so its label, slug and commentary stay with it. Each
+  later piece starts with the sound at its start.
+- **Depth is set aside.** No control, key or panel offers it, and streams
+  draw at full colour strength. The format still has `depth`, files keep
+  their values, and the gradient drawing is still there: `DEPTH_SHOWN` in
+  lib/streams.ts brings it all back.
+
+**Why.** Setting up was the slow part. Each stream meant listening through
+the whole piece, and its ends landed on the nearest bar line instead of the
+section the analyst meant. The form is already marked in Segments, so a
+stream can be laid out from it in clicks, and listening is then for checking
+and adjusting. Prominence changes come at the sections' lines far more
+often than anywhere else, so painting them by cell matches how they're
+heard. Depth goes until analyses show what it should mean.
+
+**Open.** The definition of prominence is the maintainer's to word. The
+working text (Help, `widgets/streams.md` §5.4) says how much a stream stands
+out, by its level and how much it draws the ear, for him to confirm or
+change.
+
+lib/streamPaint.ts; `streamGuideLayerIds` and `streamPaint` in the UI
+store; StreamsBlock (PaintControls, SplitMenu, the canvas); widgets/streams
+keys.ts; `depthStops` in widgets/streams/theme.ts; `DEPTH_SHOWN`;
+`src/test/streamPaint.test.ts`.
+
+---
+
+## Streams UI Pass (2026-11-30)
+
+*Strata's UI review after a set of tools lands, here the paint-and-snap pass
+("Streams From the Sections"). The maintainer approved all twelve
+proposals on 2026-11-30.*
+
+**Decision.**
+- **The tool row** is + Stream, **Fill sections** (was Paint › Spans; P),
+  **Prominence 1 2 3**, **Split ▾** (with a span selected), a one-line hint,
+  and the **Guides** chip.
+  - **One set of prominence steps, used as a brush.** A step paints that
+    value on the sections clicked or dragged inside a span; ↑ / ↓ set it at
+    the playhead. The second row of steps, which set the value at the
+    playhead, is gone.
+  - **Split ▾** holds At the playhead (S) and At the guides (n).
+  - **Ramp leaves the row.** R and the span panel's Ramp checkbox stay.
+  - **The Guides chip** ("Guides: Phrases ▾") turns the guides on or off and
+    picks their layers. That choice leaves the block's ⋯.
+  - **The hint** reads "Fill sections, drag in a row, or press B to start
+    and stop".
+- **Section names along the top.** While Streams is being edited with Guides
+  on, a thin strip above the first stream names the sections. They come from
+  the coarsest guide layer with names on at least half its spans, else the
+  coarsest such layer that isn't the bar layer. The reading view and exports
+  leave it out.
+- **A new Streams block goes just under Segments**, so the section shapes sit
+  right above the stream rows. A file that names its own order keeps it.
+  ⋯ › Move Streams up still moves it.
+- **A stream's ⋯:** New group is the Group list's last row, "New group…",
+  which asks for the name. The always-open field goes.
+- **The span panel:** Ends shows only for an end the amber mark flags, or one
+  already left short. Notes is one line, "Add a note", until there is a
+  note. The hint under the keyframes reads "Paint a section, or press ↑ / ↓
+  at the playhead".
+
+**Why.** After the paint pass, the row held two sets of 1 2 3 doing
+different things, two split buttons and a ramp button, and ran nearly the
+width of the screen. Painting by section is now the main way in, so it gets
+the row, and what the playhead does moves to the keys. The guides drive both
+snapping and painting, so their layers belong where they're changed.
+
+StreamsBlock (ToolRow, PaintControls, SplitMenu, GuidesChip, SectionStrip,
+the stream ⋯); `stripLayer` in lib/streamPaint.ts; `widgetBlocks` and
+`addStreamsWidget`; StreamSpanPanel; Help.
+
+---
+
+## Streams: Snapping, the Grid, and Splitting Where You Click (2026-11-30)
+
+*From the maintainer, trying the Streams UI pass: "It doesn't snap to the
+guides when you drag"; a press on a span's end dot while painting painted
+instead of dragging; he wants to split at one chosen guide line, since
+splitting at every one is no help with bars as the guide; and for music at a
+steady tempo, the beat grid as a guide.*
+
+**Decision.**
+- **Snapping works.** `snapToMoment` began from the time itself, at distance
+  0, so no moment could ever be nearer and nothing snapped: not a drag, not
+  a B tap, with or without guides. It now takes the nearest moment within
+  reach. The snap distances set in "Streams From the Sections" apply as
+  written.
+- **End dots drag while painting.** Fill sections, the prominence brush and
+  split mode act on a span's body and on empty row space. A press on an end
+  dot moves the end, as at any other time, and a press on the amber mark
+  opens its menu.
+- **Split at a guide line you pick.** Split ▾ gains **At a guide line I
+  click**, a mode. Over a span, the guide line nearest the pointer is drawn
+  solid, and a click cuts the span there. Esc, or the same row, turns it off.
+  "At the guides" is renamed **At every guide line**.
+- **The beat grid as a guide.** The Guides chip offers **Beat grid: bars**
+  and **Beat grid: beats** (one or the other) beside the Segments layers,
+  when the analysis has a grid. Their lines guide snapping, filling and
+  splitting like a layer's.
+- **The section strip has a row per guide layer.** Every guide layer with
+  names on at least half its spans gets its own row, top to bottom as
+  Segments shows them, with the layer's name beside it. It was the coarsest
+  one only.
+- **The section strip seeks.** A click on a name in the strip above the
+  streams moves the playhead to that section's start; a double-click plays
+  from there, as a click and double-click on a Segments span do.
+- **Choosing from Add widget keeps focus on the new block.** The Add widget
+  menu no longer hands focus back to its button as it closes. On a slow
+  machine, that focus arrived after the new block's first menu (+ Stream) had
+  opened, and closed it. It is the likeliest cause of two browser-test
+  failures in CI that wouldn't reproduce locally.
+
+**Why.** The snap was the point of the guides, and splitting at every bar
+line would cut a stream into hundreds of pieces. A steady-tempo piece often
+has a grid and no bar layer, and the grid already is its bars.
+
+`snapToMoment` in lib/streams.ts; `GRID_BARS`, `GRID_BEATS`, `guideInside`
+and the grid in `guideLines` (lib/streamPaint.ts); the canvas and SplitMenu
+in StreamsBlock; `src/test/streamPaint.test.ts`; `e2e/streams.e2e.ts`.
+
+---
+
+## Normalize Reads in BPM (2026-11-30)
+
+*From the maintainer, on Steady between ramps: "this is a really really
+confusing screen to me and the switching between %/bar and BPM/bar is wild
+to me." He approved the plan below on 2026-11-30.*
+
+**Decision.**
+- **One unit.** The strip and the tempo widget write each stretch in BPM: a
+  steady stretch's tempo ("125.99 BPM"), a ramp's tempo where it starts and
+  ends ("124 → 117 BPM", with a decimal when it moves less than 2 BPM). A
+  ramp's curve, even BPM or even percent a bar, is still fitted; it shows
+  only as a setting on its line ("curve: even %"), with its rate per bar on
+  hover.
+- **A summary, the map folded under it.** One line counts the stretches
+  ("13 ramps · 1 steady · 1 as marked") beside **Show the tempo map ▾**. The
+  map unfolds one stretch a line: its bars, its kind, its tempo, then
+  **ends at bar N** with − and +, and **join with next** between two ramps.
+  Hold sits on its own line above, and the figures on theirs.
+- **Corners drag on the diagram.** Each amber corner line can be dragged to
+  another bar line; it lands on the nearest, each side keeping two bars, as
+  the − and + do. The strip owns the map, so the drag is a request it
+  applies (`requestNormalizeCornerMove`).
+
+**Why.** The map was laid out as one run of chips across two lines, and a
+ramp's unit depended on which curve fitted it best. The analyst thinks of a
+ramp as going from one tempo to another; the curve is a detail of the fit.
+
+**Rejected.** *Choosing one curve for every ramp:* the better fit differs by
+ramp, and forcing one would move bars further than tapping explains.
+
+`mapText` in lib/tempoMap.ts; NormalizePanel; the corners in SegmentLayers;
+`normalizeCornerMove` in the UI store; the tempo lane's labels
+(lib/tempoLane.ts); `src/test/tempoMap.test.ts`; `e2e/normalize.e2e.ts`.
+
+---
+
+## Tempo-Map Corners on Another Layer (2026-11-30)
+
+*From the maintainer, moving tempo-map corners on a DAW-made track: the map
+put its corners between phrases, but tempo changes there land on the phrase
+lines, "because those are landing points". He asked for it as an option:
+"a toggle to snap the corners to a different segment."*
+
+**Decision.** Beside the tempo map's summary, **Corners on** offers **any
+bar** (the start, and the behaviour so far) or any layer that shares lines
+with the run ("Phrases lines"). With a layer chosen:
+- each proposed corner moves to the nearest of that layer's lines that
+  leaves both stretches two bars or more, or stays where it is if there is
+  none;
+- a corner beside a bar kept as marked doesn't move;
+- a dragged corner lands on the nearest such line, and − and + step from
+  one line to the next.
+
+Changing the choice starts again from the proposal.
+
+**Why.** Where a tempo change lands is the analyst's reading of the music.
+In a DAW track it is usually a phrase line, so the map should be able to put
+it there. In a live recording, a ritardando can start mid-phrase, so it
+stays a choice, and bars remain the start.
+
+**Open.** A steady stretch's tempo is still fitted (125.99 where the track
+is 126); typing an exact one waits on the maintainer.
+
+`snapCorners`, `nearestAllowed` in lib/tempoMap.ts; NormalizePanel;
+`src/test/tempoMap.test.ts`; `e2e/normalize.e2e.ts`.

@@ -734,9 +734,33 @@ export function SegmentLayers({ layers }: { layers: Layer[] }) {
   // store (which clamps it). Captured pps/scrollOffset are stable for the drag.
   // Stable across renders (so memoized layer groups aren't invalidated by a new
   // function each time); reads the live zoom and scroll through a ref.
+  // A tempo-map corner being dragged in Normalize's preview: which one, and where it is now.
+  const [cornerDrag, setCornerDrag] = useState<{ i: number; t: number } | null>(null)
   const viewRef = useRef({ pps, clientXToTime })
   // Written once the render commits, not while it runs (react-hooks/refs).
   useLayoutEffect(() => { viewRef.current = { pps, clientXToTime } })
+  const beginCornerDrag = useCallback((i: number, t0: number) => (e: React.PointerEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    const preview = useUIStore.getState().normalizePreview
+    if (!preview) return
+    // Corners sit on the run's boundaries; drop on the nearest one.
+    const nearest = (t: number) => preview.times.reduce((best, x, k) => (Math.abs(x - t) < Math.abs(preview.times[best] - t) ? k : best), 0)
+    let t = t0
+    setCornerDrag({ i, t })
+    const move = (ev: PointerEvent) => {
+      t = viewRef.current.clientXToTime(ev.clientX)
+      setCornerDrag({ i, t: preview.times[nearest(t)] })
+    }
+    const up = () => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+      setCornerDrag(null)
+      useUIStore.getState().requestNormalizeCornerMove(i, nearest(t))
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+  }, [])
   const beginBoundaryDrag: BoundaryDragStart = useCallback(
     (layerId, leftId, rightId) => (e) => {
       const { pps, clientXToTime } = viewRef.current
@@ -965,17 +989,24 @@ export function SegmentLayers({ layers }: { layers: Layer[] }) {
           const top = shapeTopY(layers, i)
           const h = layerBodyHeight(layers[i])
           return (
-            <g aria-hidden pointerEvents="none">
-              {normalizePreview.times.slice(1, -1).map((t, k) => (
-                <line key={k} x1={t * pps} x2={t * pps} y1={top - 4} y2={top + h + 2} stroke={PREVIEW_AMBER} strokeWidth={1.5} strokeDasharray="3 2" />
-              ))}
-              {/* Steady between ramps: a corner, where a steady stretch meets a ramp. */}
-              {normalizePreview.corners?.map((t, k) => (
-                <g key={`c${k}`}>
-                  <line x1={t * pps} x2={t * pps} y1={top - 10} y2={top + h + 2} stroke={PREVIEW_AMBER} strokeWidth={2.5} />
-                  <path d={`M ${t * pps - 5} ${top - 14} h 10 l -5 6 z`} fill={PREVIEW_AMBER} />
-                </g>
-              ))}
+            <g aria-hidden>
+              <g pointerEvents="none">
+                {normalizePreview.times.slice(1, -1).map((t, k) => (
+                  <line key={k} x1={t * pps} x2={t * pps} y1={top - 4} y2={top + h + 2} stroke={PREVIEW_AMBER} strokeWidth={1.5} strokeDasharray="3 2" />
+                ))}
+              </g>
+              {/* Steady between ramps: a corner, where one stretch of the tempo map meets the next.
+                  Drag it to another bar line (docs/decisions.md, "Normalize Reads in BPM"). */}
+              {normalizePreview.corners?.map((t0, k) => {
+                const t = cornerDrag?.i === k ? cornerDrag.t : t0
+                return (
+                  <g key={`c${k}`} data-normalize-corner={k} style={{ cursor: 'ew-resize' }} onPointerDown={beginCornerDrag(k, t0)}>
+                    <rect x={t * pps - 6} y={top - 16} width={12} height={h + 18} fill="transparent" />
+                    <line x1={t * pps} x2={t * pps} y1={top - 10} y2={top + h + 2} stroke={PREVIEW_AMBER} strokeWidth={2.5} pointerEvents="none" />
+                    <path d={`M ${t * pps - 5} ${top - 14} h 10 l -5 6 z`} fill={PREVIEW_AMBER} pointerEvents="none" />
+                  </g>
+                )
+              })}
             </g>
           )
         })()}

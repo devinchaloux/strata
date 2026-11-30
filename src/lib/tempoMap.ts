@@ -371,12 +371,53 @@ export function detectTempoMap(times: number[]): MapPiece[] {
   return pieces
 }
 
+/**
+ * The map with its corners moved onto the run's boundaries in `allowed`
+ * (docs/decisions.md, "Tempo-Map Corners on Another Layer"): each corner
+ * between two stretches goes to the nearest allowed boundary that leaves both
+ * stretches two bars or more, or stays put when there is none. Corners beside
+ * a bar kept as marked don't move. `allowed` is sorted, indices into the run.
+ */
+export function snapCorners(pieces: MapPiece[], allowed: number[]): MapPiece[] {
+  const out = pieces.map((p) => ({ ...p }))
+  for (let i = 0; i < out.length - 1; i++) {
+    const a = out[i]
+    const b = out[i + 1]
+    if (a.kind === 'asMarked' || b.kind === 'asMarked') continue
+    const to = nearestAllowed(allowed, a.to, a.from + 2, b.to - 2)
+    if (to === null) continue
+    a.to = to
+    b.from = to
+  }
+  return out
+}
+
+/** The allowed boundary nearest `at` within [lo, hi], or null. */
+export function nearestAllowed(allowed: number[], at: number, lo: number, hi: number): number | null {
+  let best: number | null = null
+  for (const k of allowed) if (k >= lo && k <= hi && (best === null || Math.abs(k - at) < Math.abs(best - at))) best = k
+  return best
+}
+
 /** Normalize's Steady between ramps: what fitting a run's bars to the map `pieces` would do. */
 export function rampsPlan(times: number[], pieces: MapPiece[]): NormalizePlan {
   return planFrom(times, fitTempoMap(times, pieces).times)
 }
 
-/** A ramp's rate as the strip and the tempo widget write it: "+3.9%/bar", "−2.9 BPM/bar". */
+/**
+ * A stretch of the tempo map as the strip and the tempo widget write it, in
+ * BPM only (docs/decisions.md, "Normalize Reads in BPM"): a steady stretch's
+ * tempo ("126.01 BPM"), a ramp's tempo where it starts and ends ("104 → 120
+ * BPM"), or "as marked".
+ */
+export function mapText(s: MapSegment): string {
+  if (s.kind === 'steady') return `${s.startBpm.toFixed(2)} BPM`
+  if (s.kind === 'asMarked') return 'as marked'
+  const bpm = (v: number) => (Math.abs(s.endBpm - s.startBpm) < 2 ? v.toFixed(1) : Math.round(v).toString())
+  return `${bpm(s.startBpm)} → ${bpm(s.endBpm)} BPM`
+}
+
+/** A ramp's rate per bar, for the shape menu: "+3.9%/bar", "−2.9 BPM/bar". */
 export function rateText(s: MapSegment): string {
   const sign = s.rate < 0 ? '−' : '+'
   const v = Math.abs(s.rate)

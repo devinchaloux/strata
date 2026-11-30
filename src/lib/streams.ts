@@ -70,6 +70,17 @@ export function searchStreamTerms(query: string, own: VocabTerm[] = []): Array<S
     .map(({ x }) => x)
 }
 
+// ── Depth, set aside ──
+
+/**
+ * Whether depth shows (docs/decisions.md, "Streams From the Sections"). The
+ * maintainer set it aside on 2026-11-29 until real analyses say what it
+ * should stand for: with this off, no control, key or menu offers it, and
+ * streams draw at full colour strength. The data, the gradient drawing and
+ * the format keep it, so turning this back on restores it as it was.
+ */
+export const DEPTH_SHOWN = false
+
 // ── Steps ──
 
 /** The step counts offered: 3 by default, 5, or a custom count (2–11). */
@@ -195,9 +206,10 @@ export function nearMoment(t: number, at: number[]): number | null {
 
 /** `t` moved onto the nearest moment within `within` seconds, or left where it is. */
 export function snapToMoment(t: number, at: number[], within: number): number {
-  let best = t
-  for (const m of at) if (Math.abs(m - t) <= within && Math.abs(m - t) < Math.abs(best - t)) best = m
-  return best === t ? t : best
+  // The nearest moment so far, measured from `t`; none until one is in reach.
+  let best: number | null = null
+  for (const m of at) if (Math.abs(m - t) <= within && (best === null || Math.abs(m - t) < Math.abs(best - t))) best = m
+  return best ?? t
 }
 
 // ── Guides ──
@@ -528,6 +540,25 @@ export function setStreamType(doc: StrataDocument, layerId: string, type: string
   const newName = streamTerm(type, own)?.label
   const follows = !layer.label.trim() || layer.label === oldName || /^Stream( \d+)?$/.test(layer.label)
   return updateStream(doc, layerId, { type, ...(follows && newName ? { label: newName } : {}) })
+}
+
+/**
+ * One of the file's own stream terms renamed: its label changes, its id stays
+ * (files and queries refer to the id), and every stream still named after it
+ * takes the new name. A stream the analyst named otherwise keeps its name.
+ * Built-in terms can't be renamed. docs/decisions.md, "Renaming Your Own
+ * Stream Terms".
+ */
+export function renameStreamTerm(doc: StrataDocument, termId: string, label: string): StrataDocument {
+  const own = doc.vocabulary.streamTypes ?? []
+  const term = own.find((t) => t.id === termId)
+  const text = label.trim()
+  if (!term || !text || text === term.label) return doc
+  let next: StrataDocument = { ...doc, vocabulary: { ...doc.vocabulary, streamTypes: own.map((t) => (t.id === termId ? { ...t, label: text } : t)) } }
+  for (const layer of streamLayers(doc)) {
+    if (layer.data.type === termId && layer.label === term.label) next = updateStream(next, layer.id, { label: text })
+  }
+  return next
 }
 
 /**

@@ -112,6 +112,10 @@ export function QuickEntryBar({
   const updateLayer = useDocumentStore((s) => s.updateLayer)
   const selected = useUIStore((s) => s.selectedSpanIds)
   const mode = useUIStore((s) => s.quickEntry)
+  // Quick pick belongs to Segments: while another block is being edited, a
+  // Segments selection left over from before doesn't bring it up
+  // (docs/decisions.md, "The Widget You're Editing").
+  const segmentsActive = useUIStore((s) => SEGMENTS_KEYS.includes(s.activeWidget))
   // Swatches as the diagram draws them (the colour-blind safe switch).
   const colorblindSafe = useUIStore((s) => s.colorblindSafe)
   const shown = useCallback((c: string) => (colorblindSafe ? safeFill(c) : c), [colorblindSafe])
@@ -302,7 +306,7 @@ export function QuickEntryBar({
     if (barRef.current) setWidth(barRef.current.offsetWidth)
   }, [options, box])
 
-  if (!target || !box || !showing) return null
+  if (!target || !box || !showing || !segmentsActive) return null
 
   // Just above the diagram, centred on the selection but kept inside the
   // window, and from the diagram's right edge leftwards: past it is the

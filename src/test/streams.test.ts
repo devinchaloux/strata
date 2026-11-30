@@ -30,6 +30,7 @@ import {
   normalizeKeyframes,
   orderedStreams,
   removeGroup,
+  renameStreamTerm,
   searchStreamTerms,
   setStreamsBlock,
   setValueAt,
@@ -118,7 +119,11 @@ describe('a span’s sound over time', () => {
   it('draws holds flat and ramps straight', () => {
     const s: StreamSpan = { id: 's', startTime: 0, endTime: 10, keyframes: [{ time: 0, prominence: 0, depth: 0 }, { time: 5, prominence: 1, depth: 1, ramp: true }, { time: 8, prominence: 0, depth: 0 }] }
     expect(prominencePath(s)).toEqual([[0, 0], [5, 0], [5, 1], [8, 0], [10, 0]])
-    expect(depthStops(s).map((x) => x.offset)).toEqual([0, 0.5, 0.5, 0.8, 1])
+    // The gradient as drawn when depth shows; while it is set aside, full strength end to end.
+    expect(depthStops(s, true).map((x) => x.offset)).toEqual([0, 0.5, 0.5, 0.8, 1])
+    const flat = depthStops(s)
+    expect(flat.map((x) => x.offset)).toEqual([0, 1])
+    expect(flat[0].opacity).toBe(flat[1].opacity)
   })
 })
 
@@ -244,7 +249,8 @@ describe('export', () => {
   it('stacks Streams with Segments, names written on the figure', async () => {
     const { doc } = base()
     const svg = await exportFigureSvg(doc, { start: 0, end: 60, width: 600, includeMarkers: false, includeAxis: true })
-    expect(svg).toContain('Streams and Segments')
+    // Streams sit under Segments by default ("Streams UI Pass"), so the figure stacks them that way.
+    expect(svg).toContain('Segments and Streams')
     expect(svg).toContain('>Riser<')
     expect(svg).toContain('linearGradient')
     expect(svg).not.toContain('var(--')
@@ -276,7 +282,7 @@ describe('keys while Streams is being edited', () => {
     expect(useUIStore.getState().streamSpanId).toBe(spans[1].id)
   })
 
-  it('↑ raises prominence and Shift+↓ lowers depth at the playhead', () => {
+  it('↑ raises prominence at the playhead; Shift+↓ leaves depth alone while it is set aside', () => {
     const doc = useDocumentStore.getState().document!
     const layer = doc.layers.find((l) => l.type === 'streams') as { id: string; data: { spans: StreamSpan[] } }
     const id = layer.data.spans[0].id
@@ -284,7 +290,7 @@ describe('keys while Streams is being edited', () => {
     handleStreamsKey(press('ArrowUp'), () => 10)
     handleStreamsKey(press('ArrowDown', { shiftKey: true }), () => 10)
     const after = span(useDocumentStore.getState().document!, id)
-    expect(valueAt(after, 10)).toEqual({ prominence: 1, depth: 0 })
+    expect(valueAt(after, 10)).toEqual({ prominence: 1, depth: 0.5 })
   })
 })
 
@@ -395,5 +401,31 @@ describe('removing', () => {
     expect(after.layers.some((l) => l.type === 'streams')).toBe(false)
     const blocks = after.layers.flatMap((l) => (l.type === 'written-analysis' ? l.data.blocks : []))
     expect(blocks.map((b) => [b.text, b.anchor])).toEqual([['The riser.', { start: 10, end: 20 }]])
+  })
+})
+
+// Renaming the file's own term ("Renaming Your Own Stream Terms").
+describe('renameStreamTerm', () => {
+  function withOwn() {
+    const doc = makeDoc([])
+    const own = { ...doc, vocabulary: { ...doc.vocabulary, streamTypes: [{ id: 'synth-arp', label: 'Synth Arp', kind: 'span' as const }] } }
+    const a = addStream(own, { type: 'synth-arp', label: 'Synth Arp' })
+    const b = addStream(a.doc, { type: 'synth-arp', label: 'High arp' })
+    return { doc: b.doc, followId: a.layerId, namedId: b.layerId }
+  }
+  const label = (doc: StrataDocument, id: string) => doc.layers.find((l) => l.id === id)?.label
+
+  it('renames the term, keeps its id, and the streams still named after it follow', () => {
+    const { doc, followId, namedId } = withOwn()
+    const next = renameStreamTerm(doc, 'synth-arp', ' Synth arp ')
+    expect(next.vocabulary.streamTypes).toEqual([{ id: 'synth-arp', label: 'Synth arp', kind: 'span' }])
+    expect(label(next, followId)).toBe('Synth arp')
+    expect(label(next, namedId)).toBe('High arp')
+  })
+
+  it('leaves built-in terms and empty names alone', () => {
+    const { doc } = withOwn()
+    expect(renameStreamTerm(doc, 'riser', 'Rizer')).toBe(doc)
+    expect(renameStreamTerm(doc, 'synth-arp', '  ')).toBe(doc)
   })
 })

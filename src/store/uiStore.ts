@@ -247,11 +247,24 @@ export interface UIState {
   /** Streams: where B started a span that a second B will end; null when none is open. */
   streamPendingStart: number | null
   setStreamPendingStart: (t: number | null) => void
-  /** Streams: guides from a Segments layer, and which layer (null = the default near phrase length). The switch is remembered in the browser. */
+  /**
+   * Streams: guides from one or more Segments layers (null = the default, the
+   * layer nearest phrase length; lib/streamPaint.ts guideLayers). The switch
+   * is remembered in the browser. With it on, stream ends snap to the guides.
+   */
   streamGuides: boolean
   setStreamGuides: (on: boolean) => void
-  streamGuideLayerId: string | null
-  setStreamGuideLayerId: (id: string | null) => void
+  streamGuideLayerIds: string[] | null
+  setStreamGuideLayerIds: (ids: string[] | null) => void
+  /**
+   * Streams' paint mode (docs/decisions.md, "Streams From the Sections"):
+   * 'spans' fills or clears the cell between two guide lines in the chosen
+   * stream; 'value' sets prominence to `streamPaintStep` for a cell inside a
+   * span; 'split' cuts a span at the guide line nearest a click; null is off.
+   */
+  streamPaint: 'spans' | 'value' | 'split' | null
+  streamPaintStep: number
+  setStreamPaint: (mode: 'spans' | 'value' | 'split' | null, step?: number) => void
   /** Whether the beat grid's lines and the ruler's bar numbers show. Hiding keeps the grid and its snapping. Remembered in the browser. */
   gridShown: boolean
   setGridShown: (shown: boolean) => void
@@ -309,6 +322,13 @@ export interface UIState {
   /** Normalize's preview (lib/normalize.ts): where a run's boundaries would go, drawn over the layer, and, for Steady between ramps, where each steady stretch starts and ends. */
   normalizePreview: { layerId: string; times: number[]; corners?: number[] } | null
   setNormalizePreview: (preview: { layerId: string; times: number[]; corners?: number[] } | null) => void
+  /**
+   * A corner of the tempo map dragged on the diagram (docs/decisions.md,
+   * "Normalize Reads in BPM"): corner `i` (after the map's i-th stretch) to
+   * the run's boundary `to`. The Normalize strip owns the map and applies it.
+   */
+  normalizeCornerMove: { i: number; to: number; n: number } | null
+  requestNormalizeCornerMove: (i: number, to: number) => void
   /** Normalize's mode (docs/decisions.md, "Where Controls Live"): the bars it is open on, or null when closed. */
   normalizing: string[] | null
   setNormalizing: (spanIds: string[] | null) => void
@@ -455,7 +475,9 @@ const useUIStore = create<UIState>()((set, get) => ({
   streamSpanId: null,
   streamPendingStart: null,
   streamGuides: readPreference(STREAM_GUIDES_KEY) !== 'false',
-  streamGuideLayerId: null,
+  streamGuideLayerIds: null,
+  streamPaint: null,
+  streamPaintStep: 2,
   clickOn: false,
   clickVolume: readClickVolume(),
   colorblindSafe: readPreference(COLORBLIND_KEY) === 'on',
@@ -567,6 +589,8 @@ const useUIStore = create<UIState>()((set, get) => ({
   setBarGroup: (n) => set({ barGroup: Math.max(1, Math.min(16, Math.round(n))) }),
   normalizePreview: null,
   setNormalizePreview: (normalizePreview) => set({ normalizePreview }),
+  normalizeCornerMove: null,
+  requestNormalizeCornerMove: (i, to) => set((s) => ({ normalizeCornerMove: { i, to, n: (s.normalizeCornerMove?.n ?? 0) + 1 } })),
   toast: null,
   showToast: (text, options) => set((s) => ({ toast: { text, undo: options?.undo ?? true, n: (s.toast?.n ?? 0) + 1 } })),
   clearToast: () => set({ toast: null }),
@@ -611,7 +635,8 @@ const useUIStore = create<UIState>()((set, get) => ({
     writePreference(STREAM_GUIDES_KEY, String(streamGuides))
     set({ streamGuides })
   },
-  setStreamGuideLayerId: (streamGuideLayerId) => set({ streamGuideLayerId }),
+  setStreamGuideLayerIds: (streamGuideLayerIds) => set({ streamGuideLayerIds }),
+  setStreamPaint: (streamPaint, step) => set(step === undefined ? { streamPaint } : { streamPaint, streamPaintStep: step }),
   setGridShown: (gridShown) => {
     writePreference(GRID_SHOWN_KEY, String(gridShown))
     set({ gridShown })

@@ -9,7 +9,7 @@ import type { Layer, StrataDocument, TempoLayer } from '@/types/strata'
 import { autoLogLambda, smoothAnchored, smoothTimes } from '@/lib/normalize'
 import { segmentSpans } from '@/lib/layers'
 import { segmentAt, sortedSegments } from '@/lib/beatGrid'
-import { detectTempoMap, fitTempoMap, rateText } from '@/lib/tempoMap'
+import { detectTempoMap, fitTempoMap, mapText } from '@/lib/tempoMap'
 
 /** Height of the lane, in px, from the top of its band to the ruler. */
 export const TEMPO_LANE_HEIGHT = 52
@@ -215,7 +215,7 @@ export function tempoView(doc: StrataDocument, layer: TempoLayer): TempoView {
         map.push({ ...marked[k], start: fit[j], end: fit[j + 1], bpm: len > 0 ? (60 * beats) / len : marked[k].bpm })
       }
       value.segments.forEach((s, i) => {
-        if (s.kind !== 'asMarked') mapLabels.push({ start: fit[s.from], end: fit[s.to], text: s.kind === 'steady' ? `${s.startBpm.toFixed(2)} BPM` : rateText(s) })
+        if (s.kind !== 'asMarked') mapLabels.push({ start: fit[s.from], end: fit[s.to], text: mapText(s) })
         if (i > 0) mapCorners.push(fit[s.from])
       })
     }

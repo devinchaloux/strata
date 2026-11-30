@@ -12,7 +12,7 @@
  * moves it (onto a moment, when near one; Alt keeps it free), and an amber
  * mark on an end near a moment offers to move it there or leave it short.
  */
-import { useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ChevronDown, ChevronRight, MoreHorizontal, Plus } from 'lucide-react'
 import { useDocumentStore } from '@/store/documentStore'
 import { useUIStore } from '@/store/uiStore'
@@ -25,14 +25,17 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { inputClass } from '@/components/Field'
 import { EditingTag } from '@/components/EditingTag'
 import { RemoveWarning } from '@/components/RemoveWarning'
+import { NamedMenu } from '@/components/NamedMenu'
+import { GRID_BARS, GRID_BEATS, cellAt, cellsBetween, chosenGrid, clearStream, fillStream, guideInside, guideLayers, guideLines, hasGrid, isCovered, setValueBetween, splitStreamSpan, streamEnds, stripLayers } from '@/lib/streamPaint'
 import {
   STREAM_LIBRARY,
   addGroup,
   addStream,
   addStreamSpan,
+  renameStreamTerm,
   blockSteps,
   clampSteps,
-  defaultGuideLayer,
+  DEPTH_SHOWN,
   findStreamSpan,
   fromStep,
   isAttached,
@@ -50,24 +53,24 @@ import {
   moveGroupBefore,
   searchStreamTerms,
   setStreamsBlock,
-  setValueAt,
   snapToMoment,
   stepName,
   streamGroups,
   streamTerm,
-  toStep,
-  toggleRampAt,
   updateGroup,
   updateStream,
   updateStreamSpan,
-  valueAt,
 } from '@/lib/streams'
 import { StreamsFigure, type SpanMark } from './figure'
 import { STREAM_GROUP_H, STREAM_ROW_GAP, STREAM_ROW_H, streamsLayout, type StreamsRow } from './theme'
 import type { StrataDocument, StreamSpan, StreamsLayer, VocabTerm } from '@/types/strata'
 
 const TOP_BAR_HEIGHT = 24
+/** The Group list's last row, which asks for a new group's name. */
+const NEW_GROUP = '__new-group__'
 const SNAP_PX = 6
+/** With Guides on there are far fewer lines to land on, so they reach further. */
+const GUIDE_SNAP_PX = 12
 
 export function StreamsBlock({ headerWidth, reading, controls }: { headerWidth: number; reading: boolean; controls?: ReactNode }) {
   const doc = useDocumentStore((s) => s.document)
@@ -99,10 +102,13 @@ export function StreamsBlock({ headerWidth, reading, controls }: { headerWidth: 
           {reading ? 'No streams yet.' : active ? 'Add a stream with + Stream: an instrument, an effect or a melody.' : 'Click here to edit Streams, then add a stream.'}
         </p>
       ) : (
-        <div className="flex w-full">
-          <RowHeaders doc={doc} rows={rows} height={height} width={headerWidth} reading={reading} onFold={toggleFold} />
-          <StreamsCanvas doc={doc} rows={rows} height={height} reading={reading} />
-        </div>
+        <>
+          {active && <SectionStrip doc={doc} headerWidth={headerWidth} />}
+          <div className="flex w-full">
+            <RowHeaders doc={doc} rows={rows} height={height} width={headerWidth} reading={reading} onFold={toggleFold} />
+            <StreamsCanvas doc={doc} rows={rows} height={height} reading={reading} />
+          </div>
+        </>
       )}
       {/* The frame: strong while this is the widget being edited. */}
       <div
@@ -114,109 +120,302 @@ export function StreamsBlock({ headerWidth, reading, controls }: { headerWidth: 
   )
 }
 
+// ── The section strip ──
+
+/**
+ * The names of the sections the streams are painted from, over the first
+ * stream, on the guides' lines ("Streams UI Pass"): one thin row per guide
+ * layer with names, or, when none has any, the coarsest named Segments layer
+ * that isn't the bar layer (stripLayers). While editing with Guides on only;
+ * the reading view and exports leave it out.
+ */
+const STRIP_H = 16
+
+function SectionStrip({ doc, headerWidth }: { doc: StrataDocument; headerWidth: number }) {
+  const on = useUIStore((s) => s.streamGuides)
+  const guideIds = useUIStore((s) => s.streamGuideLayerIds)
+  const zoom = useUIStore((s) => s.zoom)
+  const scrollOffset = useUIStore((s) => s.scrollOffset)
+  const layers = on ? stripLayers(doc, guideIds) : []
+  if (!layers.length) return null
+  const pps = computePps(zoom)
+  return (
+    <div className="flex w-full flex-col border-b" style={{ borderColor: 'var(--hairline)' }}>
+      {layers.map((layer) => (
+        <div key={layer.id} className="flex w-full" style={{ height: STRIP_H }} aria-label={`Sections from ${layer.label}`}>
+          {/* The layer's name, drawn by CSS from data-name, so it isn't a second copy of the name in the page's text. */}
+          <div
+            className="shrink-0 truncate pl-2 text-[10px] leading-4 before:content-[attr(data-name)]"
+            style={{ width: headerWidth, color: 'var(--ink-faint)' }}
+            data-name={layer.label}
+            title={layer.label}
+          />
+          <div className="relative min-w-0 flex-1 overflow-hidden">
+            {segmentSpans(layer).map((sp) => {
+              const left = sp.startTime * pps - scrollOffset
+              const width = (sp.endTime - sp.startTime) * pps
+              const text = (sp.label ?? '').trim()
+              return (
+                // A click goes to the section's start; a double-click plays from there, as on Segments.
+                <button
+                  key={sp.id}
+                  type="button"
+                  className="absolute top-0 truncate border-l px-1 text-left text-[10px] leading-4 hover:bg-accent"
+                  style={{ left, width, borderColor: 'var(--ink-faint)', color: 'var(--ink-muted)' }}
+                  title={`Go to ${text || 'this section'} (${formatClock(sp.startTime)}); double-click to play from there`}
+                  onClick={() => useUIStore.getState().requestSeek(sp.startTime)}
+                  onDoubleClick={() => useUIStore.getState().requestSeek(sp.startTime, true)}
+                >
+                  {text}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
 // ── The tool row ──
 
+/**
+ * Streams' tool row while it is being edited (docs/decisions.md, "Streams UI
+ * Pass"): + Stream, Fill sections (P), the prominence steps as a brush,
+ * Split ▾ with a span selected, a short hint, and the Guides chip. Ramp is
+ * on R and in the span's panel; ↑ / ↓ set prominence at the playhead.
+ */
 function ToolRow({ doc }: { doc: StrataDocument }) {
   const spanId = useUIStore((s) => s.streamSpanId)
   const pending = useUIStore((s) => s.streamPendingStart)
   const currentTime = useUIStore((s) => s.currentTime)
-  const guides = useUIStore((s) => s.streamGuides)
-  const setGuides = useUIStore((s) => s.setStreamGuides)
-  const applyStreams = useDocumentStore((s) => s.applyStreams)
-  const steps = blockSteps(doc)
+  const paint = useUIStore((s) => s.streamPaint)
+  const guideIds = useUIStore((s) => s.streamGuideLayerIds)
   const hit = spanId ? findStreamSpan(doc, spanId) : null
   const t = hit ? Math.max(hit.span.startTime, Math.min(hit.span.endTime, currentTime)) : currentTime
-  const now = hit ? valueAt(hit.span, t) : null
+  const hasGuides = guideLines(doc, guideIds).length > 0
 
-  const setValue = (kind: 'prominence' | 'depth', i: number) => {
-    if (!hit) return
-    applyStreams((d) => updateStreamSpan(d, hit.span.id, (s) => setValueAt(s, t, { [kind]: fromStep(i, steps[kind]) })))
-  }
-  const stepButtons = (kind: 'prominence' | 'depth') => (
-    <span className="flex items-center gap-0.5" role="group" aria-label={kind === 'prominence' ? 'Prominence' : 'Depth'}>
-      <span className="mr-0.5 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
-        {kind === 'prominence' ? 'Prominence' : 'Depth'}
-      </span>
-      {Array.from({ length: steps[kind] }, (_, i) => {
-        const on = now ? toStep(now[kind], steps[kind]) === i : false
-        return (
-          <button
-            key={i}
-            type="button"
-            onClick={() => setValue(kind, i)}
-            title={`${stepName(kind, i, steps[kind])} at ${formatClock(t)}`}
-            aria-pressed={on}
-            className="h-5 min-w-5 rounded border text-[10px]"
-            style={{ borderColor: on ? 'var(--ink-primary)' : 'var(--hairline)', background: on ? 'var(--ink-primary)' : 'transparent', color: on ? 'var(--canvas)' : 'var(--ink-primary)' }}
-          >
-            {i + 1}
-          </button>
-        )
-      })}
-    </span>
-  )
+  // One line of help, following what you're doing.
+  const hint =
+    pending !== null
+      ? `● From ${formatClock(pending)}: press B where it stops`
+      : paint === 'spans'
+        ? 'Click or drag along a stream to fill sections; start on a filled one to clear it'
+        : paint === 'value'
+          ? 'Click or drag inside a span to paint its prominence'
+          : paint === 'split'
+            ? 'Click inside a span to split it at the nearest guide line; Esc stops'
+            : hit
+            ? null
+            : hasGuides
+              ? 'Fill sections, drag in a row, or press B to start and stop'
+              : 'Drag in a row, or press B to start and stop'
 
-  // What the row offers follows what you're doing: with a span selected, its
-  // values at the playhead; without one, how to make one.
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b px-2 py-1" style={{ borderColor: 'var(--hairline)', background: 'var(--guide-faint)' }}>
       <AddStreamMenu doc={doc} />
-      {pending !== null ? (
-        <span className="text-[11px]" style={{ color: 'var(--ink-primary)' }}>
-          ● From {formatClock(pending)}: press B where it stops
-        </span>
-      ) : hit ? (
-        <>
-          {stepButtons('prominence')}
-          {stepButtons('depth')}
-          <button
-            type="button"
-            className="rounded border px-1.5 text-[11px]"
-            style={{ borderColor: 'var(--hairline)', lineHeight: '18px' }}
-            title="Ramp from the keyframe before the playhead to the next (R)"
-            onClick={() => {
-              const next = toggleRampAt(hit.span, t)
-              if (next) applyStreams((d) => updateStreamSpan(d, hit.span.id, () => next))
-              else useUIStore.getState().showToast('A ramp needs a later keyframe: set a value further on first', { undo: false })
-            }}
-          >
-            Ramp
-          </button>
-        </>
-      ) : (
-        <span className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
-          Pick a stream, then press B where it starts and B where it stops, or drag in its row
+      {hasGuides && <PaintControls doc={doc} />}
+      {((hit && !paint) || paint === 'split') && pending === null && <SplitMenu doc={doc} span={hit?.span ?? null} t={t} />}
+      {hint && (
+        <span className="text-[11px]" style={{ color: pending !== null || paint ? 'var(--ink-primary)' : 'var(--ink-muted)' }}>
+          {hint}
         </span>
       )}
-      <label className="ml-auto flex items-center gap-1 text-[11px]" style={{ color: 'var(--ink-muted)' }} htmlFor="stream-guides">
-        <input id="stream-guides" type="checkbox" checked={guides} onChange={(e) => setGuides(e.target.checked)} />
-        Guides
-      </label>
+      <GuidesChip doc={doc} />
     </div>
+  )
+}
+
+const toolBox = (on: boolean) => ({
+  borderColor: on ? 'var(--ink-primary)' : 'var(--hairline)',
+  background: on ? 'var(--ink-primary)' : 'transparent',
+  color: on ? 'var(--canvas)' : 'var(--ink-primary)',
+})
+
+/**
+ * Painting from the sections (docs/decisions.md, "Streams From the
+ * Sections" and "Streams UI Pass"): **Fill sections** fills or clears the
+ * stretch between two guide lines; a **Prominence** step is a brush that
+ * sets that value for the sections painted inside a span. Pressing the lit
+ * one again stops. Painting needs guides, so it shows only when there are some.
+ */
+function PaintControls({ doc }: { doc: StrataDocument }) {
+  const paint = useUIStore((s) => s.streamPaint)
+  const step = useUIStore((s) => s.streamPaintStep)
+  const setPaint = useUIStore((s) => s.setStreamPaint)
+  const steps = blockSteps(doc).prominence
+  return (
+    <>
+      <button
+        type="button"
+        aria-pressed={paint === 'spans'}
+        onClick={() => setPaint(paint === 'spans' ? null : 'spans')}
+        title="Fill a stream section by section from your Segments, or clear a filled section (P)"
+        className="h-5 rounded border px-1.5 text-[11px]"
+        style={toolBox(paint === 'spans')}
+      >
+        Fill sections
+      </button>
+      <span className="flex items-center gap-0.5" role="group" aria-label="Prominence">
+        <span className="mr-0.5 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+          Prominence
+        </span>
+        {Array.from({ length: steps }, (_, i) => {
+          const on = paint === 'value' && step === i
+          return (
+            <button
+              key={i}
+              type="button"
+              aria-pressed={on}
+              onClick={() => setPaint(on ? null : 'value', i)}
+              title={`Paint ${stepName('prominence', i, steps)} section by section inside a span. ↑ / ↓ set it at the playhead.`}
+              className="h-5 min-w-5 rounded border text-[10px]"
+              style={toolBox(on)}
+            >
+              {i + 1}
+            </button>
+          )
+        })}
+      </span>
+    </>
+  )
+}
+
+/** Split ▾: the selected span at the playhead (S), or at every guide line inside it. */
+function SplitMenu({ doc, span, t }: { doc: StrataDocument; span: StreamSpan | null; t: number }) {
+  const applyStreams = useDocumentStore((s) => s.applyStreams)
+  const guideIds = useUIStore((s) => s.streamGuideLayerIds)
+  const paint = useUIStore((s) => s.streamPaint)
+  const setPaint = useUIStore((s) => s.setStreamPaint)
+  const showToast = useUIStore((s) => s.showToast)
+  const all = guideLines(doc, guideIds)
+  const lines = span ? all.filter((x) => x > span.startTime + 0.05 && x < span.endTime - 0.05) : []
+  const inside = !!span && t > span.startTime + 0.05 && t < span.endTime - 0.05
+  const split = (times: number[]) => {
+    if (!span) return
+    let pieces = 1
+    applyStreams((d) => {
+      const r = splitStreamSpan(d, span.id, times)
+      pieces = r.pieces
+      return r.pieces > 1 ? r.doc : null
+    })
+    showToast(pieces > 1 ? `Split into ${pieces} spans` : 'Nothing to split there', { undo: pieces > 1 })
+  }
+  return (
+    <NamedMenu
+      trigger={
+        <button type="button" aria-pressed={paint === 'split'} className="flex items-center gap-0.5 rounded border px-1.5 text-[11px]" style={{ ...toolBox(paint === 'split'), lineHeight: '18px' }}>
+          Split <ChevronDown size={11} />
+        </button>
+      }
+      items={[
+        { name: 'At the playhead', shortcut: 'S', hint: 'Cut this span where the playhead is.', reason: !inside && (span ? 'Put the playhead inside the span first.' : 'Select a span first.'), onSelect: () => split([t]) },
+        {
+          name: paint === 'split' ? 'Stop splitting where I click' : 'At a guide line I click',
+          hint: 'Click inside a span to cut it at the guide line nearest the click; Esc stops.',
+          reason: !all.length && 'Turn on guides first.',
+          onSelect: () => setPaint(paint === 'split' ? null : 'split'),
+        },
+        {
+          name: `At every guide line (${lines.length})`,
+          hint: 'Cut this span at each guide line inside it.',
+          reason: !lines.length && (span ? 'No guide line falls inside this span.' : 'Select a span first.'),
+          onSelect: () => split(lines),
+        },
+      ]}
+    />
+  )
+}
+
+/**
+ * The Guides chip: whether the guides show, and which Segments layers they
+ * come from, in one place ("Streams UI Pass"). Snapping and painting both run
+ * on them.
+ */
+function GuidesChip({ doc }: { doc: StrataDocument }) {
+  const on = useUIStore((s) => s.streamGuides)
+  const setOn = useUIStore((s) => s.setStreamGuides)
+  const guideIds = useUIStore((s) => s.streamGuideLayerIds)
+  const setGuideIds = useUIStore((s) => s.setStreamGuideLayerIds)
+  const formLayers = doc.layers.filter((l) => l.type === 'segmentation' && segmentSpans(l).length > 0).sort((a, b) => b.displayOrder - a.displayOrder)
+  const grid = hasGrid(doc)
+  if (!formLayers.length && !grid) return null
+  const chosen = guideLayers(doc, guideIds)
+  const gridOn = chosenGrid(doc, guideIds)
+  // The chosen ids as the chip shows them: layers, then the grid's choice.
+  const ids = [...chosen.map((c) => c.id), ...(gridOn === 'beats' ? [GRID_BEATS] : gridOn === 'bars' ? [GRID_BARS] : [])]
+  const toggle = (id: string, picked: boolean) => {
+    // Bars and beats are one choice: picking one drops the other.
+    const rest = ids.filter((x) => x !== id && !((id === GRID_BARS || id === GRID_BEATS) && (x === GRID_BARS || x === GRID_BEATS)))
+    const next = picked ? rest : [...rest, id]
+    setGuideIds(next.length ? next : null)
+    if (!on) setOn(true)
+  }
+  const names = [...chosen.map((l) => l.label || 'Untitled'), ...(gridOn ? [gridOn === 'beats' ? 'grid beats' : 'grid bars'] : [])]
+  const label = on ? `Guides: ${names.join(', ') || 'none'}` : 'Guides off'
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          className="ml-auto flex max-w-[40%] items-center gap-0.5 truncate rounded border px-1.5 text-[11px]"
+          style={{ borderColor: 'var(--hairline)', lineHeight: '18px', color: on ? 'var(--ink-primary)' : 'var(--ink-muted)' }}
+          title="Where the guides come from: stream ends snap to them, and painting fills between them"
+        >
+          <span className="truncate">{label}</span> <ChevronDown size={11} className="shrink-0" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="flex w-56 flex-col gap-1 p-2 text-xs">
+        <label className="flex items-center gap-1.5 font-medium">
+          <input type="checkbox" checked={on} onChange={(e) => setOn(e.target.checked)} />
+          Show guides
+        </label>
+        <div className="my-1 border-t border-border" />
+        <span className="text-muted-foreground">From</span>
+        {formLayers.map((l) => {
+          const picked = chosen.some((c) => c.id === l.id)
+          return (
+            <label key={l.id} className="flex items-center gap-1.5">
+              <input type="checkbox" checked={picked} onChange={() => toggle(l.id, picked)} />
+              {l.label || 'Untitled'}
+            </label>
+          )
+        })}
+        {grid && (
+          <>
+            <label className="flex items-center gap-1.5">
+              <input type="checkbox" checked={gridOn === 'bars'} onChange={() => toggle(GRID_BARS, gridOn === 'bars')} />
+              Beat grid: bars
+            </label>
+            <label className="flex items-center gap-1.5">
+              <input type="checkbox" checked={gridOn === 'beats'} onChange={() => toggle(GRID_BEATS, gridOn === 'beats')} />
+              Beat grid: beats
+            </label>
+          </>
+        )}
+      </PopoverContent>
+    </Popover>
   )
 }
 
 /**
  * Streams' settings, in its block ⋯ (docs/decisions.md, "UI Pass After
- * Streams"): how finely prominence and depth are marked, and which Segments
- * layer the guides come from. Set once per analysis, so not in the tool row.
+ * Streams"): how finely prominence is marked. Set once per analysis, so not
+ * in the tool row. The guides' layers moved to the Guides chip ("Streams UI
+ * Pass").
  */
 export function StreamsSettings() {
   const doc = useDocumentStore((s) => s.document)
   const applyStreams = useDocumentStore((s) => s.applyStreams)
-  const guideId = useUIStore((s) => s.streamGuideLayerId)
-  const setGuideId = useUIStore((s) => s.setStreamGuideLayerId)
   const [custom, setCustom] = useState<number | null>(null)
   if (!doc) return null
   const steps = blockSteps(doc).prominence
   const preset = steps === 3 || steps === 5
-  const formLayers = doc.layers.filter((l) => l.type === 'segmentation' && segmentSpans(l).length > 0)
-  const guideLayer = formLayers.find((l) => l.id === guideId) ?? defaultGuideLayer(doc)
   const setSteps = (n: number) => applyStreams((d) => setStreamsBlock(d, { steps: { prominence: n, depth: n } }))
   return (
     <>
       <label className="flex flex-col gap-0.5" htmlFor="stream-steps">
-        <span className="text-muted-foreground">Mark prominence and depth in</span>
+        <span className="text-muted-foreground">{DEPTH_SHOWN ? 'Mark prominence and depth in' : 'Mark prominence in'}</span>
         <span className="flex items-center gap-1">
           <select
             id="stream-steps"
@@ -251,18 +450,6 @@ export function StreamsSettings() {
           )}
         </span>
       </label>
-      {formLayers.length > 0 && (
-        <label className="flex flex-col gap-0.5" htmlFor="stream-guides-from">
-          <span className="text-muted-foreground">Guides come from</span>
-          <select id="stream-guides-from" className={inputClass} value={guideLayer?.id ?? ''} onChange={(e) => setGuideId(e.target.value)}>
-            {formLayers.map((l) => (
-              <option key={l.id} value={l.id}>
-                {l.label}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
     </>
   )
 }
@@ -423,9 +610,11 @@ function RowHeaders({ doc, rows, height, width, reading, onFold }: { doc: Strata
 function StreamMenu({ doc, layer }: { doc: StrataDocument; layer: StreamsLayer }) {
   const applyStreams = useDocumentStore((s) => s.applyStreams)
   const [newGroup, setNewGroup] = useState('')
+  const [naming, setNaming] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const groups = streamGroups(doc)
   const term = streamTerm(layer.data.type, doc.vocabulary.streamTypes)
+  const ownTerm = (doc.vocabulary.streamTypes ?? []).find((t) => t.id === layer.data.type)
   const cost = removalCost(doc, [layer.id])
   return (
     <Popover>
@@ -437,7 +626,7 @@ function StreamMenu({ doc, layer }: { doc: StrataDocument; layer: StreamsLayer }
       <PopoverContent align="start" className="flex w-64 flex-col gap-2 p-2 text-xs">
         <label className="flex flex-col gap-0.5" htmlFor={`stream-name-${layer.id}`}>
           <span className="text-muted-foreground">Name</span>
-          <input id={`stream-name-${layer.id}`} className={inputClass} defaultValue={layer.label} onBlur={(e) => e.target.value.trim() && e.target.value !== layer.label && applyStreams((d) => updateStream(d, layer.id, { label: e.target.value.trim() }))} />
+          <input key={layer.label} id={`stream-name-${layer.id}`} className={inputClass} defaultValue={layer.label} onBlur={(e) => e.target.value.trim() && e.target.value !== layer.label && applyStreams((d) => updateStream(d, layer.id, { label: e.target.value.trim() }))} />
         </label>
         <label className="flex flex-col gap-0.5" htmlFor={`stream-type-${layer.id}`}>
           <span className="text-muted-foreground">What it is</span>
@@ -469,36 +658,64 @@ function StreamMenu({ doc, layer }: { doc: StrataDocument; layer: StreamsLayer }
           </select>
           {term?.definition && <span className="text-muted-foreground">{term.definition}</span>}
         </label>
+        {ownTerm && (
+          // The file's own term can be renamed; its id stays, and streams still named after it follow.
+          <label className="flex flex-col gap-0.5" htmlFor={`stream-term-${layer.id}`}>
+            <span className="text-muted-foreground">This file’s term, renamed everywhere</span>
+            <input
+              key={ownTerm.label}
+              id={`stream-term-${layer.id}`}
+              className={inputClass}
+              defaultValue={ownTerm.label}
+              onBlur={(e) => applyStreams((d) => renameStreamTerm(d, ownTerm.id, e.target.value))}
+              onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+            />
+          </label>
+        )}
         <label className="flex flex-col gap-0.5" htmlFor={`stream-group-${layer.id}`}>
           <span className="text-muted-foreground">Group</span>
-          <select id={`stream-group-${layer.id}`} className={inputClass} value={layer.data.group ?? ''} onChange={(e) => applyStreams((d) => updateStream(d, layer.id, { group: e.target.value || null }))}>
+          <select
+            id={`stream-group-${layer.id}`}
+            className={inputClass}
+            value={naming ? NEW_GROUP : (layer.data.group ?? '')}
+            onChange={(e) => {
+              // "New group…" asks for its name; the field shows only then ("Streams UI Pass").
+              if (e.target.value === NEW_GROUP) return setNaming(true)
+              setNaming(false)
+              applyStreams((d) => updateStream(d, layer.id, { group: e.target.value || null }))
+            }}
+          >
             <option value="">None</option>
             {groups.map((g) => (
               <option key={g.id} value={g.id}>
                 {g.label}
               </option>
             ))}
+            <option value={NEW_GROUP}>New group…</option>
           </select>
         </label>
-        <form
-          className="flex gap-1"
-          onSubmit={(e) => {
-            e.preventDefault()
-            const label = newGroup.trim()
-            if (!label) return
-            const color = term?.color ?? '#0f766e'
-            applyStreams((d) => {
-              const r = addGroup(d, label, color)
-              return updateStream(r.doc, layer.id, { group: r.groupId })
-            })
-            setNewGroup('')
-          }}
-        >
-          <input aria-label="New group" className={inputClass} placeholder="New group" value={newGroup} onChange={(e) => setNewGroup(e.target.value)} />
-          <button type="submit" className="rounded border border-border px-2 hover:bg-accent">
-            Add
-          </button>
-        </form>
+        {naming && (
+          <form
+            className="flex gap-1"
+            onSubmit={(e) => {
+              e.preventDefault()
+              const label = newGroup.trim()
+              if (!label) return
+              const color = term?.color ?? '#0f766e'
+              applyStreams((d) => {
+                const r = addGroup(d, label, color)
+                return updateStream(r.doc, layer.id, { group: r.groupId })
+              })
+              setNewGroup('')
+              setNaming(false)
+            }}
+          >
+            <input aria-label="New group's name" autoFocus className={inputClass} placeholder="Name the group" value={newGroup} onChange={(e) => setNewGroup(e.target.value)} />
+            <button type="submit" className="rounded border border-border px-2 hover:bg-accent">
+              Add
+            </button>
+          </form>
+        )}
         <button
           type="button"
           className="self-start rounded px-1 hover:bg-accent"
@@ -560,6 +777,8 @@ type Drag =
   | { kind: 'draw'; layerId: string; from: number; t: number }
   // The whole span: `grab` is where in it the pointer took hold; `start` is where it would begin.
   | { kind: 'move'; spanId: string; grab: number; start: number; from: number }
+  // Painting by section: cells from where it began to where the pointer is, filled, cleared, or (in a span) set to a prominence.
+  | { kind: 'paint'; layerId: string; from: number; t: number; how: 'fill' | 'clear' | 'value'; spanId?: string }
 
 function StreamsCanvas({ doc, rows, height, reading }: { doc: StrataDocument; rows: StreamsRow[]; height: number; reading: boolean }) {
   const zoom = useUIStore((s) => s.zoom)
@@ -568,21 +787,43 @@ function StreamsCanvas({ doc, rows, height, reading }: { doc: StrataDocument; ro
   const spanId = useUIStore((s) => s.streamSpanId)
   const active = useUIStore((s) => s.activeWidget === 'streams') && !reading
   const guidesOn = useUIStore((s) => s.streamGuides)
-  const guideId = useUIStore((s) => s.streamGuideLayerId)
+  const guideIds = useUIStore((s) => s.streamGuideLayerIds)
+  const paint = useUIStore((s) => s.streamPaint)
+  const paintStep = useUIStore((s) => s.streamPaintStep)
   const selectStream = useUIStore((s) => s.selectStream)
   const applyStreams = useDocumentStore((s) => s.applyStreams)
   const ref = useRef<HTMLDivElement>(null)
   const [drag, setDrag] = useState<Drag | null>(null)
+  // In split mode, the guide line a click would cut at, under the pointer.
+  const [splitAt, setSplitAt] = useState<number | null>(null)
   const [nearMenu, setNearMenu] = useState<{ spanId: string; end: 'start' | 'end'; moment: number; x: number; y: number } | null>(null)
   const pps = computePps(zoom)
   const width = Math.max(scrollableWidth(doc.duration, zoom), viewportWidth)
 
-  const guideLayer = doc.layers.find((l) => l.id === guideId && l.type === 'segmentation') ?? defaultGuideLayer(doc)
-  const guideTimes = useMemo(
-    () => (guideLayer ? [...new Set(segmentSpans(guideLayer).flatMap((s) => [s.startTime, s.endTime]))] : []),
-    [guideLayer],
-  )
+  const guideTimes = useMemo(() => guideLines(doc, guideIds), [doc, guideIds])
   const showGuides = guidesOn && !reading
+  const painting = active && paint !== null && guideTimes.length > 0
+  /**
+   * What ends line up with: with Guides on, the guide lines and other
+   * streams' ends, so a bar line nearby doesn't win over the section the
+   * analyst meant; with Guides off, every moment (docs/decisions.md,
+   * "Streams From the Sections").
+   */
+  const targetsFor = useCallback(
+    (d: StrataDocument, exceptId?: string) => (showGuides ? [...guideTimes, ...streamEnds(d, exceptId)] : moments(d, exceptId)),
+    [showGuides, guideTimes],
+  )
+
+  /** The document as a paint drag would leave it. */
+  const paintResult = useCallback(
+    (d: StrataDocument, p: Extract<Drag, { kind: 'paint' }>): StrataDocument => {
+      const [a, b] = cellsBetween(guideTimes, p.from, p.t, d.duration)
+      if (p.how === 'fill') return fillStream(d, p.layerId, a, b, blockSteps(d).prominence)
+      if (p.how === 'clear') return clearStream(d, p.layerId, a, b)
+      return p.spanId ? updateStreamSpan(d, p.spanId, (s) => setValueBetween(s, a, b, { prominence: fromStep(paintStep, blockSteps(d).prominence) })) : d
+    },
+    [guideTimes, paintStep],
+  )
 
   // While dragging, draw the document as it would be after the drop.
   const shown = useMemo(() => {
@@ -590,6 +831,7 @@ function StreamsCanvas({ doc, rows, height, reading }: { doc: StrataDocument; ro
     let d = doc
     if (drag.kind === 'end') d = moveStreamEnd(doc, drag.spanId, drag.end, drag.t)
     else if (drag.kind === 'move') d = moveStreamSpan(doc, drag.spanId, drag.start)
+    else if (drag.kind === 'paint') d = paintResult(doc, drag)
     else {
       const made = addStreamSpan(doc, drag.layerId, drag.from, drag.t)
       if (made) d = made.doc
@@ -598,7 +840,7 @@ function StreamsCanvas({ doc, rows, height, reading }: { doc: StrataDocument; ro
     // open (an overlap) appears when it lands.
     const byId = new Map(d.layers.map((l) => [l.id, l]))
     return { doc: d, rows: rows.map((r) => (r.kind === 'stream' ? { ...r, layer: (byId.get(r.layer.id) as StreamsLayer | undefined) ?? r.layer } : r)) }
-  }, [doc, rows, drag])
+  }, [doc, rows, drag, paintResult])
 
   // Attached dots and near misses, while editing only.
   const marks = useMemo(() => {
@@ -607,7 +849,7 @@ function StreamsCanvas({ doc, rows, height, reading }: { doc: StrataDocument; ro
     for (const row of shown.rows) {
       if (row.kind !== 'stream') continue
       for (const s of row.layer.data.spans) {
-        const at = moments(shown.doc, s.id)
+        const at = targetsFor(shown.doc, s.id)
         const attached = (['start', 'end'] as const).filter((e) => isAttached(e === 'start' ? s.startTime : s.endTime, at))
         const near = (['start', 'end'] as const)
           .filter((e) => !(e === 'start' ? s.startApart : s.endApart))
@@ -617,7 +859,7 @@ function StreamsCanvas({ doc, rows, height, reading }: { doc: StrataDocument; ro
       }
     }
     return out
-  }, [active, shown])
+  }, [active, shown, targetsFor])
 
   const timeAt = (clientX: number) => {
     const rect = ref.current?.getBoundingClientRect()
@@ -625,13 +867,43 @@ function StreamsCanvas({ doc, rows, height, reading }: { doc: StrataDocument; ro
   }
   const snapped = (t: number, alt: boolean, exceptId?: string) => {
     if (alt) return t
-    const targets = showGuides ? [...guideTimes, ...moments(doc, exceptId)] : moments(doc, exceptId)
-    return snapToMoment(t, targets, SNAP_PX / pps)
+    return snapToMoment(t, targetsFor(doc, exceptId), (showGuides ? GUIDE_SNAP_PX : SNAP_PX) / pps)
+  }
+
+  /** Start painting in a stream's row at the pointer. */
+  const startPaint = (e: React.PointerEvent, layerId: string, span: StreamSpan | null) => {
+    const t = timeAt(e.clientX)
+    if (paint === 'split') {
+      // Split where you click: at the guide line nearest the click, inside the span.
+      const toast = useUIStore.getState().showToast
+      if (!span) return toast('Click inside a span to split it at a guide line', { undo: false })
+      const at = guideInside(guideTimes, span, t)
+      if (at === null) return toast('No guide line inside this span', { undo: false })
+      selectStream(layerId, span.id)
+      applyStreams((d) => splitStreamSpan(d, span.id, [at]).doc)
+      return toast(`Split at ${formatClock(at)}`)
+    }
+    ;(e.currentTarget as Element).setPointerCapture?.(e.pointerId)
+    if (paint === 'value') {
+      if (!span) {
+        useUIStore.getState().showToast('Paint prominence inside a span: fill the stretch first', { undo: false })
+        return
+      }
+      selectStream(layerId, span.id)
+      setDrag({ kind: 'paint', layerId, from: t, t, how: 'value', spanId: span.id })
+      return
+    }
+    selectStream(layerId, null)
+    const [a, b] = cellAt(guideTimes, t, doc.duration)
+    setDrag({ kind: 'paint', layerId, from: t, t, how: isCovered(doc, layerId, a, b) ? 'clear' : 'fill' })
   }
 
   const onSpanPointerDown = (e: React.PointerEvent, layerId: string, span: StreamSpan, part: 'body' | 'start' | 'end') => {
     if (reading) return
     e.stopPropagation()
+    // While painting, a span's body paints, but its end dots still drag: an end is
+    // the one place a paint click never means "paint here".
+    if (painting && part === 'body') return startPaint(e, layerId, span)
     selectStream(layerId, span.id)
     ;(e.target as Element).setPointerCapture?.(e.pointerId)
     if (part === 'body') {
@@ -649,6 +921,7 @@ function StreamsCanvas({ doc, rows, height, reading }: { doc: StrataDocument; ro
     const y = e.clientY - rect.top
     const row = rows.find((r) => r.kind === 'stream' && y >= r.y && y < r.y + STREAM_ROW_H)
     if (!row || row.kind !== 'stream') return
+    if (painting) return startPaint(e, row.layer.id, null)
     selectStream(row.layer.id, null)
     const t = snapped(timeAt(e.clientX), e.altKey)
     ;(e.currentTarget as Element).setPointerCapture?.(e.pointerId)
@@ -656,7 +929,21 @@ function StreamsCanvas({ doc, rows, height, reading }: { doc: StrataDocument; ro
   }
 
   const onPointerMove = (e: React.PointerEvent) => {
+    if (painting && paint === 'split' && !drag) {
+      // The span under the pointer, and its guide line nearest the pointer.
+      const rect = ref.current?.getBoundingClientRect()
+      const y = rect ? e.clientY - rect.top : -1
+      const row = rows.find((r) => r.kind === 'stream' && y >= r.y && y < r.y + STREAM_ROW_H)
+      const t = timeAt(e.clientX)
+      const span = row && row.kind === 'stream' ? row.layer.data.spans.find((sp) => sp.startTime <= t && sp.endTime >= t) : undefined
+      setSplitAt(span ? guideInside(guideTimes, span, t) : null)
+      return
+    }
     if (!drag) return
+    if (drag.kind === 'paint') {
+      setDrag({ ...drag, t: timeAt(e.clientX) })
+      return
+    }
     if (drag.kind === 'move') {
       // The span keeps its length; whichever end lands nearer a moment snaps to it.
       const hit = findStreamSpan(doc, drag.spanId)
@@ -681,6 +968,10 @@ function StreamsCanvas({ doc, rows, height, reading }: { doc: StrataDocument; ro
     setDrag(null)
     if (d.kind === 'end') {
       applyStreams((doc0) => moveStreamEnd(doc0, d.spanId, d.end, d.t))
+      return
+    }
+    if (d.kind === 'paint') {
+      applyStreams((doc0) => paintResult(doc0, d))
       return
     }
     if (d.kind === 'move') {
@@ -713,12 +1004,17 @@ function StreamsCanvas({ doc, rows, height, reading }: { doc: StrataDocument; ro
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={() => setDrag(null)}
+      onPointerLeave={() => setSplitAt(null)}
     >
       <svg style={{ position: 'absolute', top: 0, left: -scrollOffset, width, height, display: 'block' }}>
         {showGuides &&
           guideTimes.map((t) => (
             <line key={t} x1={t * pps} x2={t * pps} y1={0} y2={height} stroke="var(--ink-faint)" strokeOpacity={0.5} strokeDasharray="2 3" pointerEvents="none" />
           ))}
+        {/* Split mode: the line a click here would cut at. */}
+        {painting && paint === 'split' && splitAt !== null && (
+          <line x1={splitAt * pps} x2={splitAt * pps} y1={0} y2={height} stroke="var(--ink-primary)" strokeWidth={2} pointerEvents="none" data-split-target />
+        )}
         <StreamsFigure
           rows={shown.rows}
           pps={pps}
