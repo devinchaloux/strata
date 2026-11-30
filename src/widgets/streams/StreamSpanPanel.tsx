@@ -6,6 +6,7 @@
  * commentary, written in the one commentary editor above the diagram as a
  * Segments span's is ("One Commentary Editor").
  */
+import { useState } from 'react'
 import { Trash2 } from 'lucide-react'
 import { useDocumentStore } from '@/store/documentStore'
 import { useUIStore } from '@/store/uiStore'
@@ -13,12 +14,16 @@ import { inputClass } from '@/components/Field'
 import { analysisLayers } from '@/lib/layers'
 import { slugsInUse } from '@/lib/slug'
 import { formatClock } from '@/lib/youtube'
-import { DEPTH_SHOWN, blockSteps, findStreamSpan, labelStreamSpan, normalizeKeyframes, stepName, toStep, updateStreamSpan } from '@/lib/streams'
+import { DEPTH_SHOWN, blockSteps, findStreamSpan, moments, nearMoment, labelStreamSpan, normalizeKeyframes, stepName, toStep, updateStreamSpan } from '@/lib/streams'
 import { blockForSpan } from '@/widgets/written-analysis/commentary'
+import { guideLines, streamEnds } from '@/lib/streamPaint'
 
 export function StreamSpanPanel({ spanId }: { spanId: string }) {
   const doc = useDocumentStore((s) => s.document)
   const applyStreams = useDocumentStore((s) => s.applyStreams)
+  const guidesOn = useUIStore((s) => s.streamGuides)
+  const guideIds = useUIStore((s) => s.streamGuideLayerIds)
+  const [notesOpen, setNotesOpen] = useState<string | null>(null)
   if (!doc) return null
   const hit = findStreamSpan(doc, spanId)
   if (!hit) return <p className="p-3 text-xs text-muted-foreground">This span is gone.</p>
@@ -27,6 +32,11 @@ export function StreamSpanPanel({ spanId }: { spanId: string }) {
   const keys = normalizeKeyframes(span)
   const commentary = blockForSpan(doc, span.id)?.text ?? ''
   const edit = (fn: Parameters<typeof updateStreamSpan>[2]) => applyStreams((d) => updateStreamSpan(d, span.id, fn))
+  // The same lines the canvas's amber marks measure against.
+  const targets = guidesOn && guideLines(doc, guideIds).length ? [...guideLines(doc, guideIds), ...streamEnds(doc, span.id)] : moments(doc, span.id)
+  const endsShown = (['start', 'end'] as const).filter((end) =>
+    end === 'start' ? span.startApart || nearMoment(span.startTime, targets) !== null : span.endApart || nearMoment(span.endTime, targets) !== null,
+  )
   return (
     <div className="flex flex-col gap-3 p-3 text-[13px]">
       <p className="text-xs text-muted-foreground">
@@ -91,34 +101,45 @@ export function StreamSpanPanel({ spanId }: { spanId: string }) {
             ))}
           </tbody>
         </table>
-        <span className="text-[11px] text-muted-foreground">{DEPTH_SHOWN ? 'To set a value, put the playhead there and press ↑/↓ (Shift for depth), or use the tool row.' : 'To set a value, put the playhead there and press ↑/↓, use the tool row, or paint it section by section.'}</span>
+        <span className="text-[11px] text-muted-foreground">{DEPTH_SHOWN ? 'Paint a section, or press ↑ / ↓ at the playhead (Shift for depth).' : 'Paint a section, or press ↑ / ↓ at the playhead.'}</span>
       </div>
 
-      <div className="flex flex-col gap-1">
-        <span className="text-[12px] font-medium text-muted-foreground">Ends</span>
-        {(['start', 'end'] as const).map((end) => (
-          <label key={end} className="flex items-center gap-1.5 text-[12px]" htmlFor={`apart-${end}-${span.id}`}>
-            <input
-              id={`apart-${end}-${span.id}`}
-              type="checkbox"
-              checked={!!(end === 'start' ? span.startApart : span.endApart)}
-              onChange={(e) => edit((s) => ({ ...s, [end === 'start' ? 'startApart' : 'endApart']: e.target.checked || undefined }))}
-            />
-            {end === 'start' ? 'Starts short of a moment on purpose' : 'Ends short of a moment on purpose'}
-          </label>
-        ))}
-      </div>
+      {/* Ends matter only for an end the amber mark flags, or one already left short ("Streams UI Pass"). */}
+      {endsShown.length > 0 && (
+        <div className="flex flex-col gap-1">
+          <span className="text-[12px] font-medium text-muted-foreground">Ends</span>
+          {endsShown.map((end) => (
+            <label key={end} className="flex items-center gap-1.5 text-[12px]" htmlFor={`apart-${end}-${span.id}`}>
+              <input
+                id={`apart-${end}-${span.id}`}
+                type="checkbox"
+                checked={!!(end === 'start' ? span.startApart : span.endApart)}
+                onChange={(e) => edit((s) => ({ ...s, [end === 'start' ? 'startApart' : 'endApart']: e.target.checked || undefined }))}
+              />
+              {end === 'start' ? 'Starts short of a moment on purpose' : 'Ends short of a moment on purpose'}
+            </label>
+          ))}
+        </div>
+      )}
 
-      <label className="flex flex-col gap-1" htmlFor={`stream-span-notes-${span.id}`}>
-        <span className="text-[12px] font-medium text-muted-foreground">Notes</span>
-        <textarea
-          id={`stream-span-notes-${span.id}`}
-          className={`${inputClass} resize-y`}
-          rows={2}
-          defaultValue={span.notes ?? ''}
-          onBlur={(e) => (e.target.value || null) !== (span.notes ?? null) && edit((s) => ({ ...s, notes: e.target.value || null }))}
-        />
-      </label>
+      {/* Notes fold behind one line until there is a note ("Streams UI Pass"). */}
+      {span.notes || notesOpen === span.id ? (
+        <label className="flex flex-col gap-1" htmlFor={`stream-span-notes-${span.id}`}>
+          <span className="text-[12px] font-medium text-muted-foreground">Notes</span>
+          <textarea
+            id={`stream-span-notes-${span.id}`}
+            className={`${inputClass} resize-y`}
+            rows={2}
+            autoFocus={!span.notes}
+            defaultValue={span.notes ?? ''}
+            onBlur={(e) => (e.target.value || null) !== (span.notes ?? null) && edit((s) => ({ ...s, notes: e.target.value || null }))}
+          />
+        </label>
+      ) : (
+        <button type="button" className="self-start text-[12px] text-muted-foreground underline-offset-2 hover:underline" onClick={() => setNotesOpen(span.id)}>
+          Add a note
+        </button>
+      )}
 
       <div>
         <p className="mb-1 text-[12px] font-medium text-muted-foreground">Commentary</p>

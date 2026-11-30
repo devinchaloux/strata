@@ -249,7 +249,8 @@ describe('export', () => {
   it('stacks Streams with Segments, names written on the figure', async () => {
     const { doc } = base()
     const svg = await exportFigureSvg(doc, { start: 0, end: 60, width: 600, includeMarkers: false, includeAxis: true })
-    expect(svg).toContain('Streams and Segments')
+    // Streams sit under Segments by default ("Streams UI Pass"), so the figure stacks them that way.
+    expect(svg).toContain('Segments and Streams')
     expect(svg).toContain('>Riser<')
     expect(svg).toContain('linearGradient')
     expect(svg).not.toContain('var(--')

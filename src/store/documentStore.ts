@@ -683,8 +683,8 @@ const useDocumentStore = create<DocumentState>()(
           set({ document: { ...doc, widgets: setBlockHidden(blocks, 'streams', false), updatedAt: now() } })
           return doc.layers.find((l) => l.type === 'streams')?.id ?? null
         }
-        // An empty block, just above Segments; its first stream is the analyst's to name.
-        const at = blocks.findIndex((w) => w.type === 'segmentation')
+        // An empty block, just under Segments ("Streams UI Pass"); its first stream is the analyst's to name.
+        const at = blocks.findIndex((w) => w.type === 'segmentation') + 1
         const widgets = [...blocks.slice(0, at), { type: 'streams' as const }, ...blocks.slice(at)]
         set({ document: { ...doc, widgets, updatedAt: now() } })
         return null

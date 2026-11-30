@@ -5,7 +5,7 @@
  */
 import { describe, it, expect } from 'vitest'
 import { addStream, addStreamSpan, findStreamSpan, labelStreamSpan, streamLayers, valueAt } from '@/lib/streams'
-import { cellAt, cellsBetween, clearStream, fillStream, guideLines, isCovered, setValueBetween, splitStreamSpan, streamEnds } from '@/lib/streamPaint'
+import { cellAt, cellsBetween, clearStream, fillStream, guideLines, isCovered, setValueBetween, splitStreamSpan, streamEnds, stripLayer } from '@/lib/streamPaint'
 import { makeDoc, makeLayer, makeSpan } from './fixtures'
 import type { StrataDocument } from '@/types/strata'
 
@@ -125,5 +125,31 @@ describe('splitting', () => {
     const { doc, layerId } = base()
     const made = addStreamSpan(doc, layerId, 0, 8)!
     expect(splitStreamSpan(made.doc, made.spanId, [8, 20]).pieces).toBe(1)
+  })
+})
+
+describe('the section strip', () => {
+  it('names come from the coarsest guide layer with names, else the coarsest named layer but bars', () => {
+    const { doc } = base()
+    // No layer has names yet.
+    expect(stripLayer(doc, null)).toBeNull()
+    const named = {
+      ...doc,
+      layers: doc.layers.map((l) => (l.id === 'phrases' && l.type === 'segmentation' ? { ...l, data: { ...l.data, spans: l.data.spans.map((s, k) => ({ ...s, label: `P${k + 1}` })) } } : l)),
+    }
+    expect(stripLayer(named, null)?.id).toBe('phrases')
+    // Guides from the bars only: the bars have no names, so the named phrases still give the strip.
+    expect(stripLayer(named, ['bars'])?.id).toBe('phrases')
+    // One stray name doesn't make a layer named.
+    const stray = { ...doc, layers: doc.layers.map((l) => (l.id === 'phrases' && l.type === 'segmentation' ? { ...l, data: { ...l.data, spans: l.data.spans.map((s, k) => ({ ...s, label: k === 0 ? 'E' : null })) } } : l)) }
+    expect(stripLayer(stray, null)).toBeNull()
+  })
+})
+
+describe('where a new Streams block goes', () => {
+  it('just under Segments', async () => {
+    const { widgetBlocks } = await import('@/lib/widgets')
+    const { doc } = base()
+    expect(widgetBlocks({ ...doc, widgets: [] }).map((w) => w.type)).toEqual(['segmentation', 'streams'])
   })
 })

@@ -63,6 +63,24 @@ export function cellsBetween(lines: number[], a: number, b: number, duration: nu
   return [ca[0], cb[1]]
 }
 
+/**
+ * The layer whose section names run along the top of Streams while it is
+ * being edited (docs/decisions.md, "Streams UI Pass"): the coarsest guide
+ * layer with names on at least half its spans, else the coarsest such
+ * Segments layer that isn't the bar layer, else none.
+ */
+export function stripLayer(doc: StrataDocument, guideIds: string[] | null): Layer | null {
+  // Named means most of it is: a layer with one stray label would leave the strip nearly empty.
+  const named = (l: Layer) => {
+    const spans = segmentSpans(l)
+    return spans.length > 0 && spans.filter((s) => (s.label ?? '').trim()).length * 2 >= spans.length
+  }
+  const coarsest = (ls: Layer[]) => [...ls].sort((a, b) => segmentSpans(a).length - segmentSpans(b).length)[0] ?? null
+  const fromGuides = guideLayers(doc, guideIds).filter(named)
+  if (fromGuides.length) return coarsest(fromGuides)
+  return coarsest(doc.layers.filter((l) => l.type === 'segmentation' && l.role !== 'bars' && named(l)))
+}
+
 // ── Painting spans ──
 
 /** A span that carries the analyst's words: a label, an annotation, or commentary anchored to it. Painting never merges one away. */

@@ -18,7 +18,7 @@ export const WIDGET_NAMES: Record<BlockType, string> = {
  * The document's blocks, top to bottom: its own list with duplicates dropped,
  * the Segments block added at the bottom if missing (it is always there), a
  * tempo block added just below the Segments block if a tempo layer needs one,
- * and a streams block just above it if a stream needs one.
+ * and a streams block just below it if a stream needs one.
  * Entries whose type this version doesn't know are kept, so saving
  * round-trips them; callers draw only the types they know.
  */
@@ -35,10 +35,12 @@ export function widgetBlocks(doc: Pick<StrataDocument, 'widgets' | 'layers'>): W
     const at = out.findIndex((w) => w.type === 'segmentation')
     out.splice(at + 1, 0, { type: 'tempo' })
   }
-  // Streams sit above Segments by default: what sounds, over where it is.
+  // Streams sit just under Segments by default, so the section shapes are
+  // right above the stream rows painted from them (docs/decisions.md,
+  // "Streams UI Pass"). A file that names its own order keeps it.
   if (!seen.has('streams') && doc.layers.some((l) => l.type === 'streams')) {
     const at = out.findIndex((w) => w.type === 'segmentation')
-    out.splice(at, 0, { type: 'streams' })
+    out.splice(at + 1, 0, { type: 'streams' })
   }
   return out
 }

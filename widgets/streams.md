@@ -152,9 +152,12 @@ timeline.
 - **Groups** (optional): a heading row with a fold arrow, and a coloured bar
   down the left of its rows. Each group is one colour family; its streams
   take shades of it. Colours can be changed per group.
-- **Guides** (a switch, remembered per viewer): faint dashed lines from one
-  or more Segments layers' boundaries down through the streams, chosen with
-  checkboxes in the block's ⋯. They start on the layer whose spans are
+- **Guides** (remembered per viewer): faint dashed lines from one or more
+  Segments layers' boundaries down through the streams, chosen in the
+  **Guides** chip at the right of the tool row ("Guides: Phrases ▾"), which
+  also turns them off. While editing, a thin strip above the first stream
+  names the sections: from the coarsest guide layer with names on at least
+  half its spans, else the coarsest such layer that isn't the bar layer. They start on the layer whose spans are
   nearest phrase length, about 8 to 30 seconds: bars are finer than quick
   entry needs, and sections coarser. While on, a stream's ends snap to them
   and to other streams' ends, and to nothing else: 12 px for a drag, 0.35 s
@@ -173,8 +176,8 @@ marks. Export adds Streams as a part of the stacked figure
 The same gestures as Segments where they mean the same thing: **B** marks a
 boundary in the selected stream at the playhead, a drag moves one, merge and
 split work as there. A new span starts at the middle step of each scale.
-**Split** (S) cuts the selected span at the playhead, and **Split at guides**
-at every guide line inside it; the first piece keeps the span's id, label,
+**Split ▾** cuts the selected span **At the playhead** (S) or **At the
+guides**, at every guide line inside it; the first piece keeps the span's id, label,
 slug and commentary.
 
 **An overlapping span opens a new row.** Drawing a span over one already in
@@ -217,23 +220,25 @@ Segments uses. Its menu offers:
 stream stands out, by its level and how much it draws the ear. **Depth** is
 set aside for now (§4).
 
-Select a span, place the playhead, and use the block's tool row or its keys
-(§5.6): each sets the value at the playhead, adding a keyframe there if there
-is none. **Ramp** turns on a ramp from the keyframe before the playhead to
-the next. The tool row shows Prominence, Depth and Ramp only while a span is
-selected; otherwise it shows how to make one. The Inspector lists the
-keyframes (time, prominence, depth) as a list, with only Ramp and Remove to
-change there, so a value is always set at the playhead.
+The tool row's **Prominence** steps are a brush: press one, then click or
+drag sections inside a span to set that value there (§5.8); press it again
+to stop. ↑ / ↓ set the value at the playhead instead, adding a keyframe
+there if there is none (§5.6). **R** turns on a ramp from the keyframe
+before the playhead to the next, as does the Ramp checkbox in the span's
+panel. The panel lists the keyframes (time, prominence) with Ramp and
+Remove. Below them, **Ends** shows only for an end the amber mark flags or
+one already left short, and **Notes** stays one line, Add a note, until
+there is a note ("Streams UI Pass").
 
 **How finely:** the block's ⋯ sets it, as **Mark prominence and depth in**
 3 steps (background, middle, foreground; back, middle, front), 5 steps, or
 Other, a number from 2 to 11. Changing it moves no value: each keyframe keeps
-its 0–1 value and shows at the nearest step. The same ⋯ picks the layer the
-guides come from; the tool row keeps only the Guides switch.
+its 0–1 value and shows at the nearest step.
 
 ### 5.5 Groups
 
-**Group** in a stream's ⋯ menu puts it in a group, new or existing. A group's
+**Group** in a stream's ⋯ menu puts it in a group; its last row, **New
+group…**, asks for a name. A group's
 heading row folds its streams, takes a name and a colour, and can be
 reordered as one. Groups are optional: a stream with none sits on its own.
 
@@ -252,7 +257,7 @@ and every other block shows its name plainly. While Streams is the one:
 | Shift+↑ / Shift+↓ | Depth up or down a step (while depth shows) |
 | R | Ramp from the keyframe before the playhead to the next, on or off |
 | S | Split the selected span at the playhead |
-| P | Paint spans by section, on or off; Escape stops (§5.8) |
+| P | Fill sections, on or off; Escape stops (§5.8) |
 | Delete | Deletes the selected span |
 | Escape | Clears the selection |
 
@@ -267,14 +272,19 @@ document's one slug namespace.
 
 ### 5.8 Painting from the sections
 
-The guide lines cut the track into cells. **Paint › Spans** (or P) fills a
+The guide lines cut the track into cells. **Fill sections** (or P) fills a
 stream cell by cell: a click fills the cell under it, a drag every cell it
 crosses, and starting on a filled cell clears instead. A fill joins the
 spans it touches, but stops against one with a label, an annotation or
 commentary. A clear cuts back spans across its edges and splits one across
-it. **Paint's numbers** set prominence for exactly the cells clicked or
+it. **The Prominence steps** set prominence for exactly the cells clicked or
 dragged inside a span. Each click or drag is one undo step. With no guides
-(no Segments layer with spans), Paint doesn't show. `lib/streamPaint.ts`;
+(no Segments layer with spans), neither shows.
+
+**The tool row, left to right** ("Streams UI Pass"): + Stream, Fill
+sections, Prominence 1 2 3, Split ▾ (with a span selected), a one-line hint
+("Fill sections, drag in a row, or press B to start and stop"), and the
+Guides chip. A new Streams block goes just under Segments. `lib/streamPaint.ts`;
 docs/decisions.md, "Streams From the Sections".
 
 ## 6. Queries this makes possible

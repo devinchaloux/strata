@@ -57,15 +57,16 @@ test('removing a block that holds analysis warns first, and Keep it keeps it', a
   await expect(page.getByText('Kick', { exact: true })).toHaveCount(0)
 })
 
-test('Paint › Spans fills a stream section by section, landing on the guide lines', async ({ page }) => {
-  await page.getByRole('button', { name: 'Spans', exact: true }).click()
+test('Fill sections fills a stream section by section, landing on the guide lines', async ({ page }) => {
+  await page.getByRole('button', { name: 'Fill sections' }).click()
   const y = await rowY(page, 'Kick')
   await page.mouse.click(500, y)
-  // Paint off, then select the painted span: it starts and ends on guide lines, not where the click was.
+  // Fill off, then select the filled span: it starts and ends on guide lines, not where the click was.
   await page.keyboard.press('Escape')
   await page.mouse.click(500, y)
   const range = await inspectedRange(page, 'Kick')
   expect(range).toMatch(/^\d+:\d\d–\d+:\d\d$/)
-  // One cell has no guide line inside it, so there is nothing to split it at.
-  await expect(page.getByRole('button', { name: 'Split at guides' })).toBeDisabled()
+  // One section has no guide line inside it, so Split ▾ can't cut it at the guides.
+  await page.getByRole('button', { name: /^Split/ }).click()
+  await expect(page.getByRole('menuitem', { name: /At the guides \(0\)/ })).toBeVisible()
 })
