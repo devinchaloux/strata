@@ -12,7 +12,7 @@
  * - 1 to 9 set the selected sections' prominence; with a stretch picked in
  *   the strip, they paint it in every selected stream.
  * - R starts a ramp at the playhead in the selected section, or takes it away.
- * - S splits at the playhead; P turns Fill sections on or off; Delete
+ * - S splits at the playhead; Delete
  *   removes the selected sections; ⌘J merges them; ⌘G groups the selected
  *   streams; Esc puts a tool away, then lets go of the selection.
  *
@@ -144,12 +144,6 @@ export function handleStreamsKey(e: KeyboardEvent, now: () => number): boolean {
     store.applyStreams((d) => removeSections(d, ids))
     ui.selectStream(ui.streamLayerId, null)
     toast(ids.length > 1 ? `Deleted ${ids.length} sections` : 'Deleted the section')
-    return true
-  }
-
-  if ((key === 'p' || key === 'P') && !e.shiftKey) {
-    e.preventDefault()
-    ui.setStreamPaint(ui.streamPaint === 'spans' ? null : 'spans')
     return true
   }
 

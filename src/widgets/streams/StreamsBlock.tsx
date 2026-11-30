@@ -4,7 +4,7 @@
  * shared timeline, one row per stream, grouped when the analyst groups them.
  *
  * While it is the widget being edited it shows, top to bottom:
- * - the tool row: + Stream, Fill sections, the prominence steps (a brush),
+ * - the tool row: + Stream, the prominence steps (a brush),
  *   Split ▾, Group (two or more streams selected), a chip naming the tool or
  *   stretch in hand, and the Guides chip;
  * - the section strip: a clickable row per guide layer (and the grid's bars);
@@ -25,7 +25,7 @@ import { inputClass } from '@/components/Field'
 import { EditingTag } from '@/components/EditingTag'
 import { RemoveWarning } from '@/components/RemoveWarning'
 import { NamedMenu } from '@/components/NamedMenu'
-import { GRID_BARS, GRID_BEATS, chosenGrid, gridBars, guideLayers, guideLines, hasGrid, splitStreamSpan, stripLayers } from '@/lib/streamPaint'
+import { GRID_BARS, GRID_BEATS, chosenGrid, clearStream, fillStream, gridBars, guideLayers, guideLines, hasGrid, isCovered, splitStreamSpan, stripLayers } from '@/lib/streamPaint'
 import {
   addStream,
   blockSteps,
@@ -129,20 +129,42 @@ function SectionStrip({ doc, headerWidth }: { doc: StrataDocument; headerWidth: 
   const bars = gridBars(doc, guideIds)
   if (!layers.length && !bars.length) return null
   const pps = computePps(zoom)
-  const rowsOf: Array<{ key: string; name: string; cells: Array<{ id: string; from: number; to: number; text: string; full: string }> }> = [
+  type Cell = { id: string; from: number; to: number; text: string; full: string; kind: string }
+  const rowsOf: Array<{ key: string; name: string; cells: Cell[] }> = [
     ...layers.map((layer) => ({
       key: layer.id,
       name: layer.label || 'Untitled',
       cells: segmentSpans(layer).map((sp) => {
         // An unnamed section shows its type's letter, or nothing; it is still a place to click.
         const text = (sp.label ?? '').trim() || (sp.type ? (spanTypeName(sp.type, doc.vocabulary.spanTypes) ?? '') : '')
-        return { id: sp.id, from: sp.startTime, to: sp.endTime, text, full: text || `${formatClock(sp.startTime)}–${formatClock(sp.endTime)}` }
+        // What makes two sections "the same kind": their type, else their label.
+        const kind = sp.type ?? ((sp.label ?? '').trim() ? `label:${(sp.label ?? '').trim()}` : '')
+        return { id: sp.id, from: sp.startTime, to: sp.endTime, text, full: text || `${formatClock(sp.startTime)}–${formatClock(sp.endTime)}`, kind }
       }),
     })),
-    ...(bars.length ? [{ key: 'grid', name: 'Bars', cells: bars.map((b) => ({ id: `bar-${b.from}`, from: b.from, to: b.to, text: String(b.bar), full: `Bar ${b.bar}` })) }] : []),
+    ...(bars.length ? [{ key: 'grid', name: 'Bars', cells: bars.map((b) => ({ id: `bar-${b.from}`, from: b.from, to: b.to, text: String(b.bar), full: `Bar ${b.bar}`, kind: '' })) }] : []),
   ]
-  const pick = (e: React.MouseEvent, cell: { from: number; to: number; full: string }) => {
+  const pick = (e: React.MouseEvent, cell: Cell, row: Cell[]) => {
     const ui = useUIStore.getState()
+    // Alt-click: the selected streams on in every section of this kind (every
+    // Drop), or, when they are on in all of them already, off in all of them.
+    if (e.altKey) {
+      const streams = ui.streamLayerIds
+      if (!streams.length) {
+        ui.showToast('Select the streams first: click a name, Shift-click more', { undo: false })
+        return
+      }
+      const same = cell.kind ? row.filter((c) => c.kind === cell.kind) : [cell]
+      const d0 = useDocumentStore.getState().document
+      if (!d0) return
+      const allOn = streams.every((id) => same.every((c) => isCovered(d0, id, c.from, c.to)))
+      useDocumentStore.getState().applyStreams((d) =>
+        streams.reduce((acc, id) => same.reduce((a2, c) => (allOn ? clearStream(a2, id, c.from, c.to) : fillStream(a2, id, c.from, c.to, blockSteps(a2).prominence)), acc), d),
+      )
+      const who = streams.length === 1 ? (orderedStreams(d0).find((l) => l.id === streams[0])?.label ?? '1 stream') : `${streams.length} streams`
+      ui.showToast(`${who} ${allOn ? 'off' : 'on'} in ${same.length === 1 ? cell.full : `every ${cell.text || 'section like it'} (${same.length})`}`)
+      return
+    }
     if (e.shiftKey) {
       if (!ui.streamLayerIds.length) {
         ui.showToast('Select the streams first: click a name, Shift-click more', { undo: false })
@@ -180,8 +202,8 @@ function SectionStrip({ doc, headerWidth }: { doc: StrataDocument; headerWidth: 
                     background: inRange ? 'var(--guide-faint)' : undefined,
                     fontWeight: inRange ? 600 : undefined,
                   }}
-                  title={`${c.full}: click to go to ${formatClock(c.from)}, double-click to play; Shift-click to pick it for the selected streams`}
-                  onClick={(e) => pick(e, c)}
+                  title={`${c.full}: click to go to ${formatClock(c.from)}, double-click to play. With streams selected: Shift-click picks it, Alt-click switches them on in every ${c.text || 'section like it'}`}
+                  onClick={(e) => pick(e, c, row.cells)}
                   onDoubleClick={() => useUIStore.getState().requestSeek(c.from, true)}
                 >
                   {c.text}
@@ -221,16 +243,18 @@ function ToolRow({ doc }: { doc: StrataDocument }) {
   const inHand =
     pending !== null
       ? `● From ${formatClock(pending)}: press B where it stops`
-      : paint === 'spans'
-        ? 'Filling sections · Esc to stop'
-        : paint === 'value'
+      : paint === 'value'
           ? `Painting ${stepName('prominence', step, steps)} · Esc to stop`
           : paint === 'split'
             ? 'Splitting at a guide line · Esc to stop'
             : range
               ? `${range.label} in ${layerIds.length === 1 ? '1 stream' : `${layerIds.length} streams`}: press 1–${Math.min(9, steps)} · Esc`
               : null
-  const hint = hit ? null : hasGuides ? 'Fill sections, drag in a row, or press B to start and stop' : 'Drag in a row, or press B to start and stop'
+  const hint = hit
+    ? null
+    : hasGuides
+      ? 'Click or drag to switch streams on, down across rows too; drag over a section to switch it off; click one to shape it'
+      : 'Drag in a row, or press B to start and stop'
 
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b px-2 py-1" style={{ borderColor: 'var(--hairline)', background: 'var(--guide-faint)' }}>
@@ -280,10 +304,10 @@ function AddStreamMenu({ doc }: { doc: StrataDocument }) {
 }
 
 /**
- * Fill sections fills or clears the stretch between two guide lines; a
- * prominence step is a brush that paints its level over the sections
- * dragged across. Named, as the Inspector names them; 1 2 3 are their keys.
- * With more than three steps they are numbered (only three have names).
+ * A prominence step is a brush that paints its level over the sections
+ * dragged across. Switching streams on and off needs no tool: it is what a
+ * click or drag in the rows does. Named, as the Inspector names them; 1 2 3
+ * are their keys. With more than three steps they are numbered.
  */
 function PaintControls({ doc }: { doc: StrataDocument }) {
   const paint = useUIStore((s) => s.streamPaint)
@@ -292,16 +316,6 @@ function PaintControls({ doc }: { doc: StrataDocument }) {
   const steps = blockSteps(doc).prominence
   return (
     <>
-      <button
-        type="button"
-        aria-pressed={paint === 'spans'}
-        onClick={() => setPaint(paint === 'spans' ? null : 'spans')}
-        title="Fill a stream section by section from your Segments, or clear a filled section (P)"
-        className="h-5 rounded border px-1.5 text-[11px]"
-        style={toolBox(paint === 'spans')}
-      >
-        Fill sections
-      </button>
       <span className="flex items-center gap-0.5" role="group" aria-label="Prominence brush">
         {Array.from({ length: steps }, (_, i) => {
           const on = paint === 'value' && step === i
