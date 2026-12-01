@@ -674,6 +674,28 @@ export function labelFollowsType(
   return !!t && (l === t.label || l === t.name)
 }
 
+/**
+ * A span type whose label or full name is exactly the label the analyst typed
+ * ("Intro", any case), for a one-click offer beside the label. Only for a span
+ * with no type yet; it never sets the type itself. With the same word in
+ * several libraries, the layer's own library wins.
+ * docs/decisions.md, "Fixes From a First Analysis".
+ */
+export function typeMatchingLabel(
+  label: string | null | undefined,
+  currentType: string | null | undefined,
+  custom: VocabTerm[],
+  layerLibrary?: string | null,
+): SearchHit | null {
+  const q = label?.trim().toLowerCase()
+  if (!q || currentType) return null
+  const exact = searchTerms(q, 'span', custom).filter(
+    (h) => h.term.label.toLowerCase() === q || (h.term.name ?? '').toLowerCase() === q,
+  )
+  if (!exact.length) return null
+  return exact.find((h) => layerLibrary && h.libraries.some((l) => l.id === layerLibrary)) ?? exact[0]
+}
+
 // ── Ordering and suggestions for the picker ──
 
 /** Type ids in the order they first sound: Intro, Verse, Prechorus, Chorus … */

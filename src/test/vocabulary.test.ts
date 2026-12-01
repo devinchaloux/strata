@@ -12,6 +12,7 @@ import {
   letterTerm,
   parseLetter,
   searchTerms,
+  typeMatchingLabel,
   typesUnder,
   labelFollowsType,
   typesInOrder,
@@ -181,5 +182,21 @@ describe('the first release', () => {
 
   it('keeps every library in code, released or not', () => {
     expect(LIBRARIES.length).toBeGreaterThan(OFFERED_LIBRARIES.length)
+  })
+})
+
+describe('typeMatchingLabel', () => {
+  it('offers the type whose label is the typed label, in any case', () => {
+    expect(typeMatchingLabel('intro', null, [])?.term.id).toBe('intro')
+    expect(typeMatchingLabel('Drop', null, [])?.term.id).toBe('drop')
+  })
+  it('offers nothing for a label that is not a type, or a span that has one', () => {
+    expect(typeMatchingLabel('Verse 1', null, [])).toBeNull()
+    expect(typeMatchingLabel('Intro', 'verse', [])).toBeNull()
+    expect(typeMatchingLabel('  ', null, [])).toBeNull()
+  })
+  it("prefers the layer's own library", () => {
+    const hit = typeMatchingLabel('Intro', null, [], 'edm')
+    expect(hit?.libraries.some((l) => l.id === 'edm')).toBe(true)
   })
 })
