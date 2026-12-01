@@ -139,10 +139,16 @@ export function WorkArea() {
   const expandedWidth = layerHeaderWidth(visible.map((l) => l.label), measureLabel, reading ? 'reading' : 'editing')
   const headerWidth = collapsed ? HEADER_WIDTH_RAIL : expandedWidth
   const miniVideo = videoMini && !reading && doc.source.type === 'youtube' && !!doc.source.url
-  // A linked analysis with no spans yet gets the quick setup (QuickSetup.tsx).
+  // A linked analysis with no spans yet gets the quick setup (QuickSetup.tsx),
+  // and so does an empty layer while it's the one being worked on, such as a
+  // phrase layer just added (docs/decisions.md, "Fixes From a First Analysis").
   const linked = !!doc.source.url || (doc.source.type === 'local' && !!doc.source.filename)
-  const quickLayer =
-    !reading && linked && !doc.layers.some((l) => segmentSpans(l).length > 0) ? quickSetupLayer(doc, activeLayerId) : null
+  const activeEmpty = doc.layers.find((l) => l.id === activeLayerId && l.type === 'segmentation' && segmentSpans(l).length === 0) ?? null
+  const quickLayer = reading || !linked
+    ? null
+    : !doc.layers.some((l) => segmentSpans(l).length > 0)
+      ? quickSetupLayer(doc, activeLayerId)
+      : activeEmpty
 
   return (
     // px-2 insets the whole diagram (widget card + ruler) together, so the
@@ -165,7 +171,7 @@ export function WorkArea() {
         {quickLayer ? (
           <div className="flex flex-col items-center">
             <CommentaryPanel />
-            <QuickSetup doc={doc} layer={quickLayer} />
+            <QuickSetup key={quickLayer.id} doc={doc} layer={quickLayer} named={quickLayer === activeEmpty && doc.layers.some((l) => segmentSpans(l).length > 0)} />
           </div>
         ) : (
           <CommentaryPanel />
