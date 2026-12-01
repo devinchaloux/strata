@@ -23,6 +23,7 @@ import { spanTypeName } from '@/lib/vocabulary'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { inputClass } from '@/components/Field'
 import { EditingTag } from '@/components/EditingTag'
+import { PreviewTag } from '@/components/PreviewTag'
 import { RemoveWarning } from '@/components/RemoveWarning'
 import { NamedMenu } from '@/components/NamedMenu'
 import { GRID_BARS, GRID_BEATS, chosenGrid, clearStream, fillStream, gridBars, guideLayers, guideLines, hasGrid, isCovered, splitStreamSpan, stripLayers } from '@/lib/streamPaint'
@@ -85,6 +86,7 @@ export function StreamsBlock({ headerWidth, reading, controls }: { headerWidth: 
         <span className="text-[12px] font-medium" style={{ color: 'var(--ink-primary)' }}>
           Streams
         </span>
+        {!reading && <PreviewTag />}
         {active && <EditingTag />}
         <div className="ml-auto flex items-center gap-0.5">{controls}</div>
       </div>

@@ -5,6 +5,7 @@
 import { useState } from 'react'
 import { Eye, Plus } from 'lucide-react'
 import { WIDGET_NAMES } from '@/lib/widgets'
+import { PreviewTag } from '@/components/PreviewTag'
 import { tempoSummary } from '@/lib/tempoLane'
 import { useDocumentStore } from '@/store/documentStore'
 import { useUIStore } from '@/store/uiStore'
@@ -61,7 +62,9 @@ export function WidgetStrip({ blocks, zoom }: { blocks: WidgetBlock[]; zoom: Zoo
                   setOpen(false)
                 }}
               >
-                <span style={{ color: 'var(--ink-primary)' }}>Streams</span>
+                <span className="flex items-center gap-1.5" style={{ color: 'var(--ink-primary)' }}>
+                  Streams <PreviewTag />
+                </span>
                 <span className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
                   What sounds when: instruments, effects and melodies, with how prominent and how close each is.
                 </span>
