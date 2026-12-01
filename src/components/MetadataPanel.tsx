@@ -29,7 +29,7 @@ import { slugify } from '@/lib/slug'
 import { ColorPicker } from '@/components/ui/color-picker'
 import { Field, inputClass } from '@/components/Field'
 import { toAccidentals } from '@/lib/musicSymbols'
-import { barAt, barLength, segmentAt, sortedSegments } from '@/lib/beatGrid'
+import { barLength, barRange, segmentAt, sortedSegments } from '@/lib/beatGrid'
 import { CAP_ICONS } from '@/lib/capIcons'
 import { segmentSpans, analysisLayers } from '@/lib/layers'
 import { hypermeterShown, hypermeterText, parseHypermeter } from '@/lib/hypermeter'
@@ -619,8 +619,9 @@ function SingleSpanPanel({ layer, span }: { layer: Layer; span: Span }) {
 
   // Bar numbers, when a beat grid covers the span.
   const segs = sortedSegments(doc?.beatGrid)
-  const firstBar = segs.length ? barAt(segs, span.startTime, doc?.duration ?? 0) : null
-  const lastBar = segs.length ? barAt(segs, Math.max(span.startTime, span.endTime - 1e-3), doc?.duration ?? 0) : null
+  const range = segs.length ? barRange(segs, span.startTime, span.endTime, doc?.duration ?? 0) : null
+  const firstBar = range?.first ?? null
+  const lastBar = range?.last ?? null
   // Its length in bars of the grid where it ends, for the − / + bar buttons.
   const endSeg = segs.length ? segmentAt(segs, Math.max(span.startTime, span.endTime - 1e-3), doc?.duration ?? 0)?.seg : null
   const barsLong = endSeg ? Math.round((duration / barLength(endSeg)) * 10) / 10 : null

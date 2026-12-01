@@ -10,6 +10,7 @@ import {
   sortedSegments,
   fitTaps,
   extendBack,
+  barRange,
 } from '@/lib/beatGrid'
 import { useDocumentStore } from '@/store/documentStore'
 import { useUIStore } from '@/store/uiStore'
@@ -167,5 +168,24 @@ describe('barAt', () => {
     expect(barAt(segs, 3.9, 100)).toBe(2)
     expect(barAt(segs, 30, 100)).toBeNull()
     expect(barAt(segs, 40, 100)).toBe(11)
+  })
+})
+
+describe('barRange', () => {
+  const segs = [seg('g', 0)]
+  it('leaves out a bar the span only grazes', () => {
+    // 0:00–0:30.048 at 120 BPM: 15 bars, ending 48 ms into bar 16.
+    expect(barRange(segs, 0, 30.048, 120)).toEqual({ first: 1, last: 15 })
+    // Starting 30 ms before bar 9 doesn't count bar 8.
+    expect(barRange(segs, 15.97, 32.2, 120)).toEqual({ first: 9, last: 16 })
+  })
+  it('counts a bar the span really enters', () => {
+    expect(barRange(segs, 0, 31, 120)).toEqual({ first: 1, last: 16 })
+  })
+  it('keeps a span shorter than the tolerance in its own bar', () => {
+    expect(barRange(segs, 2.01, 2.05, 120)).toEqual({ first: 2, last: 2 })
+  })
+  it('is null outside the grid', () => {
+    expect(barRange([seg('g', 10)], 0, 5, 120)).toBeNull()
   })
 })

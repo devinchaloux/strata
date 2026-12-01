@@ -171,6 +171,27 @@ export function barAt(segs: GridSegment[], t: number, duration: number): number 
 }
 
 /**
+ * The first and last bar a span covers, for "bars 9–16". A hand-placed
+ * boundary rarely sits exactly on a barline, so a span that reaches less than
+ * an eighth of a bar (half a beat in 4/4) into a bar, or starts that close
+ * to its end, doesn't count it: the range then agrees with the span's length
+ * in bars.
+ * docs/decisions.md, "Fixes From a First Analysis".
+ */
+export function barRange(segs: GridSegment[], start: number, end: number, duration: number): { first: number; last: number } | null {
+  const near = (t: number) => segmentAt(segs, t, duration)?.seg
+  const a = near(start)
+  const b = near(Math.max(start, end - 1e-3))
+  if (!a || !b) return null
+  const mid = (start + end) / 2
+  const from = Math.min(start + barLength(a) / 8, mid)
+  const to = Math.max(end - barLength(b) / 8, mid)
+  const first = barAt(segs, from, duration)
+  const last = barAt(segs, to, duration)
+  return first === null || last === null ? null : { first, last }
+}
+
+/**
  * Boundaries for tiling a stretch of the grid with spans of `barsPer` bars
  * each (the quick setup's "a span every 4 bars"). Starts on the bar line
  * nearest `start` and runs to where the grid stops: the end of the segments
