@@ -235,6 +235,12 @@ export interface UIState {
   setExportOpen: (open: boolean) => void
   setSnapMode: (mode: SnapMode) => void
   /**
+   * The first grid laid in this browser turns snapping to Beat, once: after
+   * that the analyst's own choice holds (docs/decisions.md, "Fixes From a
+   * First Analysis").
+   */
+  snapOnFirstGrid: () => void
+  /**
    * The widget being edited (docs/decisions.md, "The Widget You're Editing"):
    * its block shows it, and its keys work. A click in a block makes it the one.
    */
@@ -727,6 +733,9 @@ const useUIStore = create<UIState>()((set, get) => ({
   setSnapMode: (mode) => {
     writePreference(SNAP_KEY, mode)
     set({ snapMode: mode })
+  },
+  snapOnFirstGrid: () => {
+    if (readPreference(SNAP_KEY) === null) get().setSnapMode('beat')
   },
   setClickOn: (on) => set({ clickOn: on }),
   setColorblindSafe: (on) => {

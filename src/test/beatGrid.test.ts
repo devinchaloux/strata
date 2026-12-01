@@ -14,6 +14,7 @@ import {
 } from '@/lib/beatGrid'
 import { useDocumentStore } from '@/store/documentStore'
 import { useUIStore } from '@/store/uiStore'
+import '@/store/snap'
 import { makeDoc, makeLayer, makeSpan } from './fixtures'
 
 // 120 BPM in 4/4: a beat is 0.5 s, a bar 2 s.
@@ -136,6 +137,19 @@ describe('the snap preference', () => {
     expect(localStorage.getItem('strata:snapMode')).toBe('bar')
     useUIStore.getState().setSnapMode('off')
     expect(localStorage.getItem('strata:snapMode')).toBe('off')
+  })
+
+  it('turns to Beat with the first grid laid, unless a choice is already held', () => {
+    localStorage.removeItem('strata:snapMode')
+    useUIStore.setState({ snapMode: 'off' })
+    useDocumentStore.getState().loadDocument({ ...makeDoc([]), duration: 200 })
+    useDocumentStore.getState().startGridAt(0)
+    expect(useUIStore.getState().snapMode).toBe('beat')
+
+    useUIStore.getState().setSnapMode('off')
+    useDocumentStore.getState().loadDocument({ ...makeDoc([]), duration: 200 })
+    useDocumentStore.getState().startGridAt(0)
+    expect(useUIStore.getState().snapMode).toBe('off')
   })
 })
 
