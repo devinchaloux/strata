@@ -192,6 +192,7 @@ export function WorkArea() {
       {blocks.slice(0, segmentsAt).map((w, i) => renderBlock(w, i))}
       <div
         data-keeps-selection
+        data-diagram-top
         className={`relative shrink-0 overflow-hidden rounded-md bg-(--canvas) ${segmentsHidden ? 'hidden' : ''}`}
         style={{ marginBottom: 4 }}
         onPointerDownCapture={() => !reading && setActiveWidget('segmentation')}

@@ -78,6 +78,7 @@ export function StreamsBlock({ headerWidth, reading, controls }: { headerWidth: 
     <div
       data-keeps-selection
       data-touch-pan
+      data-diagram-top
       className="relative shrink-0 overflow-hidden rounded-md bg-(--canvas)"
       style={{ marginBottom: 4 }}
       onPointerDownCapture={() => !reading && setActiveWidget('streams')}

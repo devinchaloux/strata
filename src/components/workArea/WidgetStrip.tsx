@@ -33,7 +33,7 @@ export function WidgetStrip({ blocks, zoom }: { blocks: WidgetBlock[]; zoom: Zoo
   const offer = canAddTempo ? <TempoOffer /> : null
   const chip = 'flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] hover:bg-accent'
   return (
-    <div className="flex shrink-0 items-center gap-1 pb-1" style={{ color: 'var(--ink-muted)' }}>
+    <div data-diagram-top className="flex shrink-0 items-center gap-1 pb-1" style={{ color: 'var(--ink-muted)' }}>
       {hidden.length > 0 && <span className="text-[11px]">Hidden:</span>}
       {hidden.map((w) => (
         <button key={w.type} className={chip} onClick={() => setWidgetHidden(w.type, false)} title={`Show ${WIDGET_NAMES[w.type]}`}>
