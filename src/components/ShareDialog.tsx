@@ -6,11 +6,12 @@
  * address (lib/shareLink.ts). Opened from the toolbar or the reading view.
  */
 import { useState } from 'react'
-import { useDocumentStore } from '@/store/documentStore'
+import { selectIsDirty, useDocumentStore } from '@/store/documentStore'
 import { useUIStore } from '@/store/uiStore'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { inputClass } from '@/components/Field'
 import { fileHost, hostSupported, shareUrl, type FileHost } from '@/lib/shareLink'
+import { fileBaseName } from '@/lib/fileIO'
 
 // What the dialog says about a recognised share link, under the address.
 const HOST_NOTE: Record<FileHost, string> = {
@@ -26,6 +27,7 @@ export function ShareDialog() {
   const setOpen = useUIStore((s) => s.setShareOpen)
   const sharedFrom = useUIStore((s) => s.sharedFrom)
   const doc = useDocumentStore((s) => s.document)
+  const dirty = useDocumentStore(selectIsDirty)
   const [address, setAddress] = useState('')
   const [copied, setCopied] = useState(false)
   if (!doc) return null
@@ -62,12 +64,24 @@ export function ShareDialog() {
           </DialogDescription>
         </DialogHeader>
 
+        {/* What a first share misses (docs/decisions.md, "Fixes From a First
+            Analysis"): the changes since the last download aren't online, and
+            an audio file never travels with the analysis. */}
+        {(dirty || doc.source.type === 'local') && (
+          <ul className="list-disc space-y-1 pl-4 text-xs text-muted-foreground">
+            {dirty && <li>Download it first (File › Download), then put that file online: the link shows the file as it is there.</li>}
+            {doc.source.type === 'local' && (
+              <li>Readers will need their own copy of {doc.source.filename ?? 'the audio file'} to play along: it stays on your computer.</li>
+            )}
+          </ul>
+        )}
+
         <label className="flex flex-col gap-1 text-xs text-muted-foreground">
           The file’s address
           <input
             className={inputClass}
             value={address}
-            placeholder={sharedFrom ?? 'https://…/alive.strata'}
+            placeholder={sharedFrom ?? `https://…/${fileBaseName(doc)}.strata`}
             onChange={(e) => setAddress(e.target.value)}
           />
           {note && <span className={supported ? '' : 'text-destructive'}>{note}</span>}
