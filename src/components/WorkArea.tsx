@@ -40,7 +40,6 @@ import type { Layer, WidgetBlock } from '@/types/strata'
 import { usePhone } from '@/hooks/usePhone'
 import { LayerHeaders } from './workArea/LayerHeaders'
 import { ZoomControls } from './workArea/ZoomControls'
-import { SCROLLBAR_HEIGHT } from './TimelineScrollbar'
 import { WidgetTopBar } from './workArea/WidgetTopBar'
 import { BlockControls } from './workArea/BlockControls'
 import { WidgetStrip } from './workArea/WidgetStrip'
@@ -246,8 +245,7 @@ export function WorkArea() {
       {/* Ruler row — offset cell matches header width so zero aligns with spans */}
       {/* The shared controls sit here, under every block (docs/decisions.md,
           "UI Pass After Streams"): collapsing the names in the offset cell, the
-          names' own column; zoom pinned to the ruler's right end, over the axis,
-          so the ruler stays exactly as wide as the blocks. */}
+          names' own column. Zoom sits in its own row below. */}
       <div className="flex shrink-0 border-t" style={{ borderColor: 'var(--hairline)' }}>
         <div
           className="flex shrink-0 items-center border-r pl-1"
@@ -274,14 +272,13 @@ export function WorkArea() {
             setScrollOffset={timeline.setScrollOffset}
             grid={doc.beatGrid}
           />
-          {/* Over the ruler's labels only: the scrollbar's gutter below stays clear, so its thumb can reach the end. */}
-          <div
-            className="absolute right-0 top-0 flex items-center pl-2 pr-1"
-            style={{ bottom: SCROLLBAR_HEIGHT, background: 'linear-gradient(to right, transparent, var(--canvas) 12px)' }}
-          >
-            <ZoomControls {...zoomProps} />
-          </div>
         </div>
+      </div>
+      {/* Zoom has its own row under the ruler, so it covers none of the ruler's
+          labels and a click anywhere along the ruler goes to that moment
+          (docs/decisions.md, "Fixes From a First Analysis"). */}
+      <div className="flex shrink-0 items-center justify-end pr-1" style={{ height: 22 }}>
+        <ZoomControls {...zoomProps} />
       </div>
       </div>
     </div>
