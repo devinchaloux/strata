@@ -50,7 +50,7 @@ export function TempoBlock({
   const layers = (doc?.layers ?? []).filter((l): l is TempoLayer => l.type === 'tempo').sort((a, b) => b.displayOrder - a.displayOrder)
   if (!doc || !layers.length) return null
   return (
-    <div data-keeps-selection data-touch-pan className="relative shrink-0 overflow-hidden rounded-md bg-(--canvas)" style={{ marginBottom: 4 }}>
+    <div data-keeps-selection data-touch-pan data-diagram-top className="relative shrink-0 overflow-hidden rounded-md bg-(--canvas)" style={{ marginBottom: 4 }}>
       <div className="flex items-center gap-1 border-b pl-2 pr-2" style={{ height: TOP_BAR_HEIGHT, borderColor: 'var(--hairline)' }}>
         <span className="text-[12px] font-medium" style={{ color: 'var(--ink-primary)' }}>
           Tempo

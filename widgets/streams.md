@@ -10,6 +10,10 @@
 > name picker, the figure and export part, the keys). `docs/decisions.md`,
 > "Streams Are Made of Sections", and the entries it follows. Open questions
 > are in §9.
+>
+> **A preview** (2026-12-01): the editor tags the block and its Add widget
+> entry **Preview**, and Help says it may still change while files made with
+> it keep opening. `docs/decisions.md`, "Streams Is a Preview".
 
 A widget that shows **what is sounding**: one row per stream (a kick, a
 synth bass, a lead vocal, a riser, a melody), on while it sounds, drawn as

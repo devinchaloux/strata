@@ -13,3 +13,10 @@ export function snapToActiveGrid(t: number): number {
   if (!doc || mode === 'off' || !doc.beatGrid?.length) return t
   return snapToGrid(t, sortedSegments(doc.beatGrid), doc.duration, mode)
 }
+
+// The first grid laid in a document (not one that came with a file it opened)
+// turns snapping on, unless this browser already holds a snap choice.
+useDocumentStore.subscribe((s, prev) => {
+  if (s.loadId !== prev.loadId) return
+  if (!prev.document?.beatGrid?.length && s.document?.beatGrid?.length) useUIStore.getState().snapOnFirstGrid()
+})

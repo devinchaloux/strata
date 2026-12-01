@@ -15,7 +15,7 @@ A first analysis takes about fifteen minutes. You link a recording, mark its sec
 2. Press **B** each time you hear a new section begin. Each press splits the timeline. As the music plays, you fill the diagram with sections, which Strata calls **spans**.
 3. Missed one? Press B at that point later, or drag any boundary to move it.
 
-If the music is regular, you can lay out the sections from the tempo instead. With a tempo set and no sections yet, click **Quick setup by tempo…** under the play hint. Give the first downbeat and a length, such as a span every 8 bars. Strata lays out the whole track. Then fix the exceptions: select a span and type its real length in bars. Strata moves every later boundary to match.
+If the music is regular, you can lay out the sections from the tempo instead. With a tempo set and no sections yet, click **Quick setup by tempo…** under the play hint. A layer you add later, such as one for phrases, gets the same offer while it's empty. Give the first downbeat and a length, such as a span every 8 bars. Strata lays out the whole track. Then fix the exceptions: select a span and type its real length in bars. Strata moves every later boundary to match.
 
 ## 3. Say what each section is
 

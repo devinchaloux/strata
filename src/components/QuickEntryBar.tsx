@@ -311,12 +311,18 @@ export function QuickEntryBar({
   // Just above the diagram, centred on the selection but kept inside the
   // window, and from the diagram's right edge leftwards: past it is the
   // Inspector, which a wide bar (Shapes) used to cover for right-hand spans.
-  // Below the selected layer if the diagram is at the top.
+  // Below the selected layer if there's no room above.
   const mid = box.left + ((target.start + target.end) / 2) * pps - scrollOffset
   const half = width / 2
   const right = Math.min(window.innerWidth, box.right) - EDGE
   const left = Math.max(EDGE + half, Math.min(mid, right - half))
-  const above = box.top - BAR_H - 34
+  // Above everything the diagram stacks (the widget strip and every block's
+  // top bar, marked data-diagram-top), so it covers no block's name or tools.
+  const tops = [...document.querySelectorAll('[data-diagram-top]')]
+    .map((n) => n.getBoundingClientRect())
+    .filter((r) => r.height > 0)
+    .map((r) => r.top)
+  const above = Math.min(box.top, ...tops) - BAR_H - 6
   const top = above > EDGE ? above : box.top + shapeTopY(layers, target.idx) + layerBodyHeight(target.layer) + stripHeight(target.layer) + 6
   const stop = (e: React.SyntheticEvent) => e.stopPropagation()
 

@@ -5,6 +5,7 @@
 import { useState } from 'react'
 import { Eye, Plus } from 'lucide-react'
 import { WIDGET_NAMES } from '@/lib/widgets'
+import { PreviewTag } from '@/components/PreviewTag'
 import { tempoSummary } from '@/lib/tempoLane'
 import { useDocumentStore } from '@/store/documentStore'
 import { useUIStore } from '@/store/uiStore'
@@ -32,7 +33,7 @@ export function WidgetStrip({ blocks, zoom }: { blocks: WidgetBlock[]; zoom: Zoo
   const offer = canAddTempo ? <TempoOffer /> : null
   const chip = 'flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] hover:bg-accent'
   return (
-    <div className="flex shrink-0 items-center gap-1 pb-1" style={{ color: 'var(--ink-muted)' }}>
+    <div data-diagram-top className="flex shrink-0 items-center gap-1 pb-1" style={{ color: 'var(--ink-muted)' }}>
       {hidden.length > 0 && <span className="text-[11px]">Hidden:</span>}
       {hidden.map((w) => (
         <button key={w.type} className={chip} onClick={() => setWidgetHidden(w.type, false)} title={`Show ${WIDGET_NAMES[w.type]}`}>
@@ -61,7 +62,9 @@ export function WidgetStrip({ blocks, zoom }: { blocks: WidgetBlock[]; zoom: Zoo
                   setOpen(false)
                 }}
               >
-                <span style={{ color: 'var(--ink-primary)' }}>Streams</span>
+                <span className="flex items-center gap-1.5" style={{ color: 'var(--ink-primary)' }}>
+                  Streams <PreviewTag />
+                </span>
                 <span className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
                   What sounds when: instruments, effects and melodies, with how prominent and how close each is.
                 </span>

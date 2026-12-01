@@ -884,7 +884,7 @@ export default function App() {
               sideways. */}
           <div
             className={phoneReading ? 'flex min-h-0 flex-1 flex-col' : 'flex min-h-0 flex-col'}
-            style={phoneReading ? { touchAction: 'pan-y' } : { height: `calc(100vh - ${HEADER_H + TRANSPORT_H}px)` }}
+            style={phoneReading ? { touchAction: 'pan-y' } : { height: `calc(100vh - ${HEADER_H + (doc ? TRANSPORT_H : 0)}px)` }}
             {...(phoneReading ? touchPan : {})}
           >
             {doc ? (
@@ -893,8 +893,12 @@ export default function App() {
               <EmptyState onNew={guardedNew} onOpen={guardedOpen} onExample={openExample} onHelp={() => setHelpOpen(true)} />
             )}
           </div>
-          {/* The play bar, then the docked video below the fold */}
-          <PlayerDock />
+          {/* The play bar, then the docked video below the fold. Hidden, not
+              unmounted, while there's nothing to play: the start screen shows
+              no play bar (docs/decisions.md, "Fixes From a First Analysis"). */}
+          <div className={doc ? 'contents' : 'hidden'}>
+            <PlayerDock />
+          </div>
         </div>
 
         {doc && !readingView && (

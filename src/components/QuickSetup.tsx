@@ -2,7 +2,8 @@
  * QuickSetup — a first layer laid out from the tempo, for a new analysis.
  *
  * Shown in the open area above the diagram while the source is linked and no
- * layer has spans yet, as a "Quick setup by tempo" button that opens the card
+ * layer has spans yet, or while the layer being worked on is empty, as a
+ * "Quick setup by tempo" button that opens the card
  * in place, so the empty screen stays calm. The analyst gives the tempo (from Document settings, or
  * typed here), where the first downbeat falls, and how many bars a span lasts;
  * Fill starts a beat grid there (unless one already covers it) and tiles the
@@ -23,12 +24,13 @@ import type { Layer, StrataDocument } from '@/types/strata'
 const field =
   'rounded border border-border bg-card px-1.5 py-0.5 text-center text-xs tabular-nums text-foreground focus:outline-hidden focus:ring-1 focus:ring-ring'
 
-export function QuickSetup({ doc, layer }: { doc: StrataDocument; layer: Layer }) {
+export function QuickSetup({ doc, layer, named = false }: { doc: StrataDocument; layer: Layer; named?: boolean }) {
   const [open, setOpen] = useState(false)
   if (!open)
     return (
       <Button variant="outline" size="sm" className="mt-3 h-7 text-xs" onClick={() => setOpen(true)}>
-        Quick setup by tempo
+        {/* Named once other layers have spans, so it's clear which one fills. */}
+        {named ? `Quick setup by tempo: ${layer.label}` : 'Quick setup by tempo'}
       </Button>
     )
   return <QuickSetupCard doc={doc} layer={layer} onClose={() => setOpen(false)} />

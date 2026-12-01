@@ -29,6 +29,7 @@ import { useTimeline } from '@/hooks/useTimeline'
 import { computeFitZoom } from '@/lib/timeline'
 import { TimelineAxis } from './TimelineAxis'
 import { SegmentLayers } from './SegmentLayers'
+import { locateAudio } from '@/store/locateAudio'
 import { QuickSetup } from './QuickSetup'
 import { VIDEO_MINI_WIDTH } from './PlayerDock'
 import { CommentaryPanel } from '@/widgets/written-analysis/CommentaryPanel'
@@ -40,7 +41,6 @@ import type { Layer, WidgetBlock } from '@/types/strata'
 import { usePhone } from '@/hooks/usePhone'
 import { LayerHeaders } from './workArea/LayerHeaders'
 import { ZoomControls } from './workArea/ZoomControls'
-import { SCROLLBAR_HEIGHT } from './TimelineScrollbar'
 import { WidgetTopBar } from './workArea/WidgetTopBar'
 import { BlockControls } from './workArea/BlockControls'
 import { WidgetStrip } from './workArea/WidgetStrip'
@@ -63,6 +63,7 @@ export function WorkArea() {
   // bar while the ruler (TimelineAxis) renders below. One shared instance.
   const timeline = useTimeline()
   const reading = useUIStore((s) => s.readingView)
+  const audioFile = useUIStore((s) => s.audioFile)
   const videoMini = useUIStore((s) => s.videoMini)
   const activeLayerId = useUIStore((s) => s.activeLayerId)
   const showDiagram = useUIStore((s) => !s.readingView || s.readingShow.diagram)
@@ -140,10 +141,19 @@ export function WorkArea() {
   const expandedWidth = layerHeaderWidth(visible.map((l) => l.label), measureLabel, reading ? 'reading' : 'editing')
   const headerWidth = collapsed ? HEADER_WIDTH_RAIL : expandedWidth
   const miniVideo = videoMini && !reading && doc.source.type === 'youtube' && !!doc.source.url
-  // A linked analysis with no spans yet gets the quick setup (QuickSetup.tsx).
+  // A linked analysis with no spans yet gets the quick setup (QuickSetup.tsx),
+  // and so does an empty layer while it's the one being worked on, such as a
+  // phrase layer just added (docs/decisions.md, "Fixes From a First Analysis").
+  // A file made from an audio file opens without it: say so where the eye is
+  // (docs/decisions.md, "Fixes From a First Analysis").
+  const missingAudio = !reading && doc.source.type === 'local' && !!doc.source.filename && !audioFile
   const linked = !!doc.source.url || (doc.source.type === 'local' && !!doc.source.filename)
-  const quickLayer =
-    !reading && linked && !doc.layers.some((l) => segmentSpans(l).length > 0) ? quickSetupLayer(doc, activeLayerId) : null
+  const activeEmpty = doc.layers.find((l) => l.id === activeLayerId && l.type === 'segmentation' && segmentSpans(l).length === 0) ?? null
+  const quickLayer = reading || !linked
+    ? null
+    : !doc.layers.some((l) => segmentSpans(l).length > 0)
+      ? quickSetupLayer(doc, activeLayerId)
+      : activeEmpty
 
   return (
     // px-2 insets the whole diagram (widget card + ruler) together, so the
@@ -163,10 +173,24 @@ export function WorkArea() {
         {/* The written-analysis widget reads here: the commentary for what's
             playing (see widgets/written-analysis/CommentaryPanel). Before
             any span exists, its hint is joined by the quick setup. */}
+        {missingAudio && (
+          <div className="pointer-events-none absolute inset-x-0 bottom-2 flex justify-center">
+            <p role="status" className="pointer-events-auto flex items-center gap-2 rounded-md border border-border bg-card px-3 py-1.5 text-xs text-muted-foreground shadow-sm">
+              Pick {doc.source.filename} again to play along: the audio stays on your computer, not in the file.
+              <button
+                type="button"
+                onClick={() => void locateAudio()}
+                className="shrink-0 rounded border border-border px-2 py-0.5 font-medium text-foreground hover:bg-accent"
+              >
+                Locate it
+              </button>
+            </p>
+          </div>
+        )}
         {quickLayer ? (
           <div className="flex flex-col items-center">
             <CommentaryPanel />
-            <QuickSetup doc={doc} layer={quickLayer} />
+            <QuickSetup key={quickLayer.id} doc={doc} layer={quickLayer} named={quickLayer === activeEmpty && doc.layers.some((l) => segmentSpans(l).length > 0)} />
           </div>
         ) : (
           <CommentaryPanel />
@@ -187,6 +211,7 @@ export function WorkArea() {
       {blocks.slice(0, segmentsAt).map((w, i) => renderBlock(w, i))}
       <div
         data-keeps-selection
+        data-diagram-top
         className={`relative shrink-0 overflow-hidden rounded-md bg-(--canvas) ${segmentsHidden ? 'hidden' : ''}`}
         style={{ marginBottom: 4 }}
         onPointerDownCapture={() => !reading && setActiveWidget('segmentation')}
@@ -246,8 +271,7 @@ export function WorkArea() {
       {/* Ruler row — offset cell matches header width so zero aligns with spans */}
       {/* The shared controls sit here, under every block (docs/decisions.md,
           "UI Pass After Streams"): collapsing the names in the offset cell, the
-          names' own column; zoom pinned to the ruler's right end, over the axis,
-          so the ruler stays exactly as wide as the blocks. */}
+          names' own column. Zoom sits in its own row below. */}
       <div className="flex shrink-0 border-t" style={{ borderColor: 'var(--hairline)' }}>
         <div
           className="flex shrink-0 items-center border-r pl-1"
@@ -274,14 +298,13 @@ export function WorkArea() {
             setScrollOffset={timeline.setScrollOffset}
             grid={doc.beatGrid}
           />
-          {/* Over the ruler's labels only: the scrollbar's gutter below stays clear, so its thumb can reach the end. */}
-          <div
-            className="absolute right-0 top-0 flex items-center pl-2 pr-1"
-            style={{ bottom: SCROLLBAR_HEIGHT, background: 'linear-gradient(to right, transparent, var(--canvas) 12px)' }}
-          >
-            <ZoomControls {...zoomProps} />
-          </div>
         </div>
+      </div>
+      {/* Zoom has its own row under the ruler, so it covers none of the ruler's
+          labels and a click anywhere along the ruler goes to that moment
+          (docs/decisions.md, "Fixes From a First Analysis"). */}
+      <div className="flex shrink-0 items-center justify-end pr-1" style={{ height: 22 }}>
+        <ZoomControls {...zoomProps} />
       </div>
       </div>
     </div>

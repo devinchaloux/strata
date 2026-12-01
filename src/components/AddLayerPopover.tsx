@@ -65,23 +65,6 @@ export function AddLayerPopover() {
           }}
           className="space-y-3"
         >
-          {/* Widget type — only segmentation in v1, shown read-only for clarity. */}
-          <div className="space-y-1">
-            <span className="block text-xs font-medium" style={{ color: 'var(--ink-muted)' }}>
-              Widget type
-            </span>
-            <div
-              className="rounded border px-2 py-1 text-[13px]"
-              style={{
-                borderColor: 'var(--hairline)',
-                color: 'var(--ink-primary)',
-                background: 'var(--guide-faint)',
-              }}
-            >
-              Segments
-            </div>
-          </div>
-
           {/* Label */}
           <div className="space-y-1">
             <label className="block text-xs font-medium" style={{ color: 'var(--ink-muted)' }}>

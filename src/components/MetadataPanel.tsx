@@ -22,14 +22,14 @@ import { safeFill } from '@/lib/palette'
 import { formatTime, formatClock } from '@/lib/youtube'
 import { TimeInput } from './TimeInput'
 import { TypePicker } from './TypePicker'
-import { labelFollowsType, letterFamily, familyLabels } from '@/lib/vocabulary'
+import { labelFollowsType, letterFamily, familyLabels, termTitle, typeMatchingLabel } from '@/lib/vocabulary'
 import { blockForSpan, blockForRange } from '@/widgets/written-analysis/commentary'
 import { capFromBoundaryType } from '@/lib/segmentShape'
 import { slugify } from '@/lib/slug'
 import { ColorPicker } from '@/components/ui/color-picker'
 import { Field, inputClass } from '@/components/Field'
 import { toAccidentals } from '@/lib/musicSymbols'
-import { barAt, barLength, segmentAt, sortedSegments } from '@/lib/beatGrid'
+import { barLength, barRange, segmentAt, sortedSegments } from '@/lib/beatGrid'
 import { CAP_ICONS } from '@/lib/capIcons'
 import { segmentSpans, analysisLayers } from '@/lib/layers'
 import { hypermeterShown, hypermeterText, parseHypermeter } from '@/lib/hypermeter'
@@ -578,13 +578,15 @@ function SingleSpanPanel({ layer, span }: { layer: Layer; span: Span }) {
 
   const update = (patch: Partial<Omit<Span, 'id'>>) => updateSpan(layer.id, span.id, patch)
 
-
   // Key-area ("bar") layers lead with keyArea and tuck the bracket-only visual
   // fields (caps, stroke — meaningless on a flat bar) under "more fields".
   // Boundary type stays visible either way — it's analytical data, not a
   // visual choice, and still applies to a key area's transition character.
   const isBar = layer.spanShape === 'bar'
   const doc = useDocumentStore((s) => s.document)
+  // A label typed as a type's name ("Intro") offers that type in one click
+  // (docs/decisions.md, "Fixes From a First Analysis").
+  const labelType = typeMatchingLabel(span.label, span.type, doc?.vocabulary.spanTypes ?? [], layer.library)
 
   function handleDelete() {
     removeSpan(layer.id, span.id)
@@ -619,8 +621,9 @@ function SingleSpanPanel({ layer, span }: { layer: Layer; span: Span }) {
 
   // Bar numbers, when a beat grid covers the span.
   const segs = sortedSegments(doc?.beatGrid)
-  const firstBar = segs.length ? barAt(segs, span.startTime, doc?.duration ?? 0) : null
-  const lastBar = segs.length ? barAt(segs, Math.max(span.startTime, span.endTime - 1e-3), doc?.duration ?? 0) : null
+  const range = segs.length ? barRange(segs, span.startTime, span.endTime, doc?.duration ?? 0) : null
+  const firstBar = range?.first ?? null
+  const lastBar = range?.last ?? null
   // Its length in bars of the grid where it ends, for the − / + bar buttons.
   const endSeg = segs.length ? segmentAt(segs, Math.max(span.startTime, span.endTime - 1e-3), doc?.duration ?? 0)?.seg : null
   const barsLong = endSeg ? Math.round((duration / barLength(endSeg)) * 10) / 10 : null
@@ -682,6 +685,17 @@ function SingleSpanPanel({ layer, span }: { layer: Layer; span: Span }) {
             placeholder="Unlabeled"
             onChange={(e) => setSpanLabels([span.id], e.target.value === '' ? null : e.target.value)}
           />
+          {labelType && (
+            <button
+              type="button"
+              onClick={() => update({ type: labelType.term.id })}
+              className="mt-1 self-start rounded border border-border px-1.5 py-0.5 text-xs text-foreground hover:bg-accent"
+              title="Use the type with this name; the label stays as you wrote it"
+            >
+              Set type: {termTitle(labelType.term)}
+              {labelType.libraries[0] && <span className="text-muted-foreground"> · {labelType.libraries[0].label}</span>}
+            </button>
+          )}
         </Field>
 
         {/* Type — the label follows it while the label is empty or still the

@@ -139,9 +139,13 @@ aren't part of this repository.
 - [Bar numbers run on across a free stretch unless a segment sets its first bar.](decisions-archive.md#beat-grid-2026-09-29)
 - [T taps the grid in, rounded to a whole BPM and reaching back to where the music starts; Shift+T stops it.](decisions-archive.md#tap-along-refinements-click-to-seek-a-visible-pause-2026-10-01)
 - [Snapping is off by default and remembered per browser, never in the file.](decisions-archive.md#snapping-remembered-as-a-preference-2026-09-29)
+- [The first grid laid in a browser turns snapping to Beat, once; the remembered choice holds after that.](#fixes-from-a-first-analysis-2026-12-01)
 - [The Grid menu shows what fits its state, and can start a grid by hand.](decisions-archive.md#quick-setup-from-the-tempo-a-plainer-grid-menu-and-quick-pick-2026-10-24)
 - [The metronome clicks the grid and tunes it to a thousandth of a BPM.](decisions-archive.md#click-track-and-beat-matching-2026-10-24)
 - [Quick setup by tempo fills a layer with a span every N bars.](decisions-archive.md#quick-setup-from-the-tempo-a-plainer-grid-menu-and-quick-pick-2026-10-24)
+- [Quick setup is offered before any span exists, and, named, while the active layer is empty.](#fixes-from-a-first-analysis-2026-12-01)
+- [Zoom has its own row under the ruler; nothing covers the ruler's labels.](#fixes-from-a-first-analysis-2026-12-01)
+- [The Inspector's bar range leaves out a bar the span enters by less than an eighth of a bar.](#fixes-from-a-first-analysis-2026-12-01)
 - [A span's length in bars can be stepped or typed, and later boundaries move with it.](decisions-archive.md#typed-phrase-lengths-quick-pick-fixes-and-drawn-shapes-2026-10-24)
 - [One layer can be the bar layer (`role: "bars"`): each span a bar, its label the bar number, its hypermeter its place in a group.](#the-hypermeter-is-its-own-field-2026-11-26)
 - [Any span can carry a hypermeter (`hypermeter: { count, becomes? }`, written "4" or "4=1"), its own field beside the annotation, which it never replaces.](#the-hypermeter-is-its-own-field-2026-11-26)
@@ -197,6 +201,7 @@ aren't part of this repository.
 - [A layer can name its library (`Layer.library`).](decisions-archive.md#quick-entry-2026-10-02)
 - [Packs switch on in the Libraries dialog.](decisions-archive.md#the-libraries-dialog-2026-10-01)
 - [Adding a type of your own asks for a one-line definition, kept in its `description`; it can stay empty.](#a-definition-for-your-own-types-2026-11-28)
+- [A label that names a type, on a span with no type, offers that type in one click; nothing is set without the click.](#fixes-from-a-first-analysis-2026-12-01)
 - [A stream term of the file's own can be renamed from a stream's ⋯; its id stays, and streams still named after it follow.](#renaming-your-own-stream-terms-2026-11-29)
 - [Only released libraries are offered: the beta releases General, Pop/Rock, EDM and Form letters; a file's hidden terms still show.](#a-smaller-first-vocabulary-2026-11-28)
 
@@ -297,6 +302,8 @@ aren't part of this repository.
 - [Feedback goes to the contact form on devinchaloux.com, with no account; GitHub issues stay offered.](#feedback-without-an-account-2026-11-29)
 - [Keys go through one router (`store/keyRouter.ts`); browser tests cover the main gestures; older log entries live in an archive.](#code-health-pass-2026-11-29)
 - [`main` stays live; a release bumps the version with notes Help shows behind a dot; saved files from every format must keep opening; browser tests run in CI on app pull requests.](#release-hygiene-2026-11-29)
+- [Streams is a preview: a Preview tag on its block and in Add widget, in the editor only, with a line in Help; Segments and Tempo are the release.](#streams-is-a-preview-2026-12-01)
+- [The start screen has no play bar; an analysis whose audio file needs picking again says so above the diagram; Share says when to save first and that an audio file stays behind.](#fixes-from-a-first-analysis-2026-12-01)
 
 ---
 
@@ -324,7 +331,7 @@ By area, in the order the entries were made:
 
 **The app shell, help and wording:** [Visual Design (Phase 0.7, 2026-06-20)](decisions-archive.md#visual-design-phase-07-2026-06-20) · [App Shell & Inspector (2026-06-27)](decisions-archive.md#app-shell--inspector-2026-06-27) · [Global Settings & Toolbar Cleanup (2026-06-30)](decisions-archive.md#global-settings--toolbar-cleanup-2026-06-30) · [Help and Beta Notice (2026-09-27)](decisions-archive.md#help-and-beta-notice-2026-09-27) · [Symbol Palette for Free-Text Fields (2026-09-27)](decisions-archive.md#symbol-palette-for-free-text-fields-2026-09-27) · [UI Copy Pass, Batch 3 (2026-09-27)](decisions-archive.md#ui-copy-pass-batch-3-2026-09-27) · [UI Review Fixes and Tighter Chrome (2026-09-27)](decisions-archive.md#ui-review-fixes-and-tighter-chrome-2026-09-27) · [The Span Inspector: a Header and Three Tabs (2026-10-01)](decisions-archive.md#the-span-inspector-a-header-and-three-tabs-2026-10-01) · [Inspector Tabs That Stand Out; Confidence Explained (2026-10-02)](decisions-archive.md#inspector-tabs-that-stand-out-confidence-explained-2026-10-02) · [How the App's Text Reads (2026-10-03)](decisions-archive.md#how-the-apps-text-reads-2026-10-03) · [Copy Pass, Second Round (2026-10-03)](decisions-archive.md#copy-pass-second-round-2026-10-03) · [A Shorter New Analysis Dialog; Darker Interface Greys (2026-10-24)](decisions-archive.md#a-shorter-new-analysis-dialog-darker-interface-greys-2026-10-24) · [People Do Things in Strata's Text (2026-11-05)](#people-do-things-in-stratas-text-2026-11-05) · [The Inspector as Sections; Zoom in the Reading View (2026-11-05)](#the-inspector-as-sections-zoom-in-the-reading-view-2026-11-05) · [Quick Pick Types on Typed Spans; Timing With Boundaries; Commentary Links (2026-11-05)](#quick-pick-types-on-typed-spans-timing-with-boundaries-commentary-links-2026-11-05) · [Public Docs for Analysts; American Spelling; "Live Performance" (2026-11-05)](#public-docs-for-analysts-american-spelling-live-performance-2026-11-05) · [Where Controls Live (2026-11-26)](#where-controls-live-2026-11-26) · [The Controls Rebuilt (2026-11-26)](#the-controls-rebuilt-2026-11-26) · [Menus Are Names (2026-11-26)](#menus-are-names-2026-11-26) · [The App Bar (2026-11-26)](#the-app-bar-2026-11-26) · [First-Run Text (2026-11-26)](#first-run-text-2026-11-26) · [Merge, Split and Delete Confirm With a Toast (2026-11-26)](#merge-split-and-delete-confirm-with-a-toast-2026-11-26) · [Showing and Hiding the Grid (2026-11-26)](#showing-and-hiding-the-grid-2026-11-26) · [The Bars Menu Waits for the Bar Layer (2026-11-26)](#the-bars-menu-waits-for-the-bar-layer-2026-11-26) · [Tempo Gets a Tool Row (2026-11-26)](#tempo-gets-a-tool-row-2026-11-26) · [UI Review: the Layer Menu Folds, Quick Pick Counts Bars (2026-11-26)](#ui-review-the-layer-menu-folds-quick-pick-counts-bars-2026-11-26) · [Help Is a Page (2026-11-26)](#help-is-a-page-2026-11-26) · [Menus Keep Still (2026-11-30)](#menus-keep-still-2026-11-30)
 
-**Architecture, scope and process:** [Architecture](decisions-archive.md#architecture) · [Widgets](decisions-archive.md#widgets) · [Architecture](decisions-archive.md#architecture-1) · [Launch](decisions-archive.md#launch) · [Corpus Builder](decisions-archive.md#corpus-builder) · [v1 Feature Scope (Phase 0.6)](decisions-archive.md#v1-feature-scope-phase-06) · [Energy Contour Widget](decisions-archive.md#energy-contour-widget) · [EDM as Origin — Product Claim Reframe](decisions-archive.md#edm-as-origin--product-claim-reframe) · [Tech Stack](decisions-archive.md#tech-stack) · [v1 Scope](decisions-archive.md#v1-scope) · [Widget Contract (Phase 0.2)](decisions-archive.md#widget-contract-phase-02) · [Correctness Pass (post-Phase 2 polish)](decisions-archive.md#correctness-pass-post-phase-2-polish) · [Improvement Backlog Batch 1 (2026-07-03)](decisions-archive.md#improvement-backlog-batch-1-2026-07-03) · [Improvement Backlog Batch 2 (2026-07-03)](decisions-archive.md#improvement-backlog-batch-2-2026-07-03) · [Render / Edit Split (2026-09-27)](decisions-archive.md#render--edit-split-2026-09-27) · [Large-Analysis Performance (2026-09-27)](decisions-archive.md#large-analysis-performance-2026-09-27) · [Safari and Firefox Read-Through (2026-09-27)](decisions-archive.md#safari-and-firefox-read-through-2026-09-27) · [Beta Launch Pass (2026-10-01)](decisions-archive.md#beta-launch-pass-2026-10-01) · [Releases and Open Tabs (2026-10-02)](decisions-archive.md#releases-and-open-tabs-2026-10-02) · [Faster Checks: Tests in Node, a Weekly Audit (2026-10-05)](decisions-archive.md#faster-checks-tests-in-node-a-weekly-audit-2026-10-05) · [Development Tools Upgraded (2026-10-07)](decisions-archive.md#development-tools-upgraded-2026-10-07) · [No Corpus Builder: Strata Stays a One-File Tool (2026-10-16)](decisions-archive.md#no-corpus-builder-strata-stays-a-one-file-tool-2026-10-16) · [React's Newer Checks On (2026-10-16)](decisions-archive.md#reacts-newer-checks-on-2026-10-16) · [The Corpus Builder Is Planned for Version 2 (2026-10-31)](decisions-archive.md#the-corpus-builder-is-planned-for-version-2-2026-10-31) · [Lint Tools Use a Patched minimatch (2026-11-07)](#lint-tools-use-a-patched-minimatch-2026-11-07) · [Code Health Pass (2026-11-29)](#code-health-pass-2026-11-29) · [Feedback Without an Account (2026-11-29)](#feedback-without-an-account-2026-11-29) · [Release Hygiene (2026-11-29)](#release-hygiene-2026-11-29)
+**Architecture, scope and process:** [Architecture](decisions-archive.md#architecture) · [Widgets](decisions-archive.md#widgets) · [Architecture](decisions-archive.md#architecture-1) · [Launch](decisions-archive.md#launch) · [Corpus Builder](decisions-archive.md#corpus-builder) · [v1 Feature Scope (Phase 0.6)](decisions-archive.md#v1-feature-scope-phase-06) · [Energy Contour Widget](decisions-archive.md#energy-contour-widget) · [EDM as Origin — Product Claim Reframe](decisions-archive.md#edm-as-origin--product-claim-reframe) · [Tech Stack](decisions-archive.md#tech-stack) · [v1 Scope](decisions-archive.md#v1-scope) · [Widget Contract (Phase 0.2)](decisions-archive.md#widget-contract-phase-02) · [Correctness Pass (post-Phase 2 polish)](decisions-archive.md#correctness-pass-post-phase-2-polish) · [Improvement Backlog Batch 1 (2026-07-03)](decisions-archive.md#improvement-backlog-batch-1-2026-07-03) · [Improvement Backlog Batch 2 (2026-07-03)](decisions-archive.md#improvement-backlog-batch-2-2026-07-03) · [Render / Edit Split (2026-09-27)](decisions-archive.md#render--edit-split-2026-09-27) · [Large-Analysis Performance (2026-09-27)](decisions-archive.md#large-analysis-performance-2026-09-27) · [Safari and Firefox Read-Through (2026-09-27)](decisions-archive.md#safari-and-firefox-read-through-2026-09-27) · [Beta Launch Pass (2026-10-01)](decisions-archive.md#beta-launch-pass-2026-10-01) · [Releases and Open Tabs (2026-10-02)](decisions-archive.md#releases-and-open-tabs-2026-10-02) · [Faster Checks: Tests in Node, a Weekly Audit (2026-10-05)](decisions-archive.md#faster-checks-tests-in-node-a-weekly-audit-2026-10-05) · [Development Tools Upgraded (2026-10-07)](decisions-archive.md#development-tools-upgraded-2026-10-07) · [No Corpus Builder: Strata Stays a One-File Tool (2026-10-16)](decisions-archive.md#no-corpus-builder-strata-stays-a-one-file-tool-2026-10-16) · [React's Newer Checks On (2026-10-16)](decisions-archive.md#reacts-newer-checks-on-2026-10-16) · [The Corpus Builder Is Planned for Version 2 (2026-10-31)](decisions-archive.md#the-corpus-builder-is-planned-for-version-2-2026-10-31) · [Lint Tools Use a Patched minimatch (2026-11-07)](#lint-tools-use-a-patched-minimatch-2026-11-07) · [Code Health Pass (2026-11-29)](#code-health-pass-2026-11-29) · [Feedback Without an Account (2026-11-29)](#feedback-without-an-account-2026-11-29) · [Release Hygiene (2026-11-29)](#release-hygiene-2026-11-29) · [Streams Is a Preview (2026-12-01)](#streams-is-a-preview-2026-12-01) · [Fixes From a First Analysis (2026-12-01)](#fixes-from-a-first-analysis-2026-12-01)
 
 ---
 
@@ -3161,3 +3168,81 @@ had been missed when the popovers were fixed.
 
 `ContextMenuContent` in src/components/ui/context-menu.tsx takes
 `PLAY_BAR_CLEARANCE` from src/components/ui/clearance.ts, as popover.tsx does; `e2e/streams.e2e.ts`.
+
+---
+
+## Streams Is a Preview (2026-12-01)
+
+*From the maintainer (2026-11-29): Segments and Tempo are the release;
+Streams ships in the app, marked as a preview.*
+
+**Decision.** In the editor, the Streams block's name carries a small
+**Preview** tag, and so does Streams in Add widget. Hovering it says that
+Streams may still change, and that files made with it will keep opening,
+upgraded if they need to be. Help's Streams step opens with the same line.
+The reading view and embeds show no tag: a reader isn't choosing whether to
+build on the widget, and the tag would only crowd the figure.
+
+**Why.** Analysts will make analyses of their own while Streams is still
+settling. The tag sets the expectation that the block's look and gestures
+can change, while the promise that matters, that their files keep opening,
+is already kept by the format's migrations and the sample files in
+`src/test/compat/`.
+
+`PreviewTag` (src/components/PreviewTag.tsx), StreamsBlock, WidgetStrip,
+HelpDialog.
+
+---
+
+## Fixes From a First Analysis (2026-12-01)
+
+*From a walk-through of a first analysis as a new analyst would make it
+(new analysis from an audio file, tempo, sections, phrases, names and types,
+commentary, saving, reopening, sharing). The maintainer marked each rough
+edge Fix now, Later or Leave; these are the Fix now ones. Left as it is: the
+type picker's "+ A" for a new form letter.*
+
+**Decision.**
+
+- **Zoom has its own row under the ruler.** It sat over the ruler's right
+  end ("UI Pass After Streams"), which hid the last 10–15 seconds' labels
+  and turned a click there into a zoom instead of a seek. The ruler stays
+  exactly as wide as the blocks.
+- **The bar range ignores a graze.** The Inspector's "bars 1–16" now leaves
+  out a bar the span enters by less than an eighth of a bar (half a beat in
+  4/4), or leaves that close to its end, so it agrees with the length
+  ("15 bars") for a hand-tapped boundary. `barRange` in lib/beatGrid.ts.
+- **The first grid turns snapping on.** Snapping stays off until there is a
+  grid. The first grid laid in a browser that holds no snap choice turns it
+  to Beat, so B lands on the grid just laid; the choice is then remembered
+  like any other, and turning it off sticks. A grid that comes with a file
+  someone opens doesn't count. `snapOnFirstGrid` in the UI store, called
+  from store/snap.ts.
+- **A label that names a type offers it.** On a span with no type, a label
+  that is exactly a type's label or full name ("Intro", any case) shows
+  **Set type: Intro · General** under the Label field. One click sets the
+  type and leaves the label as written; nothing happens without it. With the
+  same word in several libraries, the layer's own library wins.
+  `typeMatchingLabel` in lib/vocabulary.ts. "A Span's Label Follows Its
+  Type" covers the other direction and is unchanged.
+- **Quick setup for a later layer.** While the active layer is empty and
+  some other layer has spans, the open area offers **Quick setup by tempo:
+  Phrases**, the same card as before.
+- **Quick pick floats clear of the blocks' top bars**, above the widget
+  strip and every block (elements marked `data-diagram-top`), or below the
+  selected layer when there is no room above.
+- **Add layer has no Widget type field**: inside the Segments block it
+  could only ever be Segments.
+- **Help and Share name Save as.** Help's Keep step had said "save" where
+  the File menu said Download or Save.
+- **Share says what a first share misses**, when it applies: save first,
+  so the online file has the latest changes; and readers need their own
+  copy of an audio file, which stays on the analyst's computer. The example
+  address uses this analysis's file name.
+- **A missing audio file says so above the diagram**, with its own Locate,
+  besides the play bar's (store/locateAudio.ts).
+- **The start screen has no play bar**: with nothing loaded it showed a
+  greyed play button, clock and Metronome. It stays mounted, hidden.
+
+**Why.** Each one cost a newcomer a wrong click or a moment's doubt in the
+first ten minutes, and none changes the file format.

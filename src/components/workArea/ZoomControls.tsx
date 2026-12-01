@@ -1,7 +1,6 @@
 /**
  * The timeline zoom controls: − / 100% / + / Fit, and the playhead button.
- * They sit at the right of the Segments top bar, or in the widget strip when
- * Segments is hidden.
+ * They sit in their own row under the shared ruler, clear of its labels.
  * Split out of ../WorkArea.tsx, which assembles the block.
  */
 import { Navigation } from 'lucide-react'

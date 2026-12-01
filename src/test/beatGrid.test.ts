@@ -10,9 +10,11 @@ import {
   sortedSegments,
   fitTaps,
   extendBack,
+  barRange,
 } from '@/lib/beatGrid'
 import { useDocumentStore } from '@/store/documentStore'
 import { useUIStore } from '@/store/uiStore'
+import '@/store/snap'
 import { makeDoc, makeLayer, makeSpan } from './fixtures'
 
 // 120 BPM in 4/4: a beat is 0.5 s, a bar 2 s.
@@ -136,6 +138,19 @@ describe('the snap preference', () => {
     useUIStore.getState().setSnapMode('off')
     expect(localStorage.getItem('strata:snapMode')).toBe('off')
   })
+
+  it('turns to Beat with the first grid laid, unless a choice is already held', () => {
+    localStorage.removeItem('strata:snapMode')
+    useUIStore.setState({ snapMode: 'off' })
+    useDocumentStore.getState().loadDocument({ ...makeDoc([]), duration: 200 })
+    useDocumentStore.getState().startGridAt(0)
+    expect(useUIStore.getState().snapMode).toBe('beat')
+
+    useUIStore.getState().setSnapMode('off')
+    useDocumentStore.getState().loadDocument({ ...makeDoc([]), duration: 200 })
+    useDocumentStore.getState().startGridAt(0)
+    expect(useUIStore.getState().snapMode).toBe('off')
+  })
 })
 
 describe('fitTaps', () => {
@@ -167,5 +182,24 @@ describe('barAt', () => {
     expect(barAt(segs, 3.9, 100)).toBe(2)
     expect(barAt(segs, 30, 100)).toBeNull()
     expect(barAt(segs, 40, 100)).toBe(11)
+  })
+})
+
+describe('barRange', () => {
+  const segs = [seg('g', 0)]
+  it('leaves out a bar the span only grazes', () => {
+    // 0:00–0:30.048 at 120 BPM: 15 bars, ending 48 ms into bar 16.
+    expect(barRange(segs, 0, 30.048, 120)).toEqual({ first: 1, last: 15 })
+    // Starting 30 ms before bar 9 doesn't count bar 8.
+    expect(barRange(segs, 15.97, 32.2, 120)).toEqual({ first: 9, last: 16 })
+  })
+  it('counts a bar the span really enters', () => {
+    expect(barRange(segs, 0, 31, 120)).toEqual({ first: 1, last: 16 })
+  })
+  it('keeps a span shorter than the tolerance in its own bar', () => {
+    expect(barRange(segs, 2.01, 2.05, 120)).toEqual({ first: 2, last: 2 })
+  })
+  it('is null outside the grid', () => {
+    expect(barRange([seg('g', 10)], 0, 5, 120)).toBeNull()
   })
 })
