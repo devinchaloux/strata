@@ -69,7 +69,7 @@ export function ShareDialog() {
             an audio file never travels with the analysis. */}
         {(dirty || doc.source.type === 'local') && (
           <ul className="list-disc space-y-1 pl-4 text-xs text-muted-foreground">
-            {dirty && <li>Download it first (File › Download), then put that file online: the link shows the file as it is there.</li>}
+            {dirty && <li>Save it first (File › Save as…), then put that file online: the link shows the file as it is there.</li>}
             {doc.source.type === 'local' && (
               <li>Readers will need their own copy of {doc.source.filename ?? 'the audio file'} to play along: it stays on your computer.</li>
             )}
