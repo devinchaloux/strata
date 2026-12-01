@@ -29,6 +29,7 @@ import { useTimeline } from '@/hooks/useTimeline'
 import { computeFitZoom } from '@/lib/timeline'
 import { TimelineAxis } from './TimelineAxis'
 import { SegmentLayers } from './SegmentLayers'
+import { locateAudio } from '@/store/locateAudio'
 import { QuickSetup } from './QuickSetup'
 import { VIDEO_MINI_WIDTH } from './PlayerDock'
 import { CommentaryPanel } from '@/widgets/written-analysis/CommentaryPanel'
@@ -62,6 +63,7 @@ export function WorkArea() {
   // bar while the ruler (TimelineAxis) renders below. One shared instance.
   const timeline = useTimeline()
   const reading = useUIStore((s) => s.readingView)
+  const audioFile = useUIStore((s) => s.audioFile)
   const videoMini = useUIStore((s) => s.videoMini)
   const activeLayerId = useUIStore((s) => s.activeLayerId)
   const showDiagram = useUIStore((s) => !s.readingView || s.readingShow.diagram)
@@ -142,6 +144,9 @@ export function WorkArea() {
   // A linked analysis with no spans yet gets the quick setup (QuickSetup.tsx),
   // and so does an empty layer while it's the one being worked on, such as a
   // phrase layer just added (docs/decisions.md, "Fixes From a First Analysis").
+  // A file made from an audio file opens without it: say so where the eye is
+  // (docs/decisions.md, "Fixes From a First Analysis").
+  const missingAudio = !reading && doc.source.type === 'local' && !!doc.source.filename && !audioFile
   const linked = !!doc.source.url || (doc.source.type === 'local' && !!doc.source.filename)
   const activeEmpty = doc.layers.find((l) => l.id === activeLayerId && l.type === 'segmentation' && segmentSpans(l).length === 0) ?? null
   const quickLayer = reading || !linked
@@ -168,6 +173,20 @@ export function WorkArea() {
         {/* The written-analysis widget reads here: the commentary for what's
             playing (see widgets/written-analysis/CommentaryPanel). Before
             any span exists, its hint is joined by the quick setup. */}
+        {missingAudio && (
+          <div className="pointer-events-none absolute inset-x-0 bottom-2 flex justify-center">
+            <p role="status" className="pointer-events-auto flex items-center gap-2 rounded-md border border-border bg-card px-3 py-1.5 text-xs text-muted-foreground shadow-sm">
+              Pick {doc.source.filename} again to play along: the audio stays on your computer, not in the file.
+              <button
+                type="button"
+                onClick={() => void locateAudio()}
+                className="shrink-0 rounded border border-border px-2 py-0.5 font-medium text-foreground hover:bg-accent"
+              >
+                Locate it
+              </button>
+            </p>
+          </div>
+        )}
         {quickLayer ? (
           <div className="flex flex-col items-center">
             <CommentaryPanel />

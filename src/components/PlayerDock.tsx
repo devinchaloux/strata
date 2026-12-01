@@ -8,7 +8,7 @@ import { useAudioPlayer } from '@/hooks/useAudioPlayer'
 import { PlaybackSettingsMenu } from '@/components/PlaybackSettingsMenu'
 import { formatRate, stepRate } from '@/lib/playbackRate'
 import { extractVideoId, formatClock, isInputFocused } from '@/lib/youtube'
-import { pickAudioFile } from '@/lib/fileIO'
+import { locateAudio } from '@/store/locateAudio'
 import { setPlayerElement } from '@/lib/playerClearance'
 import { snapToActiveGrid } from '@/store/snap'
 import { handleStreamsKey } from '@/widgets/streams/keys'
@@ -525,17 +525,8 @@ export function PlayerDock() {
   }, [])
 
   // "Locate" flow: a local-source document was opened but the browser can't
-  // reopen the file by name — the analyst re-picks it.
-  async function handleLocate() {
-    const file = await pickAudioFile()
-    if (!file || !doc) return
-    setAudioFile(file)
-    // The analyst explicitly chose this file; if its name differs from the
-    // stored reference, the stored reference follows it.
-    if (doc.source.filename !== file.name) {
-      updateMeta({ source: { ...doc.source, filename: file.name } })
-    }
-  }
+  // reopen the file by name — the analyst re-picks it (store/locateAudio.ts).
+  const handleLocate = () => void locateAudio()
 
   return (
     <>
