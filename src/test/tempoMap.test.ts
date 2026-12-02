@@ -4,7 +4,7 @@
  * fitted as one continuous tempo line.
  */
 import { describe, it, expect } from 'vitest'
-import { detectTempoMap, fitTempoMap, mapText, rampsPlan, rateText, type MapPiece } from '@/lib/tempoMap'
+import { detectTempoMap, fitTempoMap, mapText, rampsPlan, rateText, typedBarSeconds, type MapPiece } from '@/lib/tempoMap'
 
 function rng(seed: number) {
   let s = seed >>> 0
@@ -168,5 +168,40 @@ describe('snapCorners', () => {
       { from: 6, to: 12, kind: 'steady' },
     ]
     expect(snapCorners(pieces, [0, 4, 12]).map((p) => [p.from, p.to])).toEqual([[0, 5], [5, 6], [6, 12]])
+  })
+})
+
+describe('a typed steady tempo', () => {
+  // A steady stretch tapped a hair slow, between two ramps.
+  const bpms = [...pct(90, 126, 12), ...Array(40).fill(125.99), ...bpm(126, 100, 12)]
+  const times = marked(bpms, 0.015, 7)
+  const pieces: MapPiece[] = [
+    { from: 0, to: 12, kind: 'ramp' },
+    { from: 12, to: 52, kind: 'steady' },
+    { from: 52, to: 64, kind: 'ramp' },
+  ]
+
+  it('holds the steady stretch at exactly the typed tempo, and the ramps meet it', () => {
+    const typed = pieces.map((p) => (p.kind === 'steady' ? { ...p, barSeconds: typedBarSeconds('126', 4)! } : p))
+    const { segments } = fitTempoMap(times, typed)
+    expect(segments[1].startBpm).toBeCloseTo(126, 3)
+    expect(segments[1].endBpm).toBeCloseTo(126, 3)
+    // The ramps' last and first bars sit half a bar from the corner, so near it, not on it.
+    expect(Math.abs(segments[0].endBpm - 126)).toBeLessThan(3)
+    expect(Math.abs(segments[2].startBpm - 126)).toBeLessThan(3)
+    expect(mapText(segments[1])).toBe('126 BPM')
+  })
+
+  it('goes back to the fitted tempo without one', () => {
+    const { segments } = fitTempoMap(times, pieces)
+    expect(mapText(segments[1])).toMatch(/^\d+\.\d\d BPM$/)
+  })
+
+  it('reads a typed tempo, with or without "BPM", in a usable range only', () => {
+    expect(typedBarSeconds('126', 4)).toBeCloseTo(240 / 126, 9)
+    expect(typedBarSeconds(' 120 bpm ', 3)).toBeCloseTo(1.5, 9)
+    expect(typedBarSeconds('', 4)).toBeNull()
+    expect(typedBarSeconds('fast', 4)).toBeNull()
+    expect(typedBarSeconds('5', 4)).toBeNull()
   })
 })

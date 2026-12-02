@@ -144,7 +144,7 @@ Two different acts, sharing one smoother:
 | Use | Cleaning up hand-marked bars | Showing the shape of a tempo without losing the marks |
 | Undo | One step | A display setting |
 
-For a tempo made in a DAW, Normalize's **Steady between ramps** fits the bars to their tempo map (§3, Tempo map). It is offered only when the bars have that shape.
+For a tempo made in a DAW, Normalize's **Steady between ramps** fits the bars to their tempo map (§3, Tempo map). It is offered only when the bars have that shape. In its tempo map, a steady stretch's tempo can be clicked and typed (126 where the marks fit 125.99): the fit holds it exactly, the ramps either side meet it, and the line is marked **yours**, with **fitted** to go back (docs/decisions.md, "Four Default Calls").
 
 An analyst who wants to show micro-timing keeps the bars as marked and turns
 on the smoothed and deviation views.

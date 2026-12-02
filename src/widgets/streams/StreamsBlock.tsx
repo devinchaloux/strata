@@ -45,6 +45,7 @@ import {
   setStreamsBlock,
   setStreamType,
   stepName,
+  stepsNamed,
   streamColor,
   streamGroups,
   streamTerm,
@@ -332,7 +333,7 @@ function PaintControls({ doc }: { doc: StrataDocument }) {
               className="h-5 rounded border px-1.5 text-[11px]"
               style={toolBox(on)}
             >
-              {steps <= 3 ? stepName('prominence', i, steps) : i + 1}
+              {steps <= 3 || stepsNamed('prominence', steps) ? stepName('prominence', i, steps) : i + 1}
             </button>
           )
         })}

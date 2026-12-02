@@ -307,14 +307,15 @@ mark Segments uses. Its menu offers:
 
 ### 5.4 Prominence and ramps
 
-**Prominence** (working text, the maintainer's to confirm): how much a
-stream stands out, by its level and how much it draws the ear. **Depth** is
+**Prominence** (settled 2026-12-02): how much a stream stands out, by its
+level and how much it draws the ear. **Depth** is
 set aside for now (§4).
 
 **Prominence belongs to a section.** It is set with the number keys (1, 2,
 3), the Inspector's named steps, the right-click menu, or by painting (§5.10).
-Its steps are named everywhere they show: Background, Middle, Foreground.
-With 5 or a custom count, the buttons are numbered, 1 the lowest. Painting a
+Its steps are named everywhere they show: Background, Middle, Foreground;
+with 5, Background, Low, Middle, High, Foreground. With a custom count, the
+buttons are numbered, 1 the lowest. Painting a
 step over part of a section cuts it there; neighbours that end up the same in
 everything (level, way of playing, role, no words on the later one) join
 into one, so a stretch at one level is one section.
@@ -456,10 +457,6 @@ code (AGPL v3) is used.
 - **Commentary on a stream** (§5.9): the maintainer doesn't want a stream's
   commentary to be pieces pasted together, one per section, as it is for
   Segments' spans. How it should fold in is to be designed.
-- **What prominence means** (§5.4): the working text is the maintainer's to
-  confirm or reword.
-- **Names for 5 steps** (§5.4): with 3 steps the names are Background,
-  Middle, Foreground; 5 shows numbers until it has names of its own.
 - **What depth should stand for**, before it comes back (§4).
 - **Group colours:** each group is one family; whether analysts need a
   custom colour per stream as well.
@@ -468,4 +465,6 @@ Settled 2026-11-29: depth is heard distance (wet and dry); prominence takes
 the same 3, 5 or custom steps as depth; the guides come from a layer the
 analyst picks, starting near phrase length. Settled 2026-11-30: a stream is
 made of sections; a section has a way of playing and a role, in two fields;
-the three lists of names; a ramp starts where the analyst picks.
+the three lists of names; a ramp starts where the analyst picks. Settled
+2026-12-02: what prominence means (§5.4), and names for 5 steps (docs/decisions.md,
+"Four Default Calls").

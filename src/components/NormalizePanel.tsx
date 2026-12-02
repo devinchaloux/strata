@@ -28,7 +28,7 @@ import { useDocumentStore } from '@/store/documentStore'
 import { useUIStore } from '@/store/uiStore'
 import { autoLogLambda, findFlats, heldIndices, holdBoundaries, normalizePlan, planFrom, rampsOffered, runTimes, LOG_LAMBDA_MAX, LOG_LAMBDA_MIN, type NormalizeMode } from '@/lib/normalize'
 import { sharedLines } from '@/lib/linkedBoundaries'
-import { detectTempoMap, fitTempoMap, mapText, nearestAllowed, rateText, snapCorners, type MapPiece } from '@/lib/tempoMap'
+import { detectTempoMap, fitTempoMap, mapText, nearestAllowed, rateText, snapCorners, typedBarSeconds, type MapPiece } from '@/lib/tempoMap'
 import { beatsPerBarAt, TEMPO_MOVES_BPM } from '@/lib/tempoLane'
 import { segmentSpans } from '@/lib/layers'
 import type { Span } from '@/types/strata'
@@ -151,6 +151,9 @@ export function NormalizePanel({ spans, onClose }: { spans: Span[]; onClose: () 
   /** Switch a ramp's shape: the same percent each bar, or the same BPM. */
   const reshape = (i: number, shape: 'percent' | 'bpm') =>
     setMovedPieces(pieces.map((p, j) => (j === i ? { ...p, shape: shape === 'percent' ? 'bpm' : 'percent' } : p)))
+  /** Hold a steady stretch at a typed tempo (bar length in seconds), or, with null, go back to the fitted one. */
+  const setTempo = (i: number, barSeconds: number | null) =>
+    setMovedPieces(pieces.map((p, j) => (j !== i ? p : barSeconds === null ? { ...p, barSeconds: undefined } : { ...p, barSeconds })))
   const tooFar = mode === 'steady' && plan.maxMove > meanBar / 4
   const short = mode === 'smooth' && n < 3
 
@@ -298,7 +301,17 @@ export function NormalizePanel({ spans, onClose }: { spans: Span[]; onClose: () 
                   <li key={`${seg.from}-${seg.kind}`} className="flex flex-wrap items-center gap-x-2">
                     <span className="w-24 shrink-0">{seg.to - seg.from === 1 ? `Bar ${barName(seg.from)}` : `Bars ${barName(seg.from)}–${barName(seg.to - 1)}`}</span>
                     <span className="w-14 shrink-0">{seg.kind === 'ramp' ? 'ramp' : seg.kind === 'steady' ? 'steady' : ''}</span>
-                    <span className="min-w-28 font-medium text-foreground">{mapText(seg)}</span>
+                    {seg.kind === 'steady' ? (
+                      <SteadyTempo
+                        text={mapText(seg)}
+                        bpm={seg.startBpm}
+                        typed={!!seg.barSeconds}
+                        beats={beats}
+                        onSet={(sec) => setTempo(i, sec)}
+                      />
+                    ) : (
+                      <span className="min-w-28 font-medium text-foreground">{mapText(seg)}</span>
+                    )}
                     {seg.kind === 'ramp' && (
                       <button
                         type="button"
@@ -359,6 +372,60 @@ function Corner({ name, label, onStep }: { name: string; label: string; onStep: 
       <button type="button" className={step} onClick={() => onStep(1)} aria-label="A bar later">
         +
       </button>
+    </span>
+  )
+}
+
+/**
+ * A steady stretch's tempo in the map: click it to type one (Enter sets it, Esc
+ * leaves it). A typed tempo is marked "yours", with "fitted" to go back to the
+ * tempo fitted from the marks (docs/decisions.md, "Four Default Calls").
+ */
+function SteadyTempo({ text, bpm, typed, beats, onSet }: { text: string; bpm: number; typed: boolean; beats: number; onSet: (barSeconds: number | null) => void }) {
+  const [draft, setDraft] = useState<string | null>(null)
+  if (draft !== null) {
+    const commit = () => {
+      const sec = typedBarSeconds(draft, beats)
+      if (sec !== null) onSet(sec)
+      setDraft(null)
+    }
+    return (
+      <input
+        autoFocus
+        aria-label="Steady tempo (BPM)"
+        inputMode="decimal"
+        className="h-5 w-28 rounded border border-border bg-card px-1 text-[11.5px] tabular-nums text-foreground"
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        onFocus={(e) => e.currentTarget.select()}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          // Kept from the app's keys: Esc here leaves the field, not Normalize.
+          e.stopPropagation()
+          if (e.key === 'Enter') commit()
+          else if (e.key === 'Escape') setDraft(null)
+        }}
+      />
+    )
+  }
+  return (
+    <span className="flex min-w-28 items-center gap-1">
+      <button
+        type="button"
+        className="rounded font-medium text-foreground underline decoration-dotted underline-offset-2 hover:bg-accent"
+        title="Type this stretch's tempo. The fit holds it, and the ramps either side meet it."
+        onClick={() => setDraft(String(+bpm.toFixed(2)))}
+      >
+        {text}
+      </button>
+      {typed && (
+        <>
+          <span className="text-[11px]">yours</span>
+          <button type="button" className="rounded px-1 text-[11px] hover:bg-accent" title="Go back to the tempo fitted from your marks" onClick={() => onSet(null)}>
+            fitted
+          </button>
+        </>
+      )}
     </span>
   )
 }

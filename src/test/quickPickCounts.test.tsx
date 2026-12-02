@@ -2,7 +2,7 @@
 /**
  * Quick pick on the bar layer (components/QuickEntryBar.tsx): counts, not
  * section types (docs/decisions.md, "UI Review: the Layer Menu Folds, Quick
- * Pick Counts Bars").
+ * Pick Counts Bars"), shown only when asked ("Four Default Calls").
  */
 import { describe, it, expect, afterEach, beforeEach } from 'vitest'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
@@ -37,6 +37,7 @@ describe('Quick pick on the bar layer', () => {
   it('offers counts, "=1" and None, not types or a library', () => {
     show('bars')
     select('b3')
+    fireEvent.keyDown(window, { key: 'q' })
     const bar = screen.getByRole('toolbar', { name: 'Quick pick' })
     const names = [...bar.querySelectorAll('button')].map((b) => b.getAttribute('aria-label'))
     expect(names.slice(0, 10)).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '=1', 'None'])
@@ -56,6 +57,23 @@ describe('Quick pick on the bar layer', () => {
   it('offers types on any other layer', () => {
     show()
     select('b1')
+    fireEvent.keyDown(window, { key: 'q' })
     expect(screen.getByRole('combobox', { name: 'Library for this layer' })).toBeTruthy()
+  })
+
+  it('shows only when asked: Q or a number key, and a new selection puts it away', () => {
+    show('bars')
+    const bar = () => screen.queryByRole('toolbar', { name: 'Quick pick' })
+    select('b1')
+    expect(bar()).toBeNull()
+    fireEvent.keyDown(window, { key: 'q' })
+    expect(bar()).not.toBeNull()
+    fireEvent.keyDown(window, { key: 'q' })
+    expect(bar()).toBeNull()
+    fireEvent.keyDown(window, { key: '2' })
+    expect(counts()).toEqual(['1', '2', '3', '4'])
+    expect(bar()).not.toBeNull()
+    select('b2')
+    expect(bar()).toBeNull()
   })
 })

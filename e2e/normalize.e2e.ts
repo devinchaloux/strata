@@ -45,6 +45,35 @@ test('the tempo map reads in BPM, and a corner drags on the diagram', async ({ p
   await expect(page.getByRole('button', { name: 'Back to proposed' })).toBeVisible()
 })
 
+test('a steady stretch takes a typed tempo, marked as yours, with a way back', async ({ page }) => {
+  // The demo, with a bar layer: 24 bars steady at 120 BPM, then 16 ramping up to 140.
+  const doc = JSON.parse(readFileSync('public/demos/alive.strata', 'utf8'))
+  const times = [0]
+  for (let k = 0; k < 40; k++) times.push(times[k] + 240 / (k < 24 ? 120 : 120 + ((k - 23) * 20) / 16))
+  const spans = times.slice(1).map((t, k) => ({ id: `bar${k}`, startTime: times[k], endTime: t, label: String(k + 1) }))
+  doc.layers = [{ ...doc.layers[0], id: 'bars', label: 'Bars', role: 'bars', displayOrder: 0, data: { spans } }]
+  const url = `${E2E_ORIGIN}/e2e/ramp-typed.strata`
+  await page.route(url, (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify(doc) }))
+  await page.goto(`/?src=${encodeURIComponent(url)}`)
+  await page.getByRole('button', { name: 'Edit a copy' }).click()
+  await page.locator('button[title="Number, count, elide, and normalize bars."]').click()
+  await page.getByText('Normalize…', { exact: true }).click()
+  await page.getByRole('button', { name: /Show the tempo map/ }).click()
+  const map = page.getByLabel('Tempo map')
+  await map.getByRole('button', { name: '120.00 BPM' }).click()
+  await page.getByRole('textbox', { name: 'Steady tempo (BPM)' }).fill('121')
+  await page.keyboard.press('Enter')
+  await expect(map.getByRole('button', { name: '121 BPM' })).toBeVisible()
+  await expect(map).toContainText('yours')
+  // Esc in the field leaves the field, not Normalize.
+  await map.getByRole('button', { name: '121 BPM' }).click()
+  await page.keyboard.press('Escape')
+  await expect(map).toBeVisible()
+  await map.getByRole('button', { name: 'fitted' }).click()
+  await expect(map.getByRole('button', { name: '120.00 BPM' })).toBeVisible()
+  await expect(map).not.toContainText('yours')
+})
+
 test('Corners on Phrases lines puts every movable corner on a phrase line', async ({ page }) => {
   const doc = JSON.parse(readFileSync('public/demos/alive.strata', 'utf8'))
   const times = [0]

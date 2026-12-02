@@ -17,7 +17,7 @@ import { PatternPicker } from '@/components/PatternPicker'
 import { analysisLayers } from '@/lib/layers'
 import { slugsInUse } from '@/lib/slug'
 import { formatClock } from '@/lib/youtube'
-import { blockSteps, findStreamSpan, fromStep, labelStreamSpan, moments, moveSharedEdge, moveStreamEnd, nearMoment, setStreamsBlock, stepName, toStep, touchingSpan, updateStreamSpan } from '@/lib/streams'
+import { blockSteps, findStreamSpan, fromStep, labelStreamSpan, moments, moveSharedEdge, moveStreamEnd, nearMoment, setStreamsBlock, stepName, stepsNamed, toStep, touchingSpan, updateStreamSpan } from '@/lib/streams'
 import { findStreamTerm, withOwnTerm, type StreamVocabKind } from '@/lib/streamVocab'
 import { rampStart, sectionLevel, setLevels, updateSections, withRamp } from '@/lib/streamSections'
 import { guideLines, streamEnds } from '@/lib/streamPaint'
@@ -60,21 +60,22 @@ export function StreamSpanPanel({ spanIds }: { spanIds: string[] }) {
       {/* Prominence: the steps by name, as the tool row and the right-click menu name them. */}
       <div className="flex flex-col gap-1">
         <span className="text-[12px] font-medium text-muted-foreground">Prominence{level === MIXED ? ` · ${MIXED}` : ''}</span>
-        <div className="flex gap-1" role="group" aria-label="Prominence">
+        {/* Five names don't fit one row of the Inspector, so the steps wrap rather than cut a name short. */}
+        <div className="flex flex-wrap gap-1" role="group" aria-label="Prominence">
           {Array.from({ length: steps }, (_, i) => (
             <button
               key={i}
               type="button"
               aria-pressed={level === i}
               title={`${stepName('prominence', i, steps)} (${i + 1})`}
-              className={`min-w-0 flex-1 truncate rounded border px-1 py-0.5 text-[11px] ${level === i ? 'border-foreground bg-accent font-medium' : 'border-border hover:bg-accent'}`}
+              className={`flex-auto whitespace-nowrap rounded border px-1.5 py-0.5 text-[11px] ${level === i ? 'border-foreground bg-accent font-medium' : 'border-border hover:bg-accent'}`}
               onClick={() => applyStreams((d) => setLevels(d, spanIds, fromStep(i, steps)))}
             >
-              {steps <= 3 ? stepName('prominence', i, steps) : i + 1}
+              {steps <= 3 || stepsNamed('prominence', steps) ? stepName('prominence', i, steps) : i + 1}
             </button>
           ))}
         </div>
-        {steps > 3 && (
+        {steps > 3 && !stepsNamed('prominence', steps) && (
           <span className="text-[11px] text-muted-foreground">
             1 is {stepName('prominence', 0, 3)}, {steps} is {stepName('prominence', 2, 3)}
           </span>

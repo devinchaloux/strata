@@ -6,7 +6,8 @@
  *
  * A map is a list of pieces covering the run, each a stretch of bars:
  * - steady: one tempo, the straight line that best fits all the stretch's marks
- *   (findFlats in lib/normalize.ts finds them);
+ *   (findFlats in lib/normalize.ts finds them), or a tempo the analyst typed,
+ *   which the fit holds exactly (docs/decisions.md, "Four Default Calls");
  * - ramp: the tempo changing evenly from one end to the other, in one of two
  *   shapes, whichever fits the marks better: by the same percentage each bar
  *   (`percent`; tempo × r each bar), or by the same number of BPM each bar
@@ -29,6 +30,11 @@ export interface MapPiece {
   kind: 'steady' | 'ramp' | 'asMarked'
   /** A ramp's shape; absent = whichever fits better. */
   shape?: RampShape
+  /**
+   * A steady piece's tempo as typed, as the length of one bar in seconds (so
+   * it holds whatever the meter); absent = fitted from the marks.
+   */
+  barSeconds?: number
 }
 
 export interface MapSegment extends MapPiece {
@@ -50,6 +56,10 @@ export const RAMP_MIN_BARS = 3
 export const CORNER_COST = 40
 
 const square = (xs: number[]) => xs.reduce((s, v) => s + v * v, 0)
+
+/** How hard the fit holds a steady piece to the line through its marks, and to a typed tempo (per unit of log tempo). */
+const FITTED_WEIGHT = 1e4
+const TYPED_WEIGHT = 1e7
 
 // ---------------------------------------------------------------------------
 // The continuous fit
@@ -113,11 +123,15 @@ function fitContinuous(times: number[], pieces: MapPiece[], shapes?: Array<RampS
   // A steady piece keeps the tempo of the line through its own marks: they are
   // the best evidence for it, and the ramps, which can't follow the marks
   // exactly, would otherwise pull it a little their way.
-  const held = new Map<number, number>()
+  // A typed tempo is held far harder, so the fit keeps it exactly and the
+  // ramps on either side meet it.
+  const held = new Map<number, { v: number; weight: number }>()
   pieces.forEach((p, i) => {
-    if (p.kind !== 'steady' || p.to - p.from < 2) return
+    if (p.kind !== 'steady') return
+    if (p.barSeconds && p.barSeconds > 0) return void held.set(knotOf[i], { v: Math.log(1 / p.barSeconds), weight: TYPED_WEIGHT })
+    if (p.to - p.from < 2) return
     const [, perBar] = lineFit(times, p.from, p.to)
-    if (perBar > 0) held.set(knotOf[i], Math.log(1 / perBar))
+    if (perBar > 0) held.set(knotOf[i], { v: Math.log(1 / perBar), weight: FITTED_WEIGHT })
   })
   // The last parameter is the line's start time, as an offset from the first mark.
   const x0 = new Array<number>(params + 1).fill(0)
@@ -125,13 +139,13 @@ function fitContinuous(times: number[], pieces: MapPiece[], shapes?: Array<RampS
     x0[knotOf[i]] = Math.log(localTempo(p.from))
     x0[knotOf[i + 1]] = Math.log(localTempo(p.to))
   })
-  held.forEach((v, q) => (x0[q] = v))
+  held.forEach(({ v }, q) => (x0[q] = v))
   const residuals = (x: number[], sh: RampShape[]) => {
     const T = knotOf.map((q) => Math.exp(x[q]))
     const lens = barLengths(pieces, sh, T)
     let t = times[0] + x[params]
     const r: number[] = [t - times[0]]
-    held.forEach((v, q) => r.push((x[q] - v) * 1e4))
+    held.forEach(({ v, weight }, q) => r.push((x[q] - v) * weight))
     for (let k = 1; k <= n; k++) {
       t += lens[k - 1]
       r.push(t - times[k])
@@ -411,10 +425,19 @@ export function rampsPlan(times: number[], pieces: MapPiece[]): NormalizePlan {
  * BPM"), or "as marked".
  */
 export function mapText(s: MapSegment): string {
+  // A typed tempo reads as typed: "126 BPM", not "126.00 BPM".
+  if (s.kind === 'steady' && s.barSeconds) return `${+s.startBpm.toFixed(2)} BPM`
   if (s.kind === 'steady') return `${s.startBpm.toFixed(2)} BPM`
   if (s.kind === 'asMarked') return 'as marked'
   const bpm = (v: number) => (Math.abs(s.endBpm - s.startBpm) < 2 ? v.toFixed(1) : Math.round(v).toString())
   return `${bpm(s.startBpm)} → ${bpm(s.endBpm)} BPM`
+}
+
+/** A typed tempo as the bar length a steady piece holds, or null when it isn't a usable tempo (20–400 BPM). */
+export function typedBarSeconds(text: string, beatsPerBar: number): number | null {
+  const bpm = Number(text.trim().replace(/\s*bpm$/i, ''))
+  if (!Number.isFinite(bpm) || bpm < 20 || bpm > 400) return null
+  return (60 * beatsPerBar) / bpm
 }
 
 /** A ramp's rate per bar, for the shape menu: "+3.9%/bar", "−2.9 BPM/bar". */
