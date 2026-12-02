@@ -66,10 +66,23 @@ export function fromStep(i: number, steps: number): number {
   return Math.max(0, Math.min(steps - 1, i)) / (steps - 1)
 }
 
-/** What a step is called, where the count has names. */
+/** Names for the step counts that have them: 3 and 5 (decisions.md, five-step names). */
+const STEP_NAMES: Record<'prominence' | 'depth', Partial<Record<number, readonly string[]>>> = {
+  prominence: {
+    3: ['Background', 'Middle', 'Foreground'],
+    5: ['Background', 'Low', 'Middle', 'High', 'Foreground'],
+  },
+  depth: { 3: ['Back', 'Middle', 'Front'] },
+}
+
+/** Whether a step count has names, so controls can show them instead of numbers. */
+export function stepsNamed(kind: 'prominence' | 'depth', steps: number): boolean {
+  return STEP_NAMES[kind][steps] !== undefined
+}
+
+/** What a step is called: its name where the count has names, else its number. */
 export function stepName(kind: 'prominence' | 'depth', i: number, steps: number): string {
-  if (steps === 3) return kind === 'prominence' ? ['Background', 'Middle', 'Foreground'][i] : ['Back', 'Middle', 'Front'][i]
-  return `${i + 1} of ${steps}`
+  return STEP_NAMES[kind][steps]?.[i] ?? `${i + 1} of ${steps}`
 }
 
 /** The steps a document's Streams block works in. */

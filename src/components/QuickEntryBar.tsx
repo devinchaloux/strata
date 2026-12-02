@@ -26,6 +26,11 @@
  * following a new type as in the Inspector (store/typeActions.ts).
  * docs/decisions.md, "Quick Entry".
  *
+ * It appears only when asked: selecting spans shows nothing, and Q or a
+ * number key brings it up for that selection (a number key still applies its
+ * option too). A new selection, or leaving Segments, puts it away again; the menu's choice of
+ * types, shapes or fills stays set (docs/decisions.md, "Four Default Calls").
+ *
  * Rendered into document.body so the diagram's clipping never cuts it off,
  * kept inside the window, and stops its clicks from reaching the diagram
  * (whose click clears the selection: React events bubble through portals).
@@ -123,6 +128,12 @@ export function QuickEntryBar({
   const requestFillPicker = useUIStore((s) => s.requestFillPicker)
   const openInspectorSection = useUIStore((s) => s.openInspectorSection)
   const barRef = useRef<HTMLDivElement>(null)
+  // The selection the bar was asked up for (Q or a number key); any other
+  // selection leaves it hidden.
+  const [summonedFor, setSummonedFor] = useState<string | null>(null)
+  const selectionKey = selected.join(' ')
+  // Leaving Segments puts it away: coming back, it waits to be asked again.
+  if (!segmentsActive && summonedFor !== null) setSummonedFor(null)
 
   // The selection, if it all sits in one visible layer.
   const target = useMemo(() => {
@@ -244,7 +255,12 @@ export function QuickEntryBar({
               key: 'family',
               label: `Every ${familyLabels(family)} (${family.length})`,
               title: `Select every ${familyLabels(family)} span in this layer, then pick a fill for them all`,
-              apply: () => useUIStore.getState().setSelection(family.map((s) => s.id), target.spans[0].id),
+              apply: () => {
+                // The bar stays up for the family it just selected.
+                const familyIds = family.map((s) => s.id)
+                useUIStore.getState().setSelection(familyIds, target.spans[0].id)
+                setSummonedFor(useUIStore.getState().selectedSpanIds.join(' '))
+              },
             },
           ]
         : []
@@ -266,25 +282,33 @@ export function QuickEntryBar({
 
   // Types show even with nothing to offer yet (a new file, no library chosen):
   // the bar is where the library is chosen, and More… opens every type.
-  const showing = !!target && (options.length > 0 || mode === 'type')
+  const available = !!target && (options.length > 0 || mode === 'type')
+  const showing = available && summonedFor === selectionKey
 
-  // 1–9 pick; "/" opens the full Type list. Only while the bar shows and no
-  // field has the keyboard.
+  // Q brings the bar up (and puts it away); 1–9 and "=" pick, bringing it up
+  // too; "/" opens the full list while it shows. Only while no field has the
+  // keyboard.
   useEffect(() => {
-    if (!showing) return
+    if (!available) return
     function onKeyDown(e: KeyboardEvent) {
       if (e.metaKey || e.ctrlKey || e.altKey || isInputFocused() || document.activeElement instanceof HTMLSelectElement) return
+      if ((e.key === 'q' || e.key === 'Q') && !e.shiftKey) {
+        e.preventDefault()
+        setSummonedFor(showing ? null : selectionKey)
+        return
+      }
       const picked = /^[1-9]$/.test(e.key) ? options.find((o) => o.hotkey === Number(e.key)) : e.key === '=' ? options.find((o) => o.hotkey === '=') : undefined
       if (picked) {
         e.preventDefault()
         picked.apply()
-      } else if (e.key === '/') {
+        setSummonedFor(useUIStore.getState().selectedSpanIds.join(' '))
+      } else if (e.key === '/' && showing) {
         e.preventDefault()
         more()
       }
     }
     return registerKeys(SEGMENTS_KEYS, onKeyDown)
-  }, [showing, options, more])
+  }, [available, showing, selectionKey, options, more])
 
   // Where the container sits on screen, and the bar's own width (to keep it
   // inside the window); refreshed on scroll and resize.

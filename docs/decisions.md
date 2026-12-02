@@ -61,6 +61,7 @@ aren't part of this repository.
 - [Streams works as Segments does where they do the same thing: click, Shift- and ⌘-click, double-click, ← → ↑ ↓, B and Shift+B, ⌘J, right-click, a shared edge dragging for both, and an Inspector that sets several sections at once.](#streams-are-made-of-sections-2026-11-30)
 - [Streams has three lists of names (what plays, ways of playing, roles), each with the file's own; terms are relabelled by id, never removed from files; a way of playing can carry a fill pattern.](#streams-are-made-of-sections-2026-11-30)
 - [Prominence steps are named (Background, Middle, Foreground) wherever they show; 1 2 3 set them; Shift-click in the section strip picks a stretch for the selected streams.](#streams-are-made-of-sections-2026-11-30)
+- [Five prominence steps are named too: Background, Low, Middle, High, Foreground. Prominence is how much a stream stands out, by its level and how much it draws the ear (settled).](#four-default-calls-2026-12-02)
 - [Streams' tool row is + Stream, the prominence steps, Split ▾, Group, a chip naming the tool in hand, and the Guides chip (which can choose none); each tool has its own pointer, and Esc puts it away.](#streams-are-made-of-sections-2026-11-30)
 - [The first pass is a grid: with guides, a click or drag in silence switches streams on cell by cell, down across rows too; a drag over a section switches it off; a click on a section selects it. Alt-click in the strip switches the selected streams on in every section of that kind. Without guides, a drag draws freely and a body drag moves the strand.](#streams-start-as-a-grid-2026-11-30)
 - [Right-click menus keep clear of the play bar, as popovers do, and scroll when the window is short.](#right-click-menus-keep-clear-of-the-play-bar-2026-11-30)
@@ -110,6 +111,7 @@ aren't part of this repository.
 - [Ctrl/⌘+C and V copy parts of spans onto others, one onto many or run onto run.](decisions-archive.md#copy-and-paste-several-spans-2026-10-24)
 - [Picking a type replaces a label only when the label came from a type.](decisions-archive.md#a-spans-label-follows-its-type-2026-10-01)
 - [Quick pick offers types, shapes and fills on number keys above the selection.](#quick-pick-types-on-typed-spans-timing-with-boundaries-commentary-links-2026-11-05)
+- [Quick pick shows only when asked: Q brings it up for the selection, a number key applies and brings it up, and a new selection or leaving Segments puts it away.](#four-default-calls-2026-12-02)
 - [On the bar layer, Quick pick's types are counts instead: 1–8, "=1" to elide one counted bar, None.](#ui-review-the-layer-menu-folds-quick-pick-counts-bars-2026-11-26)
 - [One fill can reach every span with the same label, or a whole letter family.](#the-tracks-end-shows-quick-pick-closes-filling-a-letter-family-2026-11-05)
 - [To end runs a span to the track's end.](decisions-archive.md#to-end-2026-10-24)
@@ -235,6 +237,7 @@ aren't part of this repository.
 - [Normalize offers Steady between ramps only when the bars have a steady stretch of 16 bars or more and, elsewhere, a tempo more than 4 BPM from it; its corners are proposals, moved a bar at a time.](#steady-between-ramps-2026-11-26)
 - [The tempo map reads in BPM only (a steady tempo, or a ramp's start → end), folded under a one-line summary; a corner moves by dragging it on the diagram or stepping its "ends at bar"; a ramp's curve is a setting on its line.](#normalize-reads-in-bpm-2026-11-30)
 - [The tempo map's corners can be kept to another layer's lines (Corners on: Phrases lines, say); it starts on any bar.](#tempo-map-corners-on-another-layer-2026-11-30)
+- [A steady stretch's tempo can be typed in Normalize's tempo map; the fit holds it exactly, the ramps meet it, and it is marked "yours" with a way back to the fitted tempo.](#four-default-calls-2026-12-02)
 - [Normalize, the Tempo widget and exported figures draw one tempo map: Corners on is one choice for the session, set from either.](#one-corner-choice-for-every-tempo-map-2026-11-30)
 - [R re-taps: the nearest boundary on the active layer moves to the average of its re-taps this session, the original mark set aside.](#re-tapping-boundaries-2026-11-26)
 - [A tempo map is steady stretches and ramps at an even rate, a percent or a number of BPM a bar, fitted as one continuous line; the tempo widget shows it, and Steady between ramps fits the bars to it.](#the-tempo-map-2026-11-26)
@@ -331,7 +334,7 @@ By area, in the order the entries were made:
 
 **The app shell, help and wording:** [Visual Design (Phase 0.7, 2026-06-20)](decisions-archive.md#visual-design-phase-07-2026-06-20) · [App Shell & Inspector (2026-06-27)](decisions-archive.md#app-shell--inspector-2026-06-27) · [Global Settings & Toolbar Cleanup (2026-06-30)](decisions-archive.md#global-settings--toolbar-cleanup-2026-06-30) · [Help and Beta Notice (2026-09-27)](decisions-archive.md#help-and-beta-notice-2026-09-27) · [Symbol Palette for Free-Text Fields (2026-09-27)](decisions-archive.md#symbol-palette-for-free-text-fields-2026-09-27) · [UI Copy Pass, Batch 3 (2026-09-27)](decisions-archive.md#ui-copy-pass-batch-3-2026-09-27) · [UI Review Fixes and Tighter Chrome (2026-09-27)](decisions-archive.md#ui-review-fixes-and-tighter-chrome-2026-09-27) · [The Span Inspector: a Header and Three Tabs (2026-10-01)](decisions-archive.md#the-span-inspector-a-header-and-three-tabs-2026-10-01) · [Inspector Tabs That Stand Out; Confidence Explained (2026-10-02)](decisions-archive.md#inspector-tabs-that-stand-out-confidence-explained-2026-10-02) · [How the App's Text Reads (2026-10-03)](decisions-archive.md#how-the-apps-text-reads-2026-10-03) · [Copy Pass, Second Round (2026-10-03)](decisions-archive.md#copy-pass-second-round-2026-10-03) · [A Shorter New Analysis Dialog; Darker Interface Greys (2026-10-24)](decisions-archive.md#a-shorter-new-analysis-dialog-darker-interface-greys-2026-10-24) · [People Do Things in Strata's Text (2026-11-05)](#people-do-things-in-stratas-text-2026-11-05) · [The Inspector as Sections; Zoom in the Reading View (2026-11-05)](#the-inspector-as-sections-zoom-in-the-reading-view-2026-11-05) · [Quick Pick Types on Typed Spans; Timing With Boundaries; Commentary Links (2026-11-05)](#quick-pick-types-on-typed-spans-timing-with-boundaries-commentary-links-2026-11-05) · [Public Docs for Analysts; American Spelling; "Live Performance" (2026-11-05)](#public-docs-for-analysts-american-spelling-live-performance-2026-11-05) · [Where Controls Live (2026-11-26)](#where-controls-live-2026-11-26) · [The Controls Rebuilt (2026-11-26)](#the-controls-rebuilt-2026-11-26) · [Menus Are Names (2026-11-26)](#menus-are-names-2026-11-26) · [The App Bar (2026-11-26)](#the-app-bar-2026-11-26) · [First-Run Text (2026-11-26)](#first-run-text-2026-11-26) · [Merge, Split and Delete Confirm With a Toast (2026-11-26)](#merge-split-and-delete-confirm-with-a-toast-2026-11-26) · [Showing and Hiding the Grid (2026-11-26)](#showing-and-hiding-the-grid-2026-11-26) · [The Bars Menu Waits for the Bar Layer (2026-11-26)](#the-bars-menu-waits-for-the-bar-layer-2026-11-26) · [Tempo Gets a Tool Row (2026-11-26)](#tempo-gets-a-tool-row-2026-11-26) · [UI Review: the Layer Menu Folds, Quick Pick Counts Bars (2026-11-26)](#ui-review-the-layer-menu-folds-quick-pick-counts-bars-2026-11-26) · [Help Is a Page (2026-11-26)](#help-is-a-page-2026-11-26) · [Menus Keep Still (2026-11-30)](#menus-keep-still-2026-11-30)
 
-**Architecture, scope and process:** [Architecture](decisions-archive.md#architecture) · [Widgets](decisions-archive.md#widgets) · [Architecture](decisions-archive.md#architecture-1) · [Launch](decisions-archive.md#launch) · [Corpus Builder](decisions-archive.md#corpus-builder) · [v1 Feature Scope (Phase 0.6)](decisions-archive.md#v1-feature-scope-phase-06) · [Energy Contour Widget](decisions-archive.md#energy-contour-widget) · [EDM as Origin — Product Claim Reframe](decisions-archive.md#edm-as-origin--product-claim-reframe) · [Tech Stack](decisions-archive.md#tech-stack) · [v1 Scope](decisions-archive.md#v1-scope) · [Widget Contract (Phase 0.2)](decisions-archive.md#widget-contract-phase-02) · [Correctness Pass (post-Phase 2 polish)](decisions-archive.md#correctness-pass-post-phase-2-polish) · [Improvement Backlog Batch 1 (2026-07-03)](decisions-archive.md#improvement-backlog-batch-1-2026-07-03) · [Improvement Backlog Batch 2 (2026-07-03)](decisions-archive.md#improvement-backlog-batch-2-2026-07-03) · [Render / Edit Split (2026-09-27)](decisions-archive.md#render--edit-split-2026-09-27) · [Large-Analysis Performance (2026-09-27)](decisions-archive.md#large-analysis-performance-2026-09-27) · [Safari and Firefox Read-Through (2026-09-27)](decisions-archive.md#safari-and-firefox-read-through-2026-09-27) · [Beta Launch Pass (2026-10-01)](decisions-archive.md#beta-launch-pass-2026-10-01) · [Releases and Open Tabs (2026-10-02)](decisions-archive.md#releases-and-open-tabs-2026-10-02) · [Faster Checks: Tests in Node, a Weekly Audit (2026-10-05)](decisions-archive.md#faster-checks-tests-in-node-a-weekly-audit-2026-10-05) · [Development Tools Upgraded (2026-10-07)](decisions-archive.md#development-tools-upgraded-2026-10-07) · [No Corpus Builder: Strata Stays a One-File Tool (2026-10-16)](decisions-archive.md#no-corpus-builder-strata-stays-a-one-file-tool-2026-10-16) · [React's Newer Checks On (2026-10-16)](decisions-archive.md#reacts-newer-checks-on-2026-10-16) · [The Corpus Builder Is Planned for Version 2 (2026-10-31)](decisions-archive.md#the-corpus-builder-is-planned-for-version-2-2026-10-31) · [Lint Tools Use a Patched minimatch (2026-11-07)](#lint-tools-use-a-patched-minimatch-2026-11-07) · [Code Health Pass (2026-11-29)](#code-health-pass-2026-11-29) · [Feedback Without an Account (2026-11-29)](#feedback-without-an-account-2026-11-29) · [Release Hygiene (2026-11-29)](#release-hygiene-2026-11-29) · [Streams Is a Preview (2026-12-01)](#streams-is-a-preview-2026-12-01) · [Fixes From a First Analysis (2026-12-01)](#fixes-from-a-first-analysis-2026-12-01)
+**Architecture, scope and process:** [Architecture](decisions-archive.md#architecture) · [Widgets](decisions-archive.md#widgets) · [Architecture](decisions-archive.md#architecture-1) · [Launch](decisions-archive.md#launch) · [Corpus Builder](decisions-archive.md#corpus-builder) · [v1 Feature Scope (Phase 0.6)](decisions-archive.md#v1-feature-scope-phase-06) · [Energy Contour Widget](decisions-archive.md#energy-contour-widget) · [EDM as Origin — Product Claim Reframe](decisions-archive.md#edm-as-origin--product-claim-reframe) · [Tech Stack](decisions-archive.md#tech-stack) · [v1 Scope](decisions-archive.md#v1-scope) · [Widget Contract (Phase 0.2)](decisions-archive.md#widget-contract-phase-02) · [Correctness Pass (post-Phase 2 polish)](decisions-archive.md#correctness-pass-post-phase-2-polish) · [Improvement Backlog Batch 1 (2026-07-03)](decisions-archive.md#improvement-backlog-batch-1-2026-07-03) · [Improvement Backlog Batch 2 (2026-07-03)](decisions-archive.md#improvement-backlog-batch-2-2026-07-03) · [Render / Edit Split (2026-09-27)](decisions-archive.md#render--edit-split-2026-09-27) · [Large-Analysis Performance (2026-09-27)](decisions-archive.md#large-analysis-performance-2026-09-27) · [Safari and Firefox Read-Through (2026-09-27)](decisions-archive.md#safari-and-firefox-read-through-2026-09-27) · [Beta Launch Pass (2026-10-01)](decisions-archive.md#beta-launch-pass-2026-10-01) · [Releases and Open Tabs (2026-10-02)](decisions-archive.md#releases-and-open-tabs-2026-10-02) · [Faster Checks: Tests in Node, a Weekly Audit (2026-10-05)](decisions-archive.md#faster-checks-tests-in-node-a-weekly-audit-2026-10-05) · [Development Tools Upgraded (2026-10-07)](decisions-archive.md#development-tools-upgraded-2026-10-07) · [No Corpus Builder: Strata Stays a One-File Tool (2026-10-16)](decisions-archive.md#no-corpus-builder-strata-stays-a-one-file-tool-2026-10-16) · [React's Newer Checks On (2026-10-16)](decisions-archive.md#reacts-newer-checks-on-2026-10-16) · [The Corpus Builder Is Planned for Version 2 (2026-10-31)](decisions-archive.md#the-corpus-builder-is-planned-for-version-2-2026-10-31) · [Lint Tools Use a Patched minimatch (2026-11-07)](#lint-tools-use-a-patched-minimatch-2026-11-07) · [Code Health Pass (2026-11-29)](#code-health-pass-2026-11-29) · [Feedback Without an Account (2026-11-29)](#feedback-without-an-account-2026-11-29) · [Release Hygiene (2026-11-29)](#release-hygiene-2026-11-29) · [Streams Is a Preview (2026-12-01)](#streams-is-a-preview-2026-12-01) · [Fixes From a First Analysis (2026-12-01)](#fixes-from-a-first-analysis-2026-12-01) · [Four Default Calls (2026-12-02)](#four-default-calls-2026-12-02)
 
 ---
 
@@ -3246,3 +3249,44 @@ type picker's "+ A" for a new form letter.*
 
 **Why.** Each one cost a newcomer a wrong click or a moment's doubt in the
 first ten minutes, and none changes the file format.
+
+## Four Default Calls (2026-12-02)
+
+**Context.** Four small, undoable interface calls were open for the
+maintainer, each with a leaning. On 2026-12-01 the maintainer approved a
+rule for calls like these, default-and-tell: the leaning ships, he is told
+what shipped, and he undoes any by saying so. Anything public, about what an
+analysis means, or hard to undo stays a real decision.
+
+**Decision.** The four leanings ship:
+
+- **Five prominence steps have names:** Background, Low, Middle, High,
+  Foreground, in the tool row, the Inspector and the right-click menu, as
+  the three steps already were. Other counts stay numbered. `stepName` and
+  `stepsNamed` in lib/streams.ts.
+- **Quick pick shows only when asked.** Selecting spans shows nothing. **Q**
+  brings Quick pick's row up for the selection (and puts it away again); a
+  number key applies its option straight away and brings the row up too. A
+  new selection, or leaving Segments, puts it away. The menu's choice of types, shapes or fills
+  stays set, and nothing turns off on leaving Segments. "/" opens the full
+  list while the row shows. The maintainer, 2026-11-30: it "pops up when I
+  don't always want it".
+- **A steady stretch's tempo can be typed.** In Normalize's tempo map, a
+  steady stretch's tempo is a button: click it, type a tempo, Enter. The fit
+  holds that tempo exactly and the ramps either side are fitted to meet it.
+  The line reads "126 BPM yours", with **fitted** to go back to the tempo
+  fitted from the marks; **Back to proposed** clears it with everything
+  else. It is held as a bar length (`MapPiece.barSeconds`), so it means the
+  same in any meter. Nothing is stored in the file. The maintainer,
+  2026-11-30: the steady stretch read 125.99 BPM "but it obviously should be
+  126".
+- **What prominence means is settled** as the working text: how much a
+  stream stands out, by its level and how much it draws the ear. The
+  maintainer, 2026-11-29: prominence is "a mix of" attention and level.
+
+**Why.** Each is the option the maintainer was already leaning toward, each
+is undone by a small change, and none changes the file format. Quick pick
+on request means nothing appears uninvited and nothing turns off behind the
+analyst's back. A typed tempo is the last piece of a map the analyst sets
+by hand, after corners on phrase lines.
+

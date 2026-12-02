@@ -36,6 +36,8 @@ import {
   searchStreamTerms,
   setStreamsBlock,
   shade,
+  stepName,
+  stepsNamed,
   streamTerm,
   toStep,
   updateStream,
@@ -442,5 +444,16 @@ describe('renameStreamTerm', () => {
     const { doc } = withOwn()
     expect(renameStreamTerm(doc, 'riser', 'Rizer')).toBe(doc)
     expect(renameStreamTerm(doc, 'synth-arp', '  ')).toBe(doc)
+  })
+})
+
+describe('step names', () => {
+  it('names 3 and 5 prominence steps, and numbers the rest', () => {
+    expect([0, 1, 2].map((i) => stepName('prominence', i, 3))).toEqual(['Background', 'Middle', 'Foreground'])
+    expect([0, 1, 2, 3, 4].map((i) => stepName('prominence', i, 5))).toEqual(['Background', 'Low', 'Middle', 'High', 'Foreground'])
+    expect(stepName('prominence', 3, 7)).toBe('4 of 7')
+    expect(stepsNamed('prominence', 5)).toBe(true)
+    expect(stepsNamed('prominence', 7)).toBe(false)
+    expect(stepsNamed('depth', 5)).toBe(false)
   })
 })
