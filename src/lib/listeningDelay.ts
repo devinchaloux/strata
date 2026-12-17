@@ -8,7 +8,7 @@
  *
  * Pure: the playhead clock both engines read through, the bounds of the
  * setting, and the one-off repair for an analysis marked by ear with an
- * uncorrected delay (shiftAllTimes).
+ * uncorrected delay (shiftTimes).
  */
 import type { StrataDocument, Layer } from '@/types/strata'
 import { MIN_SPAN_WIDTH } from '@/lib/spanEdit'
@@ -70,41 +70,76 @@ export class PlayheadClock {
 }
 
 // ---------------------------------------------------------------------------
-// Repair: move every time in a document
+// Repair: move the times in a document
 // ---------------------------------------------------------------------------
 
 export type ShiftResult = { ok: true; document: StrataDocument } | { ok: false; reason: string }
 
+/**
+ * What a shift moves. Empty = everything. `layerId` narrows it to one layer
+ * (point markers and the beat grid then stay put, as they belong to no
+ * layer); `from` to the times at or after a moment, for marks that went late
+ * part-way through, when the headphones were swapped.
+ */
+export interface ShiftScope {
+  layerId?: string
+  from?: number
+}
+
 const ms = (t: number) => Math.round(t * 1000) / 1000
 
+// A boundary typed or snapped to the moment itself counts as at it.
+const FROM_EPS = 1e-6
+
 /**
- * Every time in the document moved by `seconds` (negative = earlier): span
- * boundaries, point markers, the beat grid and commentary ranges. For an
+ * The document's times moved by `seconds` (negative = earlier): span
+ * boundaries, stream sections and their keyframes, point markers, the beat
+ * grid and commentary ranges, or the part of them `scope` names. For an
  * analysis marked by ear while the headphones' delay went uncorrected, where
  * every mark landed that much late.
  *
  * The start and end of the recording stay put: a boundary on 0:00 or on the
  * track's end marks the recording's edge, not something heard. Anything else
  * is kept inside the track. A span that would shrink below the shortest a
- * span can be refuses the whole shift rather than losing it.
+ * span can be, or a keyframe that would pass another, refuses the whole
+ * shift rather than losing it. Commentary anchored to a span follows it.
  */
-export function shiftAllTimes(doc: StrataDocument, seconds: number): ShiftResult {
+export function shiftTimes(doc: StrataDocument, seconds: number, scope: ShiftScope = {}): ShiftResult {
   if (!Number.isFinite(seconds) || seconds === 0) return { ok: false, reason: 'Nothing to move.' }
+  if (scope.layerId != null && !doc.layers.some((l) => l.id === scope.layerId)) return { ok: false, reason: 'That layer is gone.' }
   const end = doc.duration
+  const from = scope.from ?? null
   const move = (t: number) => {
     if (t <= 0 || (end > 0 && t >= end)) return t
+    if (from != null && t < from - FROM_EPS) return t
     const moved = ms(t + seconds)
     return end > 0 ? Math.min(end, Math.max(0, moved)) : Math.max(0, moved)
   }
+  const inScope = (layer: Layer) => scope.layerId == null || layer.id === scope.layerId
 
-  let squeezed: string | null = null
+  let refused: string | null = null
   const layers: Layer[] = doc.layers.map((layer) => {
+    if (!inScope(layer)) return layer
     if (layer.type === 'segmentation') {
       const spans = layer.data.spans.map((s) => {
         const startTime = move(s.startTime)
         const endTime = move(s.endTime)
-        if (endTime - startTime < MIN_SPAN_WIDTH) squeezed ??= s.label || layer.label
+        if (endTime - startTime < MIN_SPAN_WIDTH) refused ??= `“${s.label || layer.label}” is too short to move that far.`
         return { ...s, startTime, endTime }
+      })
+      return { ...layer, data: { ...layer.data, spans } }
+    }
+    if (layer.type === 'streams') {
+      const spans = layer.data.spans.map((s) => {
+        const startTime = move(s.startTime)
+        const endTime = move(s.endTime)
+        if (endTime - startTime < MIN_SPAN_WIDTH) refused ??= `A section of “${s.label || layer.label}” is too short to move that far.`
+        const keyframes = s.keyframes.map((k) => ({ ...k, time: move(k.time) }))
+        // Only a shift from a moment can bring a moved keyframe back past one
+        // that stayed, or move a section's end back past a keyframe that stayed.
+        if (keyframes.some((k, i) => k.time < startTime || k.time > endTime || (i > 0 && k.time < keyframes[i - 1].time)))
+          refused ??= `A change in “${s.label || layer.label}” would pass another; move from an earlier moment.`
+        return { ...s, startTime, endTime, keyframes }
       })
       return { ...layer, data: { ...layer.data, spans } }
     }
@@ -116,8 +151,10 @@ export function shiftAllTimes(doc: StrataDocument, seconds: number): ShiftResult
     }
     return layer
   })
-  if (squeezed) return { ok: false, reason: `“${squeezed}” is too short to move that far.` }
+  if (refused) return { ok: false, reason: refused }
 
+  // Markers and the grid belong to no layer: they move only with everything.
+  if (scope.layerId != null) return { ok: true, document: { ...doc, layers } }
   return {
     ok: true,
     document: {
@@ -129,4 +166,9 @@ export function shiftAllTimes(doc: StrataDocument, seconds: number): ShiftResult
       }),
     },
   }
+}
+
+/** Every time in the document moved by `seconds`: shiftTimes with nothing left out. */
+export function shiftAllTimes(doc: StrataDocument, seconds: number): ShiftResult {
+  return shiftTimes(doc, seconds)
 }

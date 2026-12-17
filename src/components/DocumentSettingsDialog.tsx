@@ -23,6 +23,7 @@ import { ChevronRight, Info } from 'lucide-react'
 import { useDocumentStore } from '@/store/documentStore'
 import { useUIStore } from '@/store/uiStore'
 import { formatClock } from '@/lib/youtube'
+import { parseTimecode } from '@/lib/timecode'
 import { BUILT_IN_MODES } from '@/lib/modes'
 import { SourceLinkForm } from '@/components/LinkSourceDialog'
 import { Button } from '@/components/ui/button'
@@ -514,16 +515,24 @@ export function DocumentSettingsDialog({
 
 /**
  * The repair for an analysis marked by ear with Bluetooth headphones before
- * their delay was taken off (lib/listeningDelay.ts shiftAllTimes): every mark
- * landed that much late, so all of them move earlier at once, as one undo step.
+ * their delay was taken off (lib/listeningDelay.ts shiftTimes): the marks
+ * landed that much late, so they move earlier at once, as one undo step.
  * It starts from this browser's listening delay, which is usually the amount.
+ * Which narrows it to one layer, and From to the marks after a moment (the
+ * headphones were swapped part-way through).
  */
 function ShiftAllTimes() {
   const shift = useDocumentStore((s) => s.shiftAllTimes)
+  const layers = useDocumentStore((s) => s.document?.layers)
   const delayMs = useUIStore((s) => s.listeningDelayMs)
   const [text, setText] = useState('')
+  const [layerId, setLayerId] = useState('')
+  const [fromText, setFromText] = useState('')
   const [status, setStatus] = useState<string | null>(null)
   const shown = text === '' && delayMs > 0 ? String(delayMs) : text
+  // Tempo layers hold no times of their own: they read another layer's spans.
+  const movable = (layers ?? []).filter((l) => l.type !== 'tempo')
+  const chosen = movable.find((l) => l.id === layerId)
 
   function run() {
     const n = Number(shown)
@@ -531,14 +540,23 @@ function ShiftAllTimes() {
       setStatus('Enter how many milliseconds late the marks are.')
       return
     }
-    const why = shift(-n / 1000)
-    setStatus(why ?? `Moved every mark ${n} ms earlier. Undo puts them back.`)
+    const from = fromText.trim() === '' ? undefined : parseTimecode(fromText)
+    if (from === null) {
+      setStatus('Enter From as a time, such as 1:30, or leave it empty.')
+      return
+    }
+    const why = shift(-n / 1000, { ...(chosen && { layerId: chosen.id }), ...(from != null && { from }) })
+    const what = chosen ? `the marks in “${chosen.label}”` : 'every mark'
+    const after = from != null ? ` from ${formatClock(from)} on` : ''
+    setStatus(why ?? `Moved ${what}${after} ${n} ms earlier. Undo puts them back.`)
   }
+
+  const clear = () => setStatus(null)
 
   return (
     <Field
-      label="Move every mark earlier (ms)"
-      tooltip="For marks made on Bluetooth headphones before their delay was set: they landed late by the delay. Moves spans, markers, the grid and commentary together; 0:00 and the end stay put."
+      label="Move marks earlier (ms)"
+      tooltip="For marks made on Bluetooth headphones before their delay was set: they landed late by the delay. Moves spans, streams, markers, the grid and commentary together, or one layer's marks, or the marks from a moment on; 0:00 and the end stay put."
     >
       <div className="flex items-center gap-2">
         <input
@@ -548,14 +566,43 @@ function ShiftAllTimes() {
           value={shown}
           onChange={(e) => {
             setText(e.target.value)
-            setStatus(null)
+            clear()
           }}
           onKeyDown={(e) => e.key === 'Enter' && run()}
-          aria-label="Milliseconds to move every mark earlier"
+          aria-label="Milliseconds to move the marks earlier"
         />
         <Button size="sm" variant="outline" onClick={run}>
           Move
         </Button>
+      </div>
+      <div className="mt-1.5 flex items-center gap-2">
+        <select
+          className={inputClass}
+          value={chosen ? chosen.id : ''}
+          onChange={(e) => {
+            setLayerId(e.target.value)
+            clear()
+          }}
+          aria-label="Which marks to move"
+        >
+          <option value="">Every layer, markers and the grid</option>
+          {movable.map((l) => (
+            <option key={l.id} value={l.id}>
+              Only {l.label}
+            </option>
+          ))}
+        </select>
+        <input
+          className={`${inputClass} w-24 shrink-0`}
+          placeholder="From 0:00"
+          value={fromText}
+          onChange={(e) => {
+            setFromText(e.target.value)
+            clear()
+          }}
+          onKeyDown={(e) => e.key === 'Enter' && run()}
+          aria-label="Move only the marks from this time on"
+        />
       </div>
       {status && (
         <p className="mt-1 text-[11px] text-muted-foreground" role="status">

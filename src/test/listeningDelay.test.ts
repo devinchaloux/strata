@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { PlayheadClock, clampDelayMs, shiftAllTimes, MAX_LISTENING_DELAY_MS } from '@/lib/listeningDelay'
+import { PlayheadClock, clampDelayMs, shiftAllTimes, shiftTimes, MAX_LISTENING_DELAY_MS } from '@/lib/listeningDelay'
 import { useDocumentStore } from '@/store/documentStore'
 import { makeDoc, makeLayer, makeSpan } from './fixtures'
-import type { Layer, SegmentationData, WrittenAnalysisData } from '@/types/strata'
+import type { Layer, SegmentationData, StreamsData, StreamSpan, WrittenAnalysisData } from '@/types/strata'
 
 describe('clampDelayMs', () => {
   it('keeps a whole number of ms inside the range', () => {
@@ -109,6 +109,14 @@ describe('shiftAllTimes', () => {
     expect(r.ok).toBe(false)
   })
 
+  it('moves stream sections and their keyframes with everything else', () => {
+    const withStream = makeDoc([makeLayer('a', [makeSpan('s1', 0, 50.2), makeSpan('s2', 50.2, 100)]), stream('bass', [section('t1', 10.2, 60.2, [10.2, 30.2])])])
+    const r = shiftAllTimes(withStream, -0.2)
+    if (!r.ok) throw new Error(r.reason)
+    const t1 = (r.document.layers[1].data as StreamsData).spans[0]
+    expect([t1.startTime, t1.endTime, t1.keyframes.map((k) => k.time)]).toEqual([10, 60, [10, 30]])
+  })
+
   it('is one undoable store action', () => {
     useDocumentStore.setState({ document: doc })
     useDocumentStore.temporal.getState().clear()
@@ -116,6 +124,59 @@ describe('shiftAllTimes', () => {
     expect(useDocumentStore.getState().document!.pointMarkers[0].timestamp).toBe(40)
     useDocumentStore.temporal.getState().undo()
     expect(useDocumentStore.getState().document!.pointMarkers[0].timestamp).toBe(40.2)
+  })
+})
+
+function stream(id: string, spans: StreamSpan[]): Layer {
+  return { id, type: 'streams', label: 'Bass', data: { type: null, group: null, spans } } as Layer
+}
+
+function section(id: string, startTime: number, endTime: number, keys: number[]): StreamSpan {
+  return { id, startTime, endTime, keyframes: keys.map((time) => ({ time, prominence: 1, depth: 1 })) }
+}
+
+describe('shiftTimes, narrowed', () => {
+  const doc = makeDoc(
+    [
+      makeLayer('a', [makeSpan('s1', 0, 10.2), makeSpan('s2', 10.2, 50.2), makeSpan('s3', 50.2, 100)]),
+      makeLayer('b', [makeSpan('u1', 0, 30.2), makeSpan('u2', 30.2, 100)]),
+    ],
+    { pointMarkers: [{ id: 'm', timestamp: 40.2 }], beatGrid: [{ id: 'g', start: 0.7, bpm: 126, beatsPerBar: 4 }] },
+  )
+  const bounds = (d: typeof doc, i: number) => (d.layers[i].data as SegmentationData).spans.map((s) => [s.startTime, s.endTime])
+
+  it('moves one layer only, leaving the others, the markers and the grid', () => {
+    const r = shiftTimes(doc, -0.2, { layerId: 'b' })
+    if (!r.ok) throw new Error(r.reason)
+    expect(bounds(r.document, 1)).toEqual([[0, 30], [30, 100]])
+    expect(bounds(r.document, 0)).toEqual(bounds(doc, 0))
+    expect(r.document.pointMarkers[0].timestamp).toBe(40.2)
+    expect(r.document.beatGrid![0].start).toBe(0.7)
+  })
+
+  it('moves only the times from a moment on', () => {
+    const r = shiftTimes(doc, -0.2, { from: 30 })
+    if (!r.ok) throw new Error(r.reason)
+    expect(bounds(r.document, 0)).toEqual([[0, 10.2], [10.2, 50], [50, 100]])
+    expect(bounds(r.document, 1)).toEqual([[0, 30], [30, 100]])
+    expect(r.document.pointMarkers[0].timestamp).toBe(40)
+    expect(r.document.beatGrid![0].start).toBe(0.7)
+  })
+
+  it('counts a time on the moment itself as after it', () => {
+    const r = shiftTimes(doc, -0.2, { from: 30.2, layerId: 'b' })
+    if (!r.ok) throw new Error(r.reason)
+    expect(bounds(r.document, 1)).toEqual([[0, 30], [30, 100]])
+  })
+
+  it('refuses a keyframe that would pass one left behind', () => {
+    const d = makeDoc([stream('bass', [section('t1', 10, 60, [10, 29.9, 30.1])])])
+    expect(shiftTimes(d, -0.5, { from: 30 }).ok).toBe(false)
+    expect(shiftTimes(d, -0.1, { from: 30 }).ok).toBe(true)
+  })
+
+  it('refuses a layer that is gone', () => {
+    expect(shiftTimes(doc, -0.2, { layerId: 'nope' })).toEqual({ ok: false, reason: 'That layer is gone.' })
   })
 })
 

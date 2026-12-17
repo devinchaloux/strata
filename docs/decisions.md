@@ -137,6 +137,7 @@ aren't part of this repository.
 - [Clicking the ruler seeks; a paused click on a span seeks there; a double-click plays from it; a seek while paused stays paused.](decisions-archive.md#paused-clicks-stay-paused-open-caps-fill-and-join-issue-links-2026-10-01)
 - [Key presses read the player's exact time.](decisions-archive.md#getting-around-the-timeline-2026-10-01)
 - [The playhead and marks follow what is heard: a headphone delay, set per browser and never in the file, comes off while it plays, and the playhead never steps back as playback starts.](#listening-delay-is-the-listeners-2026-11-27)
+- [Move marks earlier, in Document settings, moves everything or one layer's marks, and all of them or those from a moment on; streams move too.](#moving-marks-earlier-one-layer-or-from-a-moment-2026-12-17)
 - [The beat grid is a list of segments, each with one tempo and meter; beats are computed, and a stretch between segments is free.](decisions-archive.md#beat-grid-2026-09-29)
 - [Bar numbers run on across a free stretch unless a segment sets its first bar.](decisions-archive.md#beat-grid-2026-09-29)
 - [T taps the grid in, rounded to a whole BPM and reaching back to where the music starts; Shift+T stops it.](decisions-archive.md#tap-along-refinements-click-to-seek-a-visible-pause-2026-10-01)
@@ -328,7 +329,7 @@ By area, in the order the entries were made:
 
 **Commentary and lyrics:** [Written Analysis Widget (2026-09-27)](decisions-archive.md#written-analysis-widget-2026-09-27) · [Commentary Links to Point Markers (2026-09-27)](decisions-archive.md#commentary-links-to-point-markers-2026-09-27) · [Commentary on a Stretch of Time (2026-09-27)](decisions-archive.md#commentary-on-a-stretch-of-time-2026-09-27) · [Hiding Commentary (2026-09-27)](decisions-archive.md#hiding-commentary-2026-09-27) · [The Commentary Stack (2026-10-01)](decisions-archive.md#the-commentary-stack-2026-10-01) · [Lyrics Stay in the File; Shared Views Leave Them Out by Default (2026-10-01)](decisions-archive.md#lyrics-stay-in-the-file-shared-views-leave-them-out-by-default-2026-10-01) · [Shared Links Treat Lyrics Like Any Other View (2026-10-03)](decisions-archive.md#shared-links-treat-lyrics-like-any-other-view-2026-10-03) · [Lyrics Show in the Editor (2026-10-24)](decisions-archive.md#lyrics-show-in-the-editor-2026-10-24) · [Fixes From a Real Analysis: Stray Type List, Bar Over the Inspector, Untitled Spans (2026-10-24)](decisions-archive.md#fixes-from-a-real-analysis-stray-type-list-bar-over-the-inspector-untitled-spans-2026-10-24) · [Commentary in Markdown, Edited in Place (2026-10-24)](decisions-archive.md#commentary-in-markdown-edited-in-place-2026-10-24) · [One Commentary Editor (2026-11-05)](#one-commentary-editor-2026-11-05)
 
-**The player and the source:** [Player Chrome (Phase 0.3)](decisions-archive.md#player-chrome-phase-03) · [Source Linking (2026-07-02)](decisions-archive.md#source-linking-2026-07-02) · [Video Curtain Covers Every Dialog (2026-09-27)](decisions-archive.md#video-curtain-covers-every-dialog-2026-09-27) · [Dialogs Stay Clear of the Player (2026-09-27)](decisions-archive.md#dialogs-stay-clear-of-the-player-2026-09-27) · [Video Below the Fold (2026-09-27)](decisions-archive.md#video-below-the-fold-2026-09-27) · [Menus Keep Clear of the Player (2026-10-02)](decisions-archive.md#menus-keep-clear-of-the-player-2026-10-02) · [Dialogs Sit Near the Middle (2026-11-30)](#dialogs-sit-near-the-middle-2026-11-30) · [Click Track and Beat Matching (2026-10-24)](decisions-archive.md#click-track-and-beat-matching-2026-10-24)
+**The player and the source:** [Player Chrome (Phase 0.3)](decisions-archive.md#player-chrome-phase-03) · [Source Linking (2026-07-02)](decisions-archive.md#source-linking-2026-07-02) · [Video Curtain Covers Every Dialog (2026-09-27)](decisions-archive.md#video-curtain-covers-every-dialog-2026-09-27) · [Dialogs Stay Clear of the Player (2026-09-27)](decisions-archive.md#dialogs-stay-clear-of-the-player-2026-09-27) · [Video Below the Fold (2026-09-27)](decisions-archive.md#video-below-the-fold-2026-09-27) · [Menus Keep Clear of the Player (2026-10-02)](decisions-archive.md#menus-keep-clear-of-the-player-2026-10-02) · [Dialogs Sit Near the Middle (2026-11-30)](#dialogs-sit-near-the-middle-2026-11-30) · [Click Track and Beat Matching (2026-10-24)](decisions-archive.md#click-track-and-beat-matching-2026-10-24) · [Moving Marks Earlier: One Layer, or From a Moment (2026-12-17)](#moving-marks-earlier-one-layer-or-from-a-moment-2026-12-17)
 
 **Reading, sharing, embedding and export:** [Sharing](decisions-archive.md#sharing) · [Embeddable Viewer](decisions-archive.md#embeddable-viewer) · [Export (2026-09-27)](decisions-archive.md#export-2026-09-27) · [The Reading View (2026-10-01)](decisions-archive.md#the-reading-view-2026-10-01) · [Sharing by Link (2026-10-01)](decisions-archive.md#sharing-by-link-2026-10-01) · [Export: Choose Layers, Cut Spans at the Range (2026-10-02)](decisions-archive.md#export-choose-layers-cut-spans-at-the-range-2026-10-02) · [Share From the Toolbar; Dropbox and OneDrive Links (2026-10-02)](decisions-archive.md#share-from-the-toolbar-dropbox-and-onedrive-links-2026-10-02) · [Example Analyses (2026-10-02)](decisions-archive.md#example-analyses-2026-10-02) · [Embedding an Analysis (2026-10-03)](decisions-archive.md#embedding-an-analysis-2026-10-03) · [Starting an Analysis from a Link (2026-10-03)](decisions-archive.md#starting-an-analysis-from-a-link-2026-10-03) · [Embed Zoom (2026-11-06)](#embed-zoom-2026-11-06) · [Embed Layout on Wide Screens (2026-11-06)](#embed-layout-on-wide-screens-2026-11-06) · [Layer Names Sized to Fit (2026-11-06)](#layer-names-sized-to-fit-2026-11-06) · [Save as PDF Through the Print Dialog (2026-11-23)](#save-as-pdf-through-the-print-dialog-2026-11-23) · [Commentary in the PDF (2026-11-23)](#commentary-in-the-pdf-2026-11-23) · [Read and Play on a Phone (2026-11-23)](#read-and-play-on-a-phone-2026-11-23) · [Following the Playhead (2026-11-23)](#following-the-playhead-2026-11-23) · [Hiding Layers in the Reading View (2026-11-23)](#hiding-layers-in-the-reading-view-2026-11-23) · [The Toolbar Folds When Narrow (2026-11-23)](#the-toolbar-folds-when-narrow-2026-11-23) · [Link-Only Through the Beta (2026-11-23)](#link-only-through-the-beta-2026-11-23) · [Google Drive Links Through a Drive-Only Proxy (2026-11-28)](#google-drive-links-through-a-drive-only-proxy-2026-11-28) · [Reading View Has a View Menu (2026-11-26)](#reading-view-has-a-view-menu-2026-11-26) · [Saving Back to the Page That Opened Strata (2026-11-27)](#saving-back-to-the-page-that-opened-strata-2026-11-27) · [Several Widgets in One Figure (2026-11-28)](#several-widgets-in-one-figure-2026-11-28) · [Opening to Save Back Starts Editing (2026-11-29)](#opening-to-save-back-starts-editing-2026-11-29)
 
@@ -3290,3 +3291,40 @@ on request means nothing appears uninvited and nothing turns off behind the
 analyst's back. A typed tempo is the last piece of a map the analyst sets
 by hand, after corners on phrase lines.
 
+## Moving Marks Earlier: One Layer, or From a Moment (2026-12-17)
+
+*From the maintainer, after marking an analysis over Bluetooth headphones
+(2026-11-26): "I am wondering if there is use in a file correction." Move
+every mark earlier ("Listening Delay Is the Listener's") moved the whole
+document; shifting one layer only, or everything after a moment, stayed
+open.*
+
+**Decision.** *Move marks earlier* in Document settings (Advanced) takes two
+optional limits beside the amount:
+- **Which:** every layer with the markers and the grid (as before), or one
+  layer only. Point markers and the beat grid belong to no layer, so they
+  stay put when one layer moves. Tempo layers aren't offered: they hold no
+  times of their own. When a Segments layer moves, stream ends attached to
+  its boundaries follow, as they do for any moved boundary ("Attached Stream
+  Ends Follow").
+- **From:** a time; only times at or after it move, for marks that went late
+  part-way through (the headphones changed mid-session). A span that starts
+  before the moment and ends after it gets a new end only.
+- **Streams now move too.** The repair predated Streams and left their
+  sections and keyframes where they were; it now moves them with everything
+  else.
+- It refuses, changing nothing, where a span or stream section would shrink
+  below the shortest a span can be, or where a keyframe would pass one that
+  stayed (only a shift from a moment can cause that). Still one undo step.
+
+**Why.** Both limits answer how a late analysis happens in practice: one
+layer marked on other headphones, or a session that switched part-way.
+Refusing rather than reordering keeps the rule the first repair set: the
+analyst's marks are never quietly lost or rearranged.
+
+**Still open.** Suggesting the amount from re-taps (the median of how far
+re-tapped boundaries moved) needs a record of re-taps that Strata doesn't
+keep; the amount still starts from the headphone delay.
+
+lib/listeningDelay.ts (`shiftTimes`); components/DocumentSettingsDialog.tsx
+(`ShiftAllTimes`).

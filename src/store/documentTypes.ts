@@ -7,6 +7,7 @@ import type { StrataDocument, Layer, LayerBase, Span, PointMarker, GridSegment, 
 import { type CopyField } from '@/lib/groupSpans'
 import { type NormalizeMode } from '@/lib/normalize'
 import { type MapPiece } from '@/lib/tempoMap'
+import { type ShiftScope } from '@/lib/listeningDelay'
 import { type MergeResult, type VocabPack } from '@/lib/vocabPack'
 
 // ---------------------------------------------------------------------------
@@ -269,9 +270,10 @@ export interface DocumentState {
   stepGridTempo: (time: number, deltaBpm: number) => void
   nudgeGrid: (time: number, seconds: number) => void
   pinDownbeat: (time: number) => { bpm: number; bars: number } | null
-  // Every time in the document moved by `seconds`, as one undo step
-  // (lib/listeningDelay.ts shiftAllTimes): the repair for an analysis marked
-  // by ear with the headphones' delay uncorrected. Returns why it couldn't, or null.
-  shiftAllTimes: (seconds: number) => string | null
+  // The document's times moved by `seconds`, as one undo step: all of them,
+  // or one layer's, or those from a moment on (lib/listeningDelay.ts
+  // shiftTimes): the repair for an analysis marked by ear with the
+  // headphones' delay uncorrected. Returns why it couldn't, or null.
+  shiftAllTimes: (seconds: number, scope?: ShiftScope) => string | null
 }
 
