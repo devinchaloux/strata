@@ -21,7 +21,7 @@ import { heldIndices, holdBoundaries, normalizePlan, planFrom, runTimes } from '
 import { detectTempoMap, rampsPlan } from '@/lib/tempoMap'
 import { gridFromBars as makeGridFromBars, spliceGrid } from '@/lib/gridFromBars'
 import { beatsPerBarAt } from '@/lib/tempoLane'
-import { shiftAllTimes } from '@/lib/listeningDelay'
+import { shiftTimes } from '@/lib/listeningDelay'
 import type { SegmentationData } from '@/types/strata'
 import { mergeVocabPack } from '@/lib/vocabPack'
 import { placeBoundaryInSpans, setSpanEdge, endSpanAtTime, snapSpansToGrid, extendSpanToEnd, MIN_SPAN_WIDTH } from '@/lib/spanEdit'
@@ -1088,10 +1088,10 @@ const useDocumentStore = create<DocumentState>()(
         return { bpm, bars: Math.round(((time - seg.start) * bpm) / (seg.beatsPerBar * 60)) }
       },
 
-      shiftAllTimes: (seconds) => {
+      shiftAllTimes: (seconds, scope) => {
         const doc = get().document
         if (!doc) return 'No document.'
-        const result = shiftAllTimes(doc, seconds)
+        const result = shiftTimes(doc, seconds, scope)
         if (!result.ok) return result.reason
         set({ document: { ...result.document, updatedAt: now() } })
         return null
