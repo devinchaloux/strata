@@ -328,7 +328,7 @@ export function QuickEntryBar({
   }, [containerRef, target, pps, scrollOffset])
   useLayoutEffect(() => {
     if (barRef.current) setWidth(barRef.current.offsetWidth)
-  }, [options, box])
+  }, [options, box, showing])
 
   if (!target || !box || !showing || !segmentsActive) return null
 
