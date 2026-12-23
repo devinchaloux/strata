@@ -413,13 +413,14 @@ export function PlayerDock() {
   }, [])
 
   // Streams' keys, while Streams is the widget being edited (the router runs
-  // them only then): B to start and end a span, the arrows for prominence
-  // and depth, R for a ramp, Delete. Read with the player's own clock, as B
-  // is for Segments.
+  // them only then): B to start and end a section, the arrows to move between
+  // sections, R for a ramp, Delete. What it returns tells the router whether
+  // the key was Streams' own or goes on to Segments. Read with the player's
+  // own clock, as B is for Segments.
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       const ui = useUIStore.getState()
-      handleStreamsKey(e, () => (ui.playerStatus === 'ready' ? engineRef.current.now() : ui.currentTime))
+      return handleStreamsKey(e, () => (ui.playerStatus === 'ready' ? engineRef.current.now() : ui.currentTime))
     }
     return registerKeys(STREAMS_KEYS, onKeyDown)
   }, [])

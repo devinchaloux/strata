@@ -5,7 +5,9 @@
  * tempo layer, named in its header; with several, the header chooses which.
  * Rows are names, with one hint line at the foot that follows the row under
  * the pointer or keyboard focus. These are drawing choices, saved in the file:
- * no bar moves.
+ * no bar moves. Normalize… beside them does move bars: it is Segments' Bars ▾ ›
+ * Normalize…, offered here too since its effect shows in Tempo
+ * ("Tools Reach Across Widgets").
  */
 import { useUIStore } from '@/store/uiStore'
 import { segmentSpans } from '@/lib/layers'
@@ -16,7 +18,8 @@ import { useDocumentStore } from '@/store/documentStore'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { LOG_LAMBDA_MAX, LOG_LAMBDA_MIN } from '@/lib/normalize'
 import { MENU_TRIGGER } from '@/lib/toolRow'
-import type { TempoLayer } from '@/types/strata'
+import { barsActedOn } from '@/lib/barTools'
+import type { StrataDocument, TempoLayer } from '@/types/strata'
 
 type Show = 'marked' | 'smoothed' | 'deviation' | 'map'
 
@@ -213,5 +216,31 @@ function CornersOn({ layer, about }: { layer: TempoLayer; about: (text: string) 
         ))}
       </select>
     </label>
+  )
+}
+
+/** Normalize…: the same panel, on the same bars, as Segments' Bars ▾ opens. */
+export function NormalizeButton({ doc }: { doc: StrataDocument }) {
+  const selectedIds = useUIStore((s) => s.selectedSpanIds)
+  const setNormalizing = useUIStore((s) => s.setNormalizing)
+  const barLayer = doc.layers.find((l) => l.role === 'bars' && l.type === 'segmentation')
+  const { selected, bars } = barLayer ? barsActedOn(barLayer, selectedIds) : { selected: [], bars: [] }
+  const reason = !barLayer
+    ? 'Turn on Bar layer in a Segments layer’s ⋯ first.'
+    : bars.length < 2
+      ? selected.length
+        ? 'Select two bars or more, or none for every bar.'
+        : 'Mark two bars or more first.'
+      : null
+  return (
+    <button
+      type="button"
+      aria-disabled={!!reason || undefined}
+      className={`${MENU_TRIGGER} ${reason ? 'cursor-default opacity-60' : ''}`}
+      title={reason ?? `Even out hand-marked timing: ${selected.length ? `${selected.length} selected bars` : `all ${bars.length} bars`}.`}
+      onClick={() => (reason ? useUIStore.getState().showToast(reason, { undo: false }) : setNormalizing(bars.map((b) => b.id), 'tempo'))}
+    >
+      Normalize…
+    </button>
   )
 }

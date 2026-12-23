@@ -16,6 +16,10 @@
  *   removes the selected sections; ⌘J merges them; ⌘G groups the selected
  *   streams; Esc puts a tool away, then lets go of the selection.
  *
+ * A key that isn't here falls through to Segments (docs/decisions.md, "Tools
+ * Reach Across Widgets"). B, R, S, the arrows and Delete are always Streams';
+ * 1 to 9 and ⌘J go to whichever block has the selection.
+ *
  * With Guides on, a tapped end lands on a guide line or another stream's end
  * within reach. The player passes its own clock, so a tap lands where it was
  * pressed rather than where the display last drew.
@@ -35,15 +39,16 @@ const TAP_SNAP_SEC = 0.12
 const GUIDE_TAP_SNAP_SEC = 0.35
 
 /**
- * Handle a key for Streams. Returns true when it was Streams' key and was
- * handled, so the caller stops there.
+ * Handle a key for Streams. Returns true when the key is Streams' own, or
+ * belongs to the field or menu that has the keyboard, so it goes no further;
+ * false lets it fall through to Segments (store/keyRouter.ts).
  */
 export function handleStreamsKey(e: KeyboardEvent, now: () => number): boolean {
   const ui = useUIStore.getState()
   if (ui.activeWidget !== 'streams' || ui.readingView) return false
-  if (isInputFocused()) return false
+  if (isInputFocused()) return true
   const el = e.target as HTMLElement | null
-  if (el?.closest('[role="menu"], [role="dialog"], [role="alertdialog"], [role="listbox"]')) return false
+  if (el?.closest('[role="menu"], [role="dialog"], [role="alertdialog"], [role="listbox"]')) return true
   const store = useDocumentStore.getState()
   const doc = store.document
   if (!doc) return false
@@ -101,10 +106,13 @@ export function handleStreamsKey(e: KeyboardEvent, now: () => number): boolean {
   const hit = ui.streamSpanId ? findStreamSpan(doc, ui.streamSpanId) : null
   const ids = ui.streamSpanIds
   const toast = (text: string, undo = true) => ui.showToast(text, { undo })
+  // Segments sections are selected and nothing in Streams is, so the keys both use on a selection are Segments'.
+  const segmentsHasIt = ui.selectedSpanIds.length > 0 && !ids.length && !ui.streamRange
 
   // ⌘ / Ctrl keys first: merge and group, as on Segments.
   if ((e.metaKey || e.ctrlKey) && !e.altKey) {
     if (key === 'j' || key === 'J') {
+      if (segmentsHasIt) return false
       e.preventDefault()
       if (ids.length < 2) return true
       let kept: string | null = null
@@ -159,6 +167,7 @@ export function handleStreamsKey(e: KeyboardEvent, now: () => number): boolean {
 
   // 1 to 9: the selected sections' prominence, or a stretch picked in the strip painted in the selected streams.
   if (/^[1-9]$/.test(key) && !e.shiftKey) {
+    if (segmentsHasIt) return false
     const steps = blockSteps(doc).prominence
     const i = Number(key) - 1
     if (i >= steps) return true
@@ -219,6 +228,9 @@ export function handleStreamsKey(e: KeyboardEvent, now: () => number): boolean {
     ui.selectStream(layer.id, s?.id ?? null)
     return true
   }
+
+  // Delete never reaches across: say so, rather than seem broken beside a selected Segments section.
+  if (key === 'Delete' && segmentsHasIt) toast('Delete works in Streams now. Double-click the section to edit Segments', false)
 
   // These belong to Streams while it is being edited, even with nothing
   // selected, so they never reach Segments behind it.

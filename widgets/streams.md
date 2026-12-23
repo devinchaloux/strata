@@ -210,7 +210,8 @@ the timeline (widgets/streams/figure.tsx).
   streams, named or not, top to bottom as Segments shows them, with the
   layer's name at the left, and a row of bar numbers when the grid is a
   guide. A section with no name shows its type's letter, or nothing; every
-  one can be clicked (§5.10). With no guide layer, the coarsest named layer
+  one can be clicked (§5.10). Three rows or more fold into one: the layer cut
+  into the most sections, with a menu in its name to show another. With no guide layer, the coarsest named layer
   that isn't the bar layer.
 - **While editing only:** the selected sections outlined, with their edges
   and ramp handle (◆) showing; a dot on each strand end attached to a
@@ -314,8 +315,9 @@ set aside for now (§4).
 **Prominence belongs to a section.** It is set with the number keys (1, 2,
 3), the Inspector's named steps, the right-click menu, or by painting (§5.10).
 Its steps are named everywhere they show: Background, Middle, Foreground;
-with 5, Background, Low, Middle, High, Foreground. With a custom count, the
-buttons are numbered, 1 the lowest. Painting a
+with 5, Background, Low, Middle, High, Foreground. In the tool row, the
+buttons are numbered from 4 steps up, 1 the lowest, with the name on hover;
+any other count is numbered everywhere. Painting a
 step over part of a section cuts it there; neighbours that end up the same in
 everything (level, way of playing, role, no words on the later one) join
 into one, so a stretch at one level is one section.
@@ -341,7 +343,8 @@ under the playhead); Shift-click on names selects several streams.
 
 The Inspector (widgets/streams/StreamSpanPanel.tsx), as Segments' is:
 **Playing** and **Role**, from the same browser as + Stream (with the
-**Pattern for every … section** under a way of playing), **Label**,
+**Pattern for every … section** under a way of playing, behind **Pattern…**
+until one is set), **Label**,
 **Prominence** as named steps, the **ramp** (one section), **Start** and
 **End** as typed times (a shared edge moves for both), **Ends** (only for an
 end the amber mark flags, or one left short), **Notes** behind "Add a note",
@@ -350,8 +353,10 @@ and shows *Mixed* where they differ.
 
 ### 5.6 Keys, while you edit Streams
 
-A widget's keys work only while you're editing it (decisions.md, "The
-Widget You're Editing"). While Streams is the one:
+The widget you're editing has its keys first (decisions.md, "The Widget
+You're Editing" and "Tools Reach Across Widgets"). A click on a Segments
+section selects it and leaves Streams the one; a double-click, or a click on
+Segments' name, switches. While Streams is the one:
 
 | Key | Does |
 |---|---|
@@ -366,6 +371,10 @@ Widget You're Editing"). While Streams is the one:
 | ⌘J | Merges the selected sections (touching, in one stream) |
 | ⌘G | Groups the selected streams |
 | Esc | Puts a tool away, then a picked stretch, then the selection |
+
+A key that isn't here goes on to Segments (Q, /, =, Enter). With a Segments
+section selected and nothing in Streams, 1 to 9 and ⌘J go there too; B, R, S,
+the arrows and Delete never do.
 
 ### 5.7 Groups
 

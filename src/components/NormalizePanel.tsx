@@ -1,7 +1,9 @@
 /**
  * NormalizePanel — Normalize as a mode (lib/normalize.ts; docs/decisions.md
- * "Normalize" and "Where Controls Live"): a strip under the Segments tool row,
- * opened from Bars ▾ › Normalize…, on the selected bars or every bar.
+ * "Normalize" and "Where Controls Live"): a strip under a block's tool row, on
+ * the selected bars or every bar. It has two doors, Segments' Bars ▾ ›
+ * Normalize… and Tempo's Normalize… ("Tools Reach Across Widgets"), and sits
+ * under the block it was opened from.
  *
  * Steady makes the bars equal; Smooth fits a curve, with a smoothing scale
  * from light to heavy that starts at the automatic setting. Steady between
@@ -430,9 +432,13 @@ function SteadyTempo({ text, bpm, typed, beats, onSet }: { text: string; bpm: nu
   )
 }
 
-/** Normalize's mode, under the Segments tool row while it is open (uiStore.normalizing). */
-export function NormalizeMode() {
-  const ids = useUIStore((s) => s.normalizing)
+/**
+ * Normalize's mode, while it is open (uiStore.normalizing), under the block it
+ * was opened from. It stays there when another block is clicked, so a corner
+ * dragged on the diagram doesn't close it.
+ */
+export function NormalizeMode({ block }: { block: 'segmentation' | 'tempo' }) {
+  const ids = useUIStore((s) => (s.normalizingIn === block ? s.normalizing : null))
   const setNormalizing = useUIStore((s) => s.setNormalizing)
   const doc = useDocumentStore((s) => s.document)
   const onClose = useCallback(() => setNormalizing(null), [setNormalizing])

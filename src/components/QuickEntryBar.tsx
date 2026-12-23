@@ -117,9 +117,9 @@ export function QuickEntryBar({
   const updateLayer = useDocumentStore((s) => s.updateLayer)
   const selected = useUIStore((s) => s.selectedSpanIds)
   const mode = useUIStore((s) => s.quickEntry)
-  // Quick pick belongs to Segments: while another block is being edited, a
-  // Segments selection left over from before doesn't bring it up
-  // (docs/decisions.md, "The Widget You're Editing").
+  // Quick pick belongs to Segments. Leaving Segments puts it away; asked for
+  // again from Streams, on a Segments selection, it comes up there too
+  // (docs/decisions.md, "Tools Reach Across Widgets").
   const segmentsActive = useUIStore((s) => SEGMENTS_KEYS.includes(s.activeWidget))
   // Swatches as the diagram draws them (the colour-blind safe switch).
   const colorblindSafe = useUIStore((s) => s.colorblindSafe)
@@ -132,8 +132,12 @@ export function QuickEntryBar({
   // selection leaves it hidden.
   const [summonedFor, setSummonedFor] = useState<string | null>(null)
   const selectionKey = selected.join(' ')
-  // Leaving Segments puts it away: coming back, it waits to be asked again.
-  if (!segmentsActive && summonedFor !== null) setSummonedFor(null)
+  // Leaving Segments puts it away: it waits to be asked again.
+  const [wasActive, setWasActive] = useState(segmentsActive)
+  if (wasActive !== segmentsActive) {
+    setWasActive(segmentsActive)
+    if (!segmentsActive) setSummonedFor(null)
+  }
 
   // The selection, if it all sits in one visible layer.
   const target = useMemo(() => {
@@ -330,7 +334,7 @@ export function QuickEntryBar({
     if (barRef.current) setWidth(barRef.current.offsetWidth)
   }, [options, box, showing])
 
-  if (!target || !box || !showing || !segmentsActive) return null
+  if (!target || !box || !showing) return null
 
   // Just above the diagram, centred on the selection but kept inside the
   // window, and from the diagram's right edge leftwards: past it is the

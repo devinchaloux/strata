@@ -112,7 +112,9 @@ deviation beyond it is drawn clipped, with a cap.
   and **Scale ▾** (From the data, or Fixed, a range in BPM). Each names the
   tempo layer it acts on in its header, and with several, chooses which;
   rows are names, with one hint line at the foot. Reading view has no tool
-  row. `TempoViewMenu`, `TempoScaleMenu`.
+  row. **Normalize…** beside them opens Segments' Normalize panel (§4), on the
+  same bars as **Bars ▾**, under this row (docs/decisions.md, "Tools Reach
+  Across Widgets"). `TempoViewMenu`, `TempoScaleMenu`, `NormalizeButton`.
 - **A row** per tempo layer: a header cell as wide as the layer names, with
   the name and ⋯ settings (name; the layer it reads), and the drawing, which scrolls and zooms with the Segments block and
   carries the playhead. The tempo band is 52 px and the deviation band 40 px.

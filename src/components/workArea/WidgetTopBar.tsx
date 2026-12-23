@@ -70,7 +70,6 @@ export function WidgetTopBar({
     </div>
     {/* The tool row: about six things (docs/decisions.md, "Where Controls Live"). */}
     {showTools && (
-      <>
         <div
           className="flex flex-wrap items-center gap-1.5 border-t px-2 py-1"
           style={{ borderColor: 'var(--hairline)', background: 'var(--guide-faint)' }}
@@ -82,9 +81,8 @@ export function WidgetTopBar({
           <BarsMenu />
           <QuickEntrySwitch />
         </div>
-        <NormalizeMode />
-      </>
     )}
+    <NormalizeMode block="segmentation" />
     </div>
   )
 }

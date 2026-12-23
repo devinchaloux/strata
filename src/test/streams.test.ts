@@ -44,7 +44,8 @@ import {
   valueAt,
 } from '@/lib/streams'
 import { readDocument } from '@/lib/documentLoad'
-import { anchorSpans } from '@/lib/layers'
+import { anchorSpans, segmentSpans } from '@/lib/layers'
+import { finestLayer } from '@/lib/streamPaint'
 import { slugsInUse } from '@/lib/slug'
 import { widgetBlocks } from '@/lib/widgets'
 import { setSpanCommentary, stackAt } from '@/widgets/written-analysis/commentary'
@@ -282,13 +283,54 @@ describe('keys while Streams is being edited', () => {
   })
 })
 
+describe('keys that fall through to Segments while Streams is being edited', () => {
+  const press = (key: string, extra: Partial<KeyboardEventInit> = {}) => new KeyboardEvent('keydown', { key, cancelable: true, ...extra })
+  beforeEach(() => {
+    const { doc } = base()
+    useDocumentStore.getState().loadDocument(doc)
+    useUIStore.getState().clearSelection()
+    useUIStore.getState().selectStream(doc.layers.find((l) => l.type === 'streams')!.id, null)
+  })
+
+  it('Q and / always; B, R, S, the arrows and Delete never', () => {
+    useUIStore.getState().selectSpan('p1')
+    for (const k of ['q', '/', '=', 'Enter']) expect(handleStreamsKey(press(k), () => 30)).toBe(false)
+    for (const k of ['b', 'r', 's', 'ArrowLeft', 'ArrowUp', 'Delete']) expect(handleStreamsKey(press(k), () => 30)).toBe(true)
+  })
+
+  it('1 to 9 and ⌘J go to the block with the selection', () => {
+    expect(handleStreamsKey(press('1'), () => 30)).toBe(true)
+    useUIStore.getState().selectSpan('p1')
+    expect(handleStreamsKey(press('1'), () => 30)).toBe(false)
+    expect(handleStreamsKey(press('j', { metaKey: true }), () => 30)).toBe(false)
+    useUIStore.getState().setStreamRange({ from: 0, to: 10, label: 'A' })
+    expect(handleStreamsKey(press('1'), () => 30)).toBe(true)
+  })
+})
+
+describe('the strip’s one row', () => {
+  it('is the layer cut into the most sections', () => {
+    const { doc } = base()
+    const [first] = doc.layers.filter((l) => l.type === 'segmentation')
+    const one = { ...first, id: 'one', data: { spans: segmentSpans(first).slice(0, 1) } } as typeof first
+    expect(finestLayer([one, first])?.id).toBe(first.id)
+    expect(finestLayer([])).toBeUndefined()
+  })
+})
+
 describe('the widget being edited', () => {
-  it('follows the selection: a stream span makes it Streams, a Segments span makes it Segments', () => {
+  it('becomes Streams with a stream span, and stays Streams when a Segments span is selected', () => {
     const ui = useUIStore.getState()
     ui.selectStream('row', 'span')
+    ui.setStreamPendingStart(12)
     expect(useUIStore.getState().activeWidget).toBe('streams')
     useUIStore.getState().selectSpan('p1')
-    expect(useUIStore.getState()).toMatchObject({ activeWidget: 'segmentation', streamSpanId: null, selectedSpanIds: ['p1'] })
+    // The section is let go, but the stream in hand and a section being tapped in carry on.
+    expect(useUIStore.getState()).toMatchObject({ activeWidget: 'streams', streamSpanId: null, streamSpanIds: [], streamLayerId: 'row', streamLayerIds: ['row'], streamPendingStart: 12, selectedSpanIds: ['p1'] })
+    // Switched on purpose, Segments takes over and lets go of the rest.
+    useUIStore.getState().setActiveWidget('segmentation')
+    useUIStore.getState().selectSpan('p1')
+    expect(useUIStore.getState()).toMatchObject({ activeWidget: 'segmentation', streamLayerIds: [], streamPendingStart: null, selectedSpanIds: ['p1'] })
     useUIStore.getState().selectStream('row', 'span')
     expect(useUIStore.getState().selectedSpanIds).toEqual([])
   })

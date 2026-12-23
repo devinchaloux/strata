@@ -214,7 +214,14 @@ export function WorkArea() {
         data-diagram-top
         className={`relative shrink-0 overflow-hidden rounded-md bg-(--canvas) ${segmentsHidden ? 'hidden' : ''}`}
         style={{ marginBottom: 4 }}
-        onPointerDownCapture={() => !reading && setActiveWidget('segmentation')}
+        onPointerDownCapture={(e) => {
+          if (reading) return
+          // While Streams is being edited, a click on a section selects it and
+          // Streams stays the one; a double-click (SegmentLayers) or a click
+          // anywhere else in the block switches ("Tools Reach Across Widgets").
+          if (activeWidget === 'streams' && e.button === 0 && (e.target as Element).closest('[data-span-id]')) return
+          setActiveWidget('segmentation')
+        }}
       >
         {/* Editing controls are off while reading. The reading view keeps
             zoom, so a reader can look closely at a passage and fit the whole
