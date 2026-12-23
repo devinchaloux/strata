@@ -26,6 +26,8 @@ test('a new empty layer offers Quick setup, and a label that names a type offers
   await page.getByRole('button', { name: 'Quick setup by tempo: Test' }).click()
   await page.getByRole('button', { name: 'Fill Test' }).click()
 
+  // Add layer's popover fades out over the new row; a click before it has gone lands on it.
+  await expect(page.locator('[data-radix-popper-content-wrapper]')).toHaveCount(0)
   // The new layer's spans have no type yet: click one in its row.
   const name = await page.getByTitle(/^Test\. Click to make active/).boundingBox()
   const spans = await page.locator('[data-span-id]').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON()))
