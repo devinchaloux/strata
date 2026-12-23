@@ -39,12 +39,14 @@ test('hiding the names hides them in every block', async ({ page }) => {
   await expect(page.getByText('Kick', { exact: true })).toBeHidden()
 })
 
-test('Quick pick shows on Q for a Segments selection, only while Segments is being edited', async ({ page }) => {
+test('Quick pick shows on Q for a Segments selection, and leaving Segments puts it away', async ({ page }) => {
   const quick = page.getByRole('toolbar', { name: 'Quick pick' }).or(page.locator('[aria-label="Quick pick"]'))
   await page.locator('[data-span-id]').nth(5).click()
   await expect(quick.first()).toBeHidden()
   await page.keyboard.press('q')
   await expect(quick.first()).toBeVisible()
+  // It stays inside the window, even for a span at the right-hand end.
+  await expect.poll(async () => { const b = (await quick.first().boundingBox())!; return b.x + b.width }).toBeLessThanOrEqual(page.viewportSize()!.width)
   await addStreamsWith(page, 'Kick')
   await expect(quick.first()).toBeHidden()
   await page.getByText('Segments', { exact: true }).click()

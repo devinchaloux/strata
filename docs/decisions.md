@@ -60,8 +60,8 @@ aren't part of this repository.
 - [A stream is made of sections, as a Segments layer is: each has one prominence, a way of playing (`type`) and a role (`role`), and touching sections draw as one strand; a ramp starts where the analyst picks and runs into what follows. Files from before open cut into sections.](#streams-are-made-of-sections-2026-11-30)
 - [Streams works as Segments does where they do the same thing: click, Shift- and ⌘-click, double-click, ← → ↑ ↓, B and Shift+B, ⌘J, right-click, a shared edge dragging for both, and an Inspector that sets several sections at once.](#streams-are-made-of-sections-2026-11-30)
 - [Streams has three lists of names (what plays, ways of playing, roles), each with the file's own; terms are relabelled by id, never removed from files; a way of playing can carry a fill pattern.](#streams-are-made-of-sections-2026-11-30)
-- [Prominence steps are named (Background, Middle, Foreground) wherever they show; 1 2 3 set them; Shift-click in the section strip picks a stretch for the selected streams.](#streams-are-made-of-sections-2026-11-30)
-- [Five prominence steps are named too: Background, Low, Middle, High, Foreground. Prominence is how much a stream stands out, by its level and how much it draws the ear (settled).](#four-default-calls-2026-12-02)
+- [Prominence steps are named (Background, Middle, Foreground) in the Inspector and menus, and in the tool row at three; 1 2 3 set them; Shift-click in the section strip picks a stretch for the selected streams.](#streams-are-made-of-sections-2026-11-30)
+- [Five prominence steps are named too (numbered in the tool row): Background, Low, Middle, High, Foreground. Prominence is how much a stream stands out, by its level and how much it draws the ear (settled).](#four-default-calls-2026-12-02)
 - [Streams' tool row is + Stream, the prominence steps, Split ▾, Group, a chip naming the tool in hand, and the Guides chip (which can choose none); each tool has its own pointer, and Esc puts it away.](#streams-are-made-of-sections-2026-11-30)
 - [The first pass is a grid: with guides, a click or drag in silence switches streams on cell by cell, down across rows too; a drag over a section switches it off; a click on a section selects it. Alt-click in the strip switches the selected streams on in every section of that kind. Without guides, a drag draws freely and a body drag moves the strand.](#streams-start-as-a-grid-2026-11-30)
 - [Right-click menus keep clear of the play bar, as popovers do, and scroll when the window is short.](#right-click-menus-keep-clear-of-the-play-bar-2026-11-30)
@@ -111,7 +111,7 @@ aren't part of this repository.
 - [Ctrl/⌘+C and V copy parts of spans onto others, one onto many or run onto run.](decisions-archive.md#copy-and-paste-several-spans-2026-10-24)
 - [Picking a type replaces a label only when the label came from a type.](decisions-archive.md#a-spans-label-follows-its-type-2026-10-01)
 - [Quick pick offers types, shapes and fills on number keys above the selection.](#quick-pick-types-on-typed-spans-timing-with-boundaries-commentary-links-2026-11-05)
-- [Quick pick shows only when asked: Q brings it up for the selection, a number key applies and brings it up, and a new selection or leaving Segments puts it away.](#four-default-calls-2026-12-02)
+- [Quick pick shows only when asked: Q brings it up for the selection, a number key applies and brings it up, and a new selection or leaving Segments puts it away. Q works on a Segments selection from Streams too.](#four-default-calls-2026-12-02)
 - [On the bar layer, Quick pick's types are counts instead: 1–8, "=1" to elide one counted bar, None.](#ui-review-the-layer-menu-folds-quick-pick-counts-bars-2026-11-26)
 - [One fill can reach every span with the same label, or a whole letter family.](#the-tracks-end-shows-quick-pick-closes-filling-a-letter-family-2026-11-05)
 - [To end runs a span to the track's end.](decisions-archive.md#to-end-2026-10-24)
@@ -220,7 +220,10 @@ aren't part of this repository.
 
 **The interface**
 
-- [A click in a block makes it the widget being edited: its frame darkens, an Editing tag shows, and its keys work; other widgets' keys stand down.](#the-widget-youre-editing-2026-11-29)
+- [A click in a block makes it the widget being edited: its frame darkens, an Editing tag shows, and its keys come first. While Streams is, a click on a Segments section selects it and Streams stays the one; a double-click, or a click on Segments' name, switches.](#tools-reach-across-widgets-2026-12-23)
+- [A key Streams doesn't use goes to Segments. B, R, S, the arrows and Delete stay with the block being edited; 1–9 and ⌘J go to the block with the selection.](#tools-reach-across-widgets-2026-12-23)
+- [Normalize… has two doors, Segments' Bars menu and Tempo's tool row, to one panel on the same bars; it sits under the block it was opened from.](#tools-reach-across-widgets-2026-12-23)
+- [From four prominence steps up, the brush buttons are numbered, with the name on hover; three or more strip rows fold into one with a switch; an empty Pattern field waits behind Pattern….](#tools-reach-across-widgets-2026-12-23)
 - [The Inspector describes the selection; its footer keeps the span verbs everyone uses (Split, Merge, Copy, Paste, Delete).](#where-controls-live-2026-11-26)
 - [Each block has two rows in edit mode, its name and view, then its tools; a tool row holds about six things, and more become named menus whose items say what they do and what they act on.](#where-controls-live-2026-11-26)
 - [Big jobs open as a mode inside their block; `⋯` menus hold settings, never one-off jobs; nothing moves without a named new home.](#where-controls-live-2026-11-26)
@@ -321,7 +324,7 @@ By area, in the order the entries were made:
 
 **Layers:** [Phase 2 Implementation (Layer Management — 2.4 part 1)](decisions-archive.md#phase-2-implementation-layer-management--24-part-1) · [Phase 2 Implementation (Layer Management — 2.4 part 2)](decisions-archive.md#phase-2-implementation-layer-management--24-part-2) · [Color Picker & Layer Defaults (Phase 2.x, 2026-06-30)](decisions-archive.md#color-picker--layer-defaults-phase-2x-2026-06-30) · [Layer Text Size (2026-09-27)](decisions-archive.md#layer-text-size-2026-09-27) · [Levels, Not Layers, in the Interface (2026-10-01)](decisions-archive.md#levels-not-layers-in-the-interface-2026-10-01) · [Group Spans Into Another Layer (2026-10-24)](decisions-archive.md#group-spans-into-another-layer-2026-10-24) · [Schema Review: Three Fields Cut (2026-10-31)](decisions-archive.md#schema-review-three-fields-cut-2026-10-31) · [Choosing What Copy to Layer Takes (2026-10-31)](decisions-archive.md#choosing-what-copy-to-layer-takes-2026-10-31) · [Shared Moments Move Together (2026-11-26)](#shared-moments-move-together-2026-11-26) · [Lining Up Either Way (2026-11-29)](#lining-up-either-way-2026-11-29)
 
-**Timeline and beat grid:** [Timeline](decisions-archive.md#timeline) · [Shared Timeline Axis (Phase 1.6)](decisions-archive.md#shared-timeline-axis-phase-16) · [Timeline Zoom & Scroll (Phase 2 polish)](decisions-archive.md#timeline-zoom--scroll-phase-2-polish) · [Beat Grid (2026-09-29)](decisions-archive.md#beat-grid-2026-09-29) · [Snapping Remembered as a Preference (2026-09-29)](decisions-archive.md#snapping-remembered-as-a-preference-2026-09-29) · [Getting Around the Timeline (2026-10-01)](decisions-archive.md#getting-around-the-timeline-2026-10-01) · [Beat Grid Input: Tap Along (2026-10-01)](decisions-archive.md#beat-grid-input-tap-along-2026-10-01) · [Tap-Along Refinements, Click to Seek, a Visible Pause (2026-10-01)](decisions-archive.md#tap-along-refinements-click-to-seek-a-visible-pause-2026-10-01) · [Click Track and Beat Matching (2026-10-24)](decisions-archive.md#click-track-and-beat-matching-2026-10-24) · [Numbering Hypermeter (2026-11-20)](#numbering-hypermeter-2026-11-20) · [The Bar Layer (2026-11-25)](#the-bar-layer-2026-11-25) · [Bars From Phrases, Phrases From Bars (2026-11-25)](#bars-from-phrases-phrases-from-bars-2026-11-25) · [The Tempo Lane (2026-11-25)](#the-tempo-lane-2026-11-25) · [Tempo Becomes Its Own Widget (2026-11-25)](#tempo-becomes-its-own-widget-2026-11-25) · [Normalize (2026-11-25)](#normalize-2026-11-25) · [The Tempo Widget, Settled (2026-11-25)](#the-tempo-widget-settled-2026-11-25) · [Widgets as Blocks (2026-11-25)](#widgets-as-blocks-2026-11-25) · [Segments, Not Form Diagram (2026-11-25)](#segments-not-form-diagram-2026-11-25) · [The Beat Grid From the Bars (2026-11-25)](#the-beat-grid-from-the-bars-2026-11-25) · [The Bars Menu Waits for the Bar Layer (2026-11-26)](#the-bars-menu-waits-for-the-bar-layer-2026-11-26) · [The Hypermeter Is Its Own Field (2026-11-26)](#the-hypermeter-is-its-own-field-2026-11-26) · [Tempo Gets a Tool Row (2026-11-26)](#tempo-gets-a-tool-row-2026-11-26) · [A Strip Under the Layer (2026-11-26)](#a-strip-under-the-layer-2026-11-26) · [Steady Between Ramps (2026-11-26)](#steady-between-ramps-2026-11-26) · [Normalize Reads in BPM (2026-11-30)](#normalize-reads-in-bpm-2026-11-30) · [Tempo-Map Corners on Another Layer (2026-11-30)](#tempo-map-corners-on-another-layer-2026-11-30) · [One Corner Choice for Every Tempo Map (2026-11-30)](#one-corner-choice-for-every-tempo-map-2026-11-30) · [The Tempo Map (2026-11-26)](#the-tempo-map-2026-11-26) · [Re-Tapping Boundaries (2026-11-26)](#re-tapping-boundaries-2026-11-26) · [The Texture Widget Is Called Streams (2026-11-28)](#the-texture-widget-is-called-streams-2026-11-28) · [Streams, Designed (2026-11-29)](#streams-designed-2026-11-29) · [Streams, Built (2026-11-29)](#streams-built-2026-11-29) · [The Widget You're Editing (2026-11-29)](#the-widget-youre-editing-2026-11-29) · [Attached Stream Ends Follow (2026-11-29)](#attached-stream-ends-follow-2026-11-29) · [UI Pass After Streams (2026-11-29)](#ui-pass-after-streams-2026-11-29) · [A Warning Before Removing Analysis (2026-11-29)](#a-warning-before-removing-analysis-2026-11-29) · [Streams: Moving, Retyping and Reordering (2026-11-29)](#streams-moving-retyping-and-reordering-2026-11-29) · [Streams From the Sections (2026-11-29)](#streams-from-the-sections-2026-11-29) · [Streams UI Pass (2026-11-30)](#streams-ui-pass-2026-11-30) · [Streams: Snapping, the Grid, and Splitting Where You Click (2026-11-30)](#streams-snapping-the-grid-and-splitting-where-you-click-2026-11-30) · [Streams Are Made of Sections (2026-11-30)](#streams-are-made-of-sections-2026-11-30) · [Streams Start as a Grid (2026-11-30)](#streams-start-as-a-grid-2026-11-30) · [Normalize Holds Chosen Lines (2026-11-29)](#normalize-holds-chosen-lines-2026-11-29)
+**Timeline and beat grid:** [Timeline](decisions-archive.md#timeline) · [Shared Timeline Axis (Phase 1.6)](decisions-archive.md#shared-timeline-axis-phase-16) · [Timeline Zoom & Scroll (Phase 2 polish)](decisions-archive.md#timeline-zoom--scroll-phase-2-polish) · [Beat Grid (2026-09-29)](decisions-archive.md#beat-grid-2026-09-29) · [Snapping Remembered as a Preference (2026-09-29)](decisions-archive.md#snapping-remembered-as-a-preference-2026-09-29) · [Getting Around the Timeline (2026-10-01)](decisions-archive.md#getting-around-the-timeline-2026-10-01) · [Beat Grid Input: Tap Along (2026-10-01)](decisions-archive.md#beat-grid-input-tap-along-2026-10-01) · [Tap-Along Refinements, Click to Seek, a Visible Pause (2026-10-01)](decisions-archive.md#tap-along-refinements-click-to-seek-a-visible-pause-2026-10-01) · [Click Track and Beat Matching (2026-10-24)](decisions-archive.md#click-track-and-beat-matching-2026-10-24) · [Numbering Hypermeter (2026-11-20)](#numbering-hypermeter-2026-11-20) · [The Bar Layer (2026-11-25)](#the-bar-layer-2026-11-25) · [Bars From Phrases, Phrases From Bars (2026-11-25)](#bars-from-phrases-phrases-from-bars-2026-11-25) · [The Tempo Lane (2026-11-25)](#the-tempo-lane-2026-11-25) · [Tempo Becomes Its Own Widget (2026-11-25)](#tempo-becomes-its-own-widget-2026-11-25) · [Normalize (2026-11-25)](#normalize-2026-11-25) · [The Tempo Widget, Settled (2026-11-25)](#the-tempo-widget-settled-2026-11-25) · [Widgets as Blocks (2026-11-25)](#widgets-as-blocks-2026-11-25) · [Segments, Not Form Diagram (2026-11-25)](#segments-not-form-diagram-2026-11-25) · [The Beat Grid From the Bars (2026-11-25)](#the-beat-grid-from-the-bars-2026-11-25) · [The Bars Menu Waits for the Bar Layer (2026-11-26)](#the-bars-menu-waits-for-the-bar-layer-2026-11-26) · [The Hypermeter Is Its Own Field (2026-11-26)](#the-hypermeter-is-its-own-field-2026-11-26) · [Tempo Gets a Tool Row (2026-11-26)](#tempo-gets-a-tool-row-2026-11-26) · [A Strip Under the Layer (2026-11-26)](#a-strip-under-the-layer-2026-11-26) · [Steady Between Ramps (2026-11-26)](#steady-between-ramps-2026-11-26) · [Normalize Reads in BPM (2026-11-30)](#normalize-reads-in-bpm-2026-11-30) · [Tempo-Map Corners on Another Layer (2026-11-30)](#tempo-map-corners-on-another-layer-2026-11-30) · [One Corner Choice for Every Tempo Map (2026-11-30)](#one-corner-choice-for-every-tempo-map-2026-11-30) · [The Tempo Map (2026-11-26)](#the-tempo-map-2026-11-26) · [Re-Tapping Boundaries (2026-11-26)](#re-tapping-boundaries-2026-11-26) · [The Texture Widget Is Called Streams (2026-11-28)](#the-texture-widget-is-called-streams-2026-11-28) · [Streams, Designed (2026-11-29)](#streams-designed-2026-11-29) · [Streams, Built (2026-11-29)](#streams-built-2026-11-29) · [The Widget You're Editing (2026-11-29)](#the-widget-youre-editing-2026-11-29) · [Attached Stream Ends Follow (2026-11-29)](#attached-stream-ends-follow-2026-11-29) · [UI Pass After Streams (2026-11-29)](#ui-pass-after-streams-2026-11-29) · [A Warning Before Removing Analysis (2026-11-29)](#a-warning-before-removing-analysis-2026-11-29) · [Streams: Moving, Retyping and Reordering (2026-11-29)](#streams-moving-retyping-and-reordering-2026-11-29) · [Streams From the Sections (2026-11-29)](#streams-from-the-sections-2026-11-29) · [Streams UI Pass (2026-11-30)](#streams-ui-pass-2026-11-30) · [Streams: Snapping, the Grid, and Splitting Where You Click (2026-11-30)](#streams-snapping-the-grid-and-splitting-where-you-click-2026-11-30) · [Streams Are Made of Sections (2026-11-30)](#streams-are-made-of-sections-2026-11-30) · [Streams Start as a Grid (2026-11-30)](#streams-start-as-a-grid-2026-11-30) · [Normalize Holds Chosen Lines (2026-11-29)](#normalize-holds-chosen-lines-2026-11-29) · [Tools Reach Across Widgets (2026-12-23)](#tools-reach-across-widgets-2026-12-23)
 
 **Point markers:** [Point Markers](decisions-archive.md#point-markers) · [Point Markers — Implementation (2026-07-03)](decisions-archive.md#point-markers--implementation-2026-07-03) · [Point Markers — Redesign (2026-07-04)](decisions-archive.md#point-markers--redesign-2026-07-04) · [Marker Band, Absent Events, and the Diagram Control Bar (2026-07-24, cont.)](decisions-archive.md#marker-band-absent-events-and-the-diagram-control-bar-2026-07-24-cont)
 
@@ -3328,3 +3331,55 @@ keep; the amount still starts from the headphone delay.
 
 lib/listeningDelay.ts (`shiftTimes`); components/DocumentSettingsDialog.tsx
 (`ShiftAllTimes`).
+
+## Tools Reach Across Widgets (2026-12-23)
+
+*From the maintainer, 2026-11-30: "flipping between the different widgets
+(especially between streams and segments) is getting kinda annoying". Seven
+proposals from a review of the interface after the Streams rebuild, approved
+on 2026-12-18.*
+
+**Decision, across widgets.** This changes "The Widget You're Editing"
+(2026-11-29), where any click in a block switched to it and the other
+widgets' keys stood down.
+- **Selecting in Segments leaves Streams being edited.** A click on a
+  Segments section, with Shift or ⌘ too, selects it, shows it in the
+  Inspector and, paused, moves the playhead to it. The stream in hand, and a
+  section started with B, carry on. A double-click on the section, or a click
+  anywhere else in the block (its name, a layer's name, empty space, an
+  edge), switches to Segments. As before, a click while it plays doesn't move
+  the playhead.
+- **A key Streams doesn't use goes on to Segments:** Q, /, = and Enter, with
+  ⌘C and ⌘V as before. B, R, S, the arrows and Delete always belong to the
+  block being edited; Delete with only a Segments section selected says so.
+  1 to 9 and ⌘J act on a selection in both blocks, so they go to the block
+  that has one. A widget's key handler returns true for a key that is its own,
+  and the key router passes on the rest.
+- **Normalize… is in Tempo's tool row too.** Its effect shows in Tempo, but
+  its only door was Segments' Bars menu. Both open one panel, on the same
+  bars: the selected bars of the bar layer, or all of them. The panel sits
+  under the block it was opened from and stays there while another block is
+  clicked, so dragging a corner on the diagram doesn't close it.
+
+**Decision, folds in Streams.**
+- **The prominence brush is numbered from four steps up,** with each step's
+  name on hover: five names pushed Split and Guides onto a second line. This
+  changes the tool-row half of "Four Default Calls"; the Inspector and the
+  right-click menu keep the names.
+- **The hint is shorter:** "Drag to switch streams on or off. Click a section
+  to shape it." Help says the rest.
+- **Three or more strip rows fold into one,** counting the grid's bar
+  numbers: the layer cut into the most sections, with a menu in its name to
+  show another. The guides still come from every chosen layer.
+- **An empty Pattern field waits behind Pattern…** in the Inspector. A
+  pattern already set shows.
+
+**Why.** Streams is drawn against the sections, so an analyst keeps looking
+back at Segments; each look cost two clicks and sent the next B to the wrong
+block. Keeping the keys that mark or remove with one visible owner means
+reaching across can't edit the wrong analysis.
+
+store/keyRouter.ts; uiStore (`segmentsSelected`, `normalizingIn`,
+`streamStripRow`); widgets/streams/ (keys, StreamsBlock, StreamSpanPanel);
+SegmentLayers; WorkArea; QuickEntryBar; NormalizePanel; lib/barTools.ts;
+TempoMenus (`NormalizeButton`); `e2e/acrossWidgets.e2e.ts`.

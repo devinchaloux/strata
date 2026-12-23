@@ -339,6 +339,17 @@ function SpanHitTarget({
   const hoverSpan = useUIStore((s) => s.hoverSpan)
   const spanTypes = useDocumentStore((s) => s.document?.vocabulary.spanTypes ?? EMPTY_TERMS)
 
+  // A double-click plays from the span's start, and makes Segments the widget
+  // being edited: a single click leaves Streams the one ("Tools Reach Across Widgets").
+  function handleDoubleClick() {
+    const ui = useUIStore.getState()
+    if (!ui.readingView && ui.activeWidget === 'streams') {
+      ui.setActiveWidget('segmentation')
+      ui.selectSpan(span.id)
+    }
+    ui.requestSeek(span.startTime, true)
+  }
+
   // Modifier-aware selection (Merge UX §1): plain click single-selects;
   // ctrl/cmd-click toggles; shift-click selects the range from the anchor.
   function handleClick(e: React.MouseEvent) {
@@ -347,7 +358,7 @@ function SpanHitTarget({
     e.stopPropagation()
     // A double tap plays from the span's start, as a double-click does.
     if (tappedWithFinger(e) && isDoubleTap(`span:${span.id}`)) {
-      useUIStore.getState().requestSeek(span.startTime, true)
+      handleDoubleClick()
       return
     }
     if (e.shiftKey) {
@@ -391,8 +402,7 @@ function SpanHitTarget({
       onMouseEnter={() => hoverSpan(span.id)}
       onMouseLeave={() => hoverSpan(null)}
       onClick={handleClick}
-      // Double-click plays from the span's start.
-      onDoubleClick={() => useUIStore.getState().requestSeek(span.startTime, true)}
+      onDoubleClick={handleDoubleClick}
     >
       {titleText && <title>{titleText}</title>}
     </rect>

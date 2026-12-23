@@ -26,7 +26,7 @@ import { EditingTag } from '@/components/EditingTag'
 import { PreviewTag } from '@/components/PreviewTag'
 import { RemoveWarning } from '@/components/RemoveWarning'
 import { NamedMenu } from '@/components/NamedMenu'
-import { GRID_BARS, GRID_BEATS, chosenGrid, clearStream, fillStream, gridBars, guideLayers, guideLines, hasGrid, isCovered, splitStreamSpan, stripLayers } from '@/lib/streamPaint'
+import { GRID_BARS, GRID_BEATS, chosenGrid, clearStream, fillStream, finestLayer, gridBars, guideLayers, guideLines, hasGrid, isCovered, splitStreamSpan, stripLayers } from '@/lib/streamPaint'
 import {
   addStream,
   blockSteps,
@@ -45,7 +45,6 @@ import {
   setStreamsBlock,
   setStreamType,
   stepName,
-  stepsNamed,
   streamColor,
   streamGroups,
   streamTerm,
@@ -63,6 +62,8 @@ import type { StrataDocument, StreamSpan, StreamsLayer } from '@/types/strata'
 
 const TOP_BAR_HEIGHT = 24
 const STRIP_H = 16
+/** This many strip rows fold into one with a switch. */
+const STRIP_FOLDS_AT = 3
 /** The Group list's last row, which asks for a new group's name. */
 const NEW_GROUP = '__new-group__'
 
@@ -120,7 +121,9 @@ export function StreamsBlock({ headerWidth, reading, controls }: { headerWidth: 
  * (docs/decisions.md, "Streams Are Made of Sections"). A click goes to a
  * section's start and a double-click plays from there, as on Segments.
  * Shift-click picks the section as a stretch over the selected streams, for
- * a prominence step to paint (a second Shift-click stretches it).
+ * a prominence step to paint (a second Shift-click stretches it). Three rows
+ * or more fold into one, the finest layer's, with a menu in its name to show
+ * another (docs/decisions.md, "Tools Reach Across Widgets").
  */
 function SectionStrip({ doc, headerWidth }: { doc: StrataDocument; headerWidth: number }) {
   const on = useUIStore((s) => s.streamGuides)
@@ -128,6 +131,7 @@ function SectionStrip({ doc, headerWidth }: { doc: StrataDocument; headerWidth: 
   const zoom = useUIStore((s) => s.zoom)
   const scrollOffset = useUIStore((s) => s.scrollOffset)
   const range = useUIStore((s) => s.streamRange)
+  const chosenRow = useUIStore((s) => s.streamStripRow)
   if (!on) return null
   const layers = stripLayers(doc, guideIds)
   const bars = gridBars(doc, guideIds)
@@ -148,6 +152,8 @@ function SectionStrip({ doc, headerWidth }: { doc: StrataDocument; headerWidth: 
     })),
     ...(bars.length ? [{ key: 'grid', name: 'Bars', cells: bars.map((b) => ({ id: `bar-${b.from}`, from: b.from, to: b.to, text: String(b.bar), full: `Bar ${b.bar}`, kind: '' })) }] : []),
   ]
+  const folded = rowsOf.length >= STRIP_FOLDS_AT
+  const shown = folded ? [rowsOf.find((r) => r.key === chosenRow) ?? rowsOf.find((r) => r.key === finestLayer(layers)?.id) ?? rowsOf[0]] : rowsOf
   const pick = (e: React.MouseEvent, cell: Cell, row: Cell[]) => {
     const ui = useUIStore.getState()
     // Alt-click: the selected streams on in every section of this kind (every
@@ -184,10 +190,30 @@ function SectionStrip({ doc, headerWidth }: { doc: StrataDocument; headerWidth: 
   }
   return (
     <div className="flex w-full flex-col border-b" style={{ borderColor: 'var(--hairline)' }}>
-      {rowsOf.map((row) => (
+      {shown.map((row) => (
         <div key={row.key} className="flex w-full" style={{ height: STRIP_H }} aria-label={`Sections from ${row.name}`}>
           {/* The layer's name, drawn by CSS from data-name, so it isn't a second copy of the name in the page's text. */}
-          <div className="shrink-0 truncate pl-2 text-[10px] leading-4 before:content-[attr(data-name)]" style={{ width: headerWidth, color: 'var(--ink-faint)' }} data-name={row.name} title={row.name} />
+          {folded ? (
+            <div className="flex shrink-0 items-center pl-1" style={{ width: headerWidth }}>
+              <NamedMenu
+                trigger={
+                  <button type="button" className="flex h-4 max-w-full items-center gap-0.5 rounded px-1 text-[10px] leading-4 hover:bg-accent" style={{ color: 'var(--ink-muted)' }} aria-label={`Strip shows ${row.name}`} title={`${row.name}. Click to show another layer’s sections here.`}>
+                    {headerWidth > 60 && <span className="truncate before:content-[attr(data-name)]" data-name={row.name} />}
+                    <ChevronDown size={10} className="shrink-0" />
+                  </button>
+                }
+                rest="The guides still come from every layer chosen in Guides."
+                items={rowsOf.map((r) => ({
+                  name: r.name,
+                  shortcut: r.key === row.key ? '✓' : undefined,
+                  hint: r.key === 'grid' ? 'Show the grid’s bar numbers here.' : `Show the sections of ${r.name} here.`,
+                  onSelect: () => useUIStore.getState().setStreamStripRow(r.key),
+                }))}
+              />
+            </div>
+          ) : (
+            <div className="shrink-0 truncate pl-2 text-[10px] leading-4 before:content-[attr(data-name)]" style={{ width: headerWidth, color: 'var(--ink-faint)' }} data-name={row.name} title={row.name} />
+          )}
           <div className="relative min-w-0 flex-1 overflow-hidden">
             {row.cells.map((c) => {
               const inRange = !!range && c.from >= range.from - 1e-3 && c.to <= range.to + 1e-3
@@ -257,7 +283,7 @@ function ToolRow({ doc }: { doc: StrataDocument }) {
   const hint = hit
     ? null
     : hasGuides
-      ? 'Click or drag to switch streams on, down across rows too; drag over a section to switch it off; click one to shape it'
+      ? 'Drag to switch streams on or off. Click a section to shape it.'
       : 'Drag in a row, or press B to start and stop'
 
   return (
@@ -311,7 +337,8 @@ function AddStreamMenu({ doc }: { doc: StrataDocument }) {
  * A prominence step is a brush that paints its level over the sections
  * dragged across. Switching streams on and off needs no tool: it is what a
  * click or drag in the rows does. Named, as the Inspector names them; 1 2 3
- * are their keys. With more than three steps they are numbered.
+ * are their keys. From four steps up they are numbered, so the row stays on
+ * one line, and hovering one gives its name.
  */
 function PaintControls({ doc }: { doc: StrataDocument }) {
   const paint = useUIStore((s) => s.streamPaint)
@@ -323,17 +350,20 @@ function PaintControls({ doc }: { doc: StrataDocument }) {
       <span className="flex items-center gap-0.5" role="group" aria-label="Prominence brush">
         {Array.from({ length: steps }, (_, i) => {
           const on = paint === 'value' && step === i
+          const name = stepName('prominence', i, steps)
+          const numbered = steps >= 4
           return (
             <button
               key={i}
               type="button"
               aria-pressed={on}
               onClick={() => setPaint(on ? null : 'value', i)}
-              title={`Paint ${stepName('prominence', i, steps)} over the sections you drag across. With sections selected, ${i + 1} sets them.`}
+              aria-label={numbered ? `${i + 1}: ${name}` : undefined}
+              title={`${name}: paint it over the sections you drag across. With sections selected, ${i + 1} sets them.`}
               className="h-5 rounded border px-1.5 text-[11px]"
               style={toolBox(on)}
             >
-              {steps <= 3 || stepsNamed('prominence', steps) ? stepName('prominence', i, steps) : i + 1}
+              {numbered ? i + 1 : name}
             </button>
           )
         })}

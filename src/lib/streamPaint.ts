@@ -125,6 +125,11 @@ export function stripLayers(doc: StrataDocument, guideIds: string[] | null): Lay
   return coarsest ? [coarsest] : []
 }
 
+/** The finest of some layers, the one cut into the most sections: what the strip shows once it folds to one row. */
+export function finestLayer(layers: Layer[]): Layer | undefined {
+  return layers.reduce<Layer | undefined>((best, l) => (!best || segmentSpans(l).length > segmentSpans(best).length ? l : best), undefined)
+}
+
 /** The beat grid's bars, numbered, when the grid is a guide: the strip's row for it. */
 export function gridBars(doc: StrataDocument, ids: string[] | null): Array<{ from: number; to: number; bar: number }> {
   if (!gridChoice(doc, ids)) return []
