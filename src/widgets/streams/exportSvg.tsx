@@ -10,8 +10,8 @@ import { sectionCaption, sectionPattern, streamsLayout, STREAM_GROUP_H } from '.
 import type { FigurePart } from '../segmentation/exportSvg'
 import type { StrataDocument } from '@/types/strata'
 
-const LABEL_COLOR = '#334155'
-const GROUP_COLOR = '#64748b'
+const LABEL_COLOR = '#28282b'
+const GROUP_COLOR = '#626267'
 
 
 function tab(text: string, y: number, color: string, weight = 400): string {

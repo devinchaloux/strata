@@ -100,13 +100,13 @@ function SortableLayerHeaderRow({
     opacity: isDragging ? 0.6 : 1,
     zIndex: isDragging ? 10 : undefined,
     position: 'relative',
-    // Background tint (in addition to the accent bar below) — a thin 2.5px
+    // Background tint (in addition to the accent bar below) — a thin 3px
     // edge bar reads as decorative in peripheral vision during fast
     // annotation; a full-row tint is what actually answers "which layer am I
     // about to place a boundary in?" at a glance. Matches the original 0.4 §2
     // spec ("left accent bar, background tint, or similar") — only the bar
     // half of that was built.
-    backgroundColor: active ? 'hsl(var(--primary) / 0.07)' : undefined,
+    backgroundColor: active ? 'var(--guide-faint)' : undefined,
   }
 
   // Reading: the level's name, and an eye that hides it from this view only
@@ -149,7 +149,7 @@ function SortableLayerHeaderRow({
       {active && (
         <span
           aria-hidden
-          className="absolute left-0 top-0 h-full w-[2.5px]"
+          className="absolute left-0 top-0 h-full w-[3px]"
           style={{ backgroundColor: 'hsl(var(--primary))' }}
         />
       )}

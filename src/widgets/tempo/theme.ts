@@ -25,8 +25,8 @@ export const EDITOR_TEMPO_THEME: TempoTheme = {
 
 /** For export: literal colours, matching the Segments print theme's inks. */
 export const PRINT_TEMPO_THEME: TempoTheme = {
-  ink: '#334155',
-  inkFaint: '#94a3b8',
+  ink: '#28282b',
+  inkFaint: '#949499',
   smooth: '#2563eb',
   map: '#b45309',
 }
