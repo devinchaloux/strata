@@ -224,7 +224,7 @@ function Level({
       style={{ marginLeft: depth * 14 }}
     >
       <header className="flex items-baseline gap-2">
-        <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{layer.label}</span>
+        <span className="ink-heading">{layer.label}</span>
         {heading && <h2 className={`font-semibold text-foreground ${reading ? 'text-xl' : 'text-sm'}`}>{heading}</h2>}
         <span className="text-xs tabular-nums text-muted-foreground">
           {mmss(span.startTime)}–{mmss(span.endTime)}

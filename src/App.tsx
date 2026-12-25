@@ -45,6 +45,7 @@ import { spanNeighbour, firstSpan, spanRange } from '@/lib/spanNav'
 import { segmentSpans } from '@/lib/layers'
 import { newGestureKey, withHistoryGroup } from '@/store/history'
 import { computePps, scrollableWidth, clampScrollOffset } from '@/lib/timeline'
+import { applyAppearance } from '@/lib/appearance'
 import { isTypingTarget } from '@/lib/typing'
 
 // ---------------------------------------------------------------------------
@@ -366,6 +367,10 @@ export default function App() {
   } = useFileIO()
 
   const loadDocument = useDocumentStore((s) => s.loadDocument)
+  // The reader's ink and typeface. Here, not in main.tsx: an embed keeps the defaults.
+  const ink = useUIStore((s) => s.ink)
+  const face = useUIStore((s) => s.face)
+  useLayoutEffect(() => applyAppearance(ink, face), [ink, face])
   const appMessage = useUIStore((s) => s.appMessage)
   const dismissAppMessage = useUIStore((s) => s.dismissAppMessage)
   const setExportOpen = useUIStore((s) => s.setExportOpen)
@@ -711,7 +716,7 @@ export default function App() {
           show on the next. */}
       <header
         ref={headerRef}
-        className={`sticky top-0 z-40 flex shrink-0 items-center gap-1 border-b border-border bg-background px-3 ${
+        className={`app-bar sticky top-0 z-40 flex shrink-0 items-center gap-1 bg-background px-3 text-foreground ${
           phoneReading ? 'min-h-10 flex-wrap py-1.5' : 'h-10'
         }`}
       >
