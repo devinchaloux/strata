@@ -9,9 +9,9 @@ import { gridLines, segmentEnd, sortedSegments, barLength } from '@/lib/beatGrid
 import type { GridSegment } from '@/types/strata'
 import { TimelineScrollbar } from './TimelineScrollbar'
 
-const RULER_HEIGHT = 20  // px — the baseline, its ticks and the times beside them
-const TICK_HEIGHT = 17   // px — a labelled tick, hanging from the baseline
-const FINE_TICK = 6      // px — the ticks between
+const RULER_HEIGHT = 24  // px — the baseline, its ticks and the times under them
+const TICK_HEIGHT = 9    // px — a labelled tick, hanging from the baseline; the playhead ends with it, above the times
+const FINE_TICK = 5      // px — the ticks between
 const MEASURE_HEIGHT = 18 // px — the selection's dimension line, under the times (editor only)
 const BAR_STRIP = 12     // px — bar-number strip above the time labels, when there's a beat grid
 
@@ -146,23 +146,28 @@ export function TimelineAxis({
                   <line key={x} x1={x} y1={0} x2={x} y2={FINE_TICK} strokeWidth={0.75} />
                 ))}
               </g>
-              {ticks.map((tick) => (
+              {ticks.map((tick) => {
+                // Centred under its tick; pushed in from either end of the ruler, so none is cut off.
+                const half = estimateTextWidth(tick.label, 11) / 2 + 1
+                const x = Math.max(half, Math.min(svgWidth - half, tick.x)) - tick.x
+                return (
                 <g key={tick.index} transform={`translate(${tick.x}, ${strip})`}>
                   {/* Half a pixel in, so the tick at 0:00 isn't cut by the edge. */}
                   <line x1={0.5} y1={0} x2={0.5} y2={TICK_HEIGHT} stroke="var(--head)" strokeWidth={1} />
-                  {/* A time that would be cut off at the end of the ruler is left out; its tick stays. */}
-                  {tick.x + 5 + estimateTextWidth(tick.label, 11) <= svgWidth && <text
-                    x={5}
-                    y={TICK_HEIGHT - 0.5}
+                  <text
+                    x={x}
+                    y={RULER_HEIGHT - 4}
+                    textAnchor="middle"
                     fill="var(--head)"
                     fontSize={11}
                     fontWeight={500}
                     style={{ fontVariantNumeric: 'tabular-nums' }}
                   >
                     {tick.label}
-                  </text>}
+                  </text>
                 </g>
-              ))}
+                )
+              })}
             </svg>
 
             {measures && (
@@ -171,7 +176,7 @@ export function TimelineAxis({
 
             {/* Playback cursor — its own component, so only it redraws per frame */}
             <div className="pointer-events-none absolute inset-x-0" style={{ top: strip }}>
-              <Playhead height={RULER_HEIGHT} />
+              <Playhead height={TICK_HEIGHT} />
             </div>
           </>
         ) : (

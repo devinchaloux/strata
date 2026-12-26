@@ -247,7 +247,7 @@ aren't part of this repository.
 - [One dark ink (graphite, or Oxford blue) colors the app's frame: a solid app bar, the headings, a rule above each heading and small marks. Every other surface is white or a neutral grey.](#one-ink-and-ibm-plex-2026-12-25)
 - [Tools are plain words on softly rounded grey buttons, in every tool row; small commands among the Inspector's fields are underlined words; blocks and the video are square.](#round-buttons-and-what-sticks-2026-12-26)
 - [The ruler is an engraved scale, ticks of two lengths hanging from one line; in the editor a dimension line under it shows how long the selected spans last.](#a-measuring-ruler-bracket-icons-and-a-flush-bar-2026-12-26)
-- [The playhead is one plain 2 px line, the same in every block and on the ruler.](#paint-select-erase-2026-12-26)
+- [The playhead is one plain 2 px line, the same in every block and on the ruler, where it ends above the times; each time is centered under its tick.](#paint-select-erase-2026-12-26)
 - [Split, Merge, Copy to layer and Group carry icons drawn as brackets, always beside their names.](#a-measuring-ruler-bracket-icons-and-a-flush-bar-2026-12-26)
 - [Inter is the default font; IBM Plex and Commissioner are choices.](#round-buttons-and-what-sticks-2026-12-26)
 - [The Inspector widens by dragging its edge, and keeps that width in this browser.](#round-buttons-and-what-sticks-2026-12-26)
@@ -3390,7 +3390,7 @@ from scratch". Six were tried in the working editor; these three stayed.*
 **Decision.**
 - **The ruler is an engraved scale.** Ticks of two lengths hang from one
   solid line that ends where the track does, each labelled tick with its time
-  right beside it. The fine ticks divide the interval evenly (5 seconds under
+  under it (beside it at first; see "Paint, Select, Erase"). The fine ticks divide the interval evenly (5 seconds under
   30-second labels) and drop out when they would crowd. The playhead gets a
   solid head on the ruler, so it can't be taken for a boundary. (Changed the
   same day: "Paint, Select, Erase".)
@@ -3435,8 +3435,8 @@ the rest of the editor.*
   browser's blue and heavy arrows.
 - **In the commentary, the layer's name is regular grey** beside its span's
   bold label, which is what a reader looks for.
-- **A time that would be cut off at the ruler's end is left out**; its tick
-  stays.
+- **A time that would be cut off at the ruler's end moves in** to fit; its
+  tick stays put.
 
 **Why.** Three kinds of button sat side by side: plain words, outlined chips
 and filled boxes. An outlined chip and a filled field also looked alike.
@@ -3562,6 +3562,9 @@ eraser option?"*
 - **The playhead is one plain line**, 2 px, the same in every block and on the
   ruler. Its pointed head on the ruler sat on the times, and the line above it
   was fainter, so the two looked like different things.
+- **The ruler's times sit under their ticks**, centered, and the playhead stops
+  at the ticks. Beside the ticks, the times were in the playhead's way wherever
+  it went, which the maintainer spotted as the cause.
 
 **Why.** A drag from a section used to erase, and 3 px of movement made a
 click a drag, so trying to select a section often removed it.
