@@ -364,8 +364,8 @@ export default function App() {
   const selectedMarkerId = useUIStore((s) => s.selectedPointMarkerId)
   const selectPointMarker = useUIStore((s) => s.selectPointMarker)
   const selectedCount = selectedSpanCount + (selectedMarkerId ? 1 : 0)
-  // A stream span counts as a selection too (widgets/streams/StreamSpanPanel.tsx).
-  const streamSelected = useUIStore((s) => (s.activeWidget === 'streams' && s.streamSpanId ? 1 : 0))
+  // A stream's section counts as a selection too, and so does a block of time across streams, blank or not (widgets/streams/StreamSpanPanel.tsx).
+  const streamSelected = useUIStore((s) => (s.activeWidget === 'streams' && (s.streamSpanId || s.streamRange) ? 1 : 0))
 
   // On a phone Strata reads and plays but doesn't edit (decisions.md, "Read
   // and Play on a Phone"): the reading view stacks, and the editor is a note.

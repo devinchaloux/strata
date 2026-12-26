@@ -35,7 +35,7 @@ import { snapToActiveGrid } from '@/store/snap'
 import { Playhead } from './Playhead'
 import { SegmentationFigure, type SpanDecoration } from '@/widgets/segmentation/figure'
 import { EDITOR_THEME } from '@/widgets/segmentation/theme'
-import { safeFill } from '@/lib/palette'
+import { SELECT_BLUE, safeFill } from '@/lib/palette'
 import type { Layer, Span, SegmentationData, PointMarker, VocabTerm, GridSegment } from '@/types/strata'
 import {
   ContextMenu,
@@ -59,7 +59,7 @@ const MARKER_DRAG_THRESHOLD_PX = 3
 // Selection styling (BriFormer convention): a light grey box fills the selected
 // span's rectangle with a blue outline — the blue reads even when the span
 // already has a grey/colored fill. Hover is a fainter grey wash, no outline.
-const SELECT_BLUE = '#2563eb'
+
 // Normalize's preview lines: apart from the selection's blue.
 const PREVIEW_AMBER = '#d97706'
 const SELECT_GREY = '#64748b'

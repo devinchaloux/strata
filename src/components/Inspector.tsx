@@ -15,7 +15,7 @@ import { PanelRightClose, PanelRightOpen, X } from 'lucide-react'
 import { INSPECTOR_RANGE, INSPECTOR_WIDTH, useUIStore } from '@/store/uiStore'
 import { MetadataPanel } from './MetadataPanel'
 import { PointMarkerPanel } from './PointMarkerPanel'
-import { StreamSpanPanel } from '@/widgets/streams/StreamSpanPanel'
+import { StreamBlockPanel, StreamSpanPanel } from '@/widgets/streams/StreamSpanPanel'
 
 const RAIL_WIDTH = 32
 
@@ -74,8 +74,12 @@ export function Inspector({ collapsed, onToggle }: { collapsed: boolean; onToggl
   const streamCount = useUIStore((s) => (s.activeWidget === 'streams' ? s.streamSpanIds.length : 0))
   const streamIds = useUIStore((s) => s.streamSpanIds)
   const streamsActive = useUIStore((s) => s.activeWidget === 'streams')
-  const hasSelection = count > 0 || hasMarkerSelection || !!streamSpanId
-  const title = streamSpanId
+  // A block of time across streams, which may hold no whole section yet.
+  const streamBlock = useUIStore((s) => s.activeWidget === 'streams' && !!s.streamRange)
+  const hasSelection = count > 0 || hasMarkerSelection || !!streamSpanId || streamBlock
+  const title = streamBlock && !streamSpanId
+    ? 'Selection'
+    : streamSpanId
     ? streamCount > 1
       ? `${streamCount} sections`
       : 'Section'
@@ -149,6 +153,8 @@ export function Inspector({ collapsed, onToggle }: { collapsed: boolean; onToggl
       <div className="min-h-0 flex-1 overflow-y-auto">
         {streamSpanId ? (
           <StreamSpanPanel key={streamIds.join(',')} spanIds={streamIds.length ? streamIds : [streamSpanId]} />
+        ) : streamBlock ? (
+          <StreamBlockPanel />
         ) : hasMarkerSelection ? (
           <PointMarkerPanel />
         ) : hasSelection ? (

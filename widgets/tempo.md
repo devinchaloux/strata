@@ -106,8 +106,8 @@ deviation beyond it is drawn clipped, with a cap.
 - **Hidden blocks** come back from chips beside Add widget. The
   names' collapse is shared, on the ruler under every block, and zoom is in the
   play bar.
-- **The tool row,** while Tempo is the widget being edited, in the top bar (docs/decisions.md,
-  "Tempo Gets a Tool Row"): **View ▾** (As marked, Smoothed, Deviation, Tempo map, each
+- **The tools,** while Tempo is the widget being edited, at the right end of the top bar (docs/decisions.md,
+  "Tempo Gets a Tool Row" and "Add, Change, View"): **View ▾** (As marked, Smoothed, Deviation, Tempo map, each
   a check; Corners on, while Tempo map is shown; Smoothing, from Auto, active
   when Smoothed or Deviation is shown)
   and **Scale ▾** (From the data, or Fixed, a range in BPM). Each names the

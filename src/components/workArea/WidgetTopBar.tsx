@@ -1,7 +1,7 @@
 /**
  * The Segments block's top bar: it defines the block's upper edge and holds
- * the collapse toggle, "show" chips for hidden layers, the quick-entry
- * switch and the zoom controls.
+ * the tools (what adds, what changes the selection, how it looks) and "show"
+ * chips for hidden layers.
  * Split out of ../WorkArea.tsx, which assembles the block.
  */
 import { useState, type ReactNode } from 'react'
@@ -14,7 +14,7 @@ import { MENU_TRIGGER } from '@/lib/toolRow'
 import { useDocumentStore } from '@/store/documentStore'
 import { useUIStore, type QuickEntry } from '@/store/uiStore'
 import { AddLayerPopover } from '@/components/AddLayerPopover'
-import { DiagramControlBar } from '@/components/DiagramControlBar'
+import { DiagramControlBar, SelectionTools } from '@/components/DiagramControlBar'
 import { GridPopover } from '@/components/GridPopover'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { segmentSpans } from '@/lib/layers'
@@ -46,15 +46,26 @@ export function WidgetTopBar({
       // About six things (docs/decisions.md, "Where Controls Live").
       tools={
         showTools
-          ? () => (
-              <>
-                <DiagramControlBar />
-                <AddLayerPopover />
-                <GridPopover />
-                <BarsMenu />
-                <QuickEntrySwitch />
-              </>
-            )
+          ? {
+              add: () => (
+                <>
+                  <DiagramControlBar />
+                  <AddLayerPopover />
+                </>
+              ),
+              change: () => (
+                <>
+                  <SelectionTools />
+                  <BarsMenu />
+                </>
+              ),
+              view: () => (
+                <>
+                  <GridPopover />
+                  <QuickEntrySwitch />
+                </>
+              ),
+            }
           : undefined
       }
       toolsKey={`${showTools}|${editing}|${hasBars}`}

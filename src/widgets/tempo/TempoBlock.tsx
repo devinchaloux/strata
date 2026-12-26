@@ -57,12 +57,14 @@ export function TempoBlock({
         tags={editing && !reading && <EditingTag />}
         tools={
           editing && !reading
-            ? () => (
-                <>
-                  <TempoViewMenu layers={layers} />
-                  <TempoScaleMenu layers={layers} />
-                </>
-              )
+            ? {
+                view: () => (
+                  <>
+                    <TempoViewMenu layers={layers} />
+                    <TempoScaleMenu layers={layers} />
+                  </>
+                ),
+              }
             : undefined
         }
         toolsKey={String(editing)}

@@ -4,15 +4,15 @@
  * shared timeline, one row per stream, grouped when the analyst groups them.
  *
  * While it is the widget being edited it shows, top to bottom:
- * - the tool row: + Stream, the prominence steps (a brush),
- *   Split ▾, Group (two or more streams selected), a chip naming the tool or
- *   stretch in hand, and the Guides chip;
+ * - the tools, in the name bar: + Stream; then what changes the selection
+ *   (prominence, Clear, Split ▾, Ramp ▾, Merge, Group), greyed while there
+ *   is none; then a chip naming the selected block; Guides at the right end;
  * - the section strip: a clickable row per guide layer (and the grid's bars);
  * - the streams: a header column (grip, name, ⋯) and the canvas
  *   (./StreamsCanvas.tsx), where every pointer gesture lives.
- * The keys are in ./keys.ts; the Inspector's content in ./StreamSpanPanel.tsx.
+ * The keys are in ./keys.ts, and what they and the tools do in ./actions.ts; the Inspector's content in ./StreamSpanPanel.tsx.
  */
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { BlockBar } from '@/components/workArea/BlockBar'
 import { startsEditing } from '@/lib/startsEditing'
 import { KEY } from '@/lib/platform'
@@ -30,13 +30,12 @@ import { PreviewTag } from '@/components/PreviewTag'
 import { RemoveWarning } from '@/components/RemoveWarning'
 import { TOOL, TOOL_NOTE } from '@/lib/toolRow'
 import { NamedMenu } from '@/components/NamedMenu'
-import { GRID_BARS, GRID_BEATS, chosenGrid, clearStream, fillStream, gridBars, guideLayers, guideLines, hasGrid, isCovered, splitStreamSpan, stripLayers } from '@/lib/streamPaint'
+import { GRID_BARS, GRID_BEATS, chosenGrid, clearStream, fillStream, gridBars, guideLayers, guideLines, hasGrid, isCovered, stripLayers } from '@/lib/streamPaint'
 import {
   addStream,
   blockSteps,
   clampSteps,
   DEPTH_SHOWN,
-  findStreamSpan,
   losesData,
   moveGroupBefore,
   moveStreamBeside,
@@ -56,12 +55,13 @@ import {
   updateGroup,
   updateStream,
   addGroup,
-  fromStep,
   toStep,
 } from '@/lib/streams'
-import { rampStart, sectionAt, sectionLevel, setLevels, updateSections, withRamp } from '@/lib/streamSections'
-import { groupByFamily, groupStreams } from '@/lib/streamGroups'
+import { rampStart, sectionAt, sectionLevel } from '@/lib/streamSections'
+import { sectionsInside, sharesStream, type StreamBlock } from '@/lib/streamBlock'
+import { groupByFamily } from '@/lib/streamGroups'
 import { withOwnTerm } from '@/lib/streamVocab'
+import { blockName, clearSelection, groupSelection, holds, mergeSelection, ramp, setProminence, splitAt, targetSections } from './actions'
 import { StreamsCanvas } from './StreamsCanvas'
 import { StreamTermPicker } from './StreamTermPicker'
 import { STREAM_GROUP_H, STREAM_ROW_H, groupHeight, streamsLayout, type StreamsRow } from './theme'
@@ -76,6 +76,7 @@ export function StreamsBlock({ headerWidth, reading, controls }: { headerWidth: 
   const active = useUIStore((s) => s.activeWidget === 'streams') && !reading
   const setActiveWidget = useUIStore((s) => s.setActiveWidget)
   const [folded, setFolded] = useState<Set<string>>(new Set())
+  useBlockSections(doc)
   if (!doc) return null
   const { rows, height } = streamsLayout(doc, folded)
   const toggleFold = (id: string) => setFolded((f) => (f.has(id) ? new Set([...f].filter((x) => x !== id)) : new Set([...f, id])))
@@ -109,6 +110,21 @@ export function StreamsBlock({ headerWidth, reading, controls }: { headerWidth: 
   )
 }
 
+/**
+ * Keeps the selected sections in step with the block: whatever a tool, a key
+ * or Undo does to it, the Inspector shows the sections now wholly inside.
+ */
+function useBlockSections(doc: StrataDocument | null) {
+  const range = useUIStore((s) => s.streamRange)
+  const layerIds = useUIStore((s) => s.streamLayerIds)
+  const selected = useUIStore((s) => s.streamSpanIds)
+  useEffect(() => {
+    if (!doc || !range) return
+    const ids = sectionsInside(doc, { layerIds, from: range.from, to: range.to }).map((s) => s.id)
+    if (ids.join() !== selected.join()) useUIStore.getState().setStreamBlockSpans(ids)
+  }, [doc, range, layerIds, selected])
+}
+
 // ── The section strip ──
 
 /**
@@ -116,8 +132,8 @@ export function StreamsBlock({ headerWidth, reading, controls }: { headerWidth: 
  * Segments shows them, and one of bar numbers when the grid is a guide
  * (docs/decisions.md, "Streams Are Made of Sections"). A click goes to a
  * section's start and a double-click plays from there, as on Segments.
- * Shift-click picks the section as a stretch over the selected streams, for
- * a prominence step to paint (a second Shift-click stretches it).
+ * Shift-click selects the section's time as a block across the selected
+ * streams, as a drag over them would (a second Shift-click stretches it).
  */
 function SectionStrip({ doc, headerWidth }: { doc: StrataDocument; headerWidth: number }) {
   const on = useUIStore((s) => s.streamGuides)
@@ -220,44 +236,34 @@ function SectionStrip({ doc, headerWidth }: { doc: StrataDocument; headerWidth: 
 
 // ── The tool row ──
 
-/** A tool in the hand is a solid cell; the rest are the row's plain ones. */
+/** The prominence the selection is at is a solid cell; the rest are the row's plain ones. */
 const toolCell = (on: boolean) => `${TOOL} ${on ? 'bg-(--ink-primary)! text-(--canvas)!' : ''}`
+
+/** The selected block, for the tools to redraw when it changes. */
+function useBlock(): StreamBlock | null {
+  const range = useUIStore((s) => s.streamRange)
+  const layerIds = useUIStore((s) => s.streamLayerIds)
+  return range && layerIds.length ? { layerIds, from: range.from, to: range.to } : null
+}
 
 /** The name bar, and the tools in it while Streams is being edited. */
 function StreamsBar({ doc, active, reading, controls }: { doc: StrataDocument; active: boolean; reading: boolean; controls?: ReactNode }) {
-  const setPaint = useUIStore((s) => s.setStreamPaint)
   const setPending = useUIStore((s) => s.setStreamPendingStart)
-  const setRange = useUIStore((s) => s.setStreamRange)
-  const spanId = useUIStore((s) => s.streamSpanId)
   const pending = useUIStore((s) => s.streamPendingStart)
-  const currentTime = useUIStore((s) => s.currentTime)
-  const paint = useUIStore((s) => s.streamPaint)
-  const step = useUIStore((s) => s.streamPaintStep)
-  const guideIds = useUIStore((s) => s.streamGuideLayerIds)
   const range = useUIStore((s) => s.streamRange)
   const layerIds = useUIStore((s) => s.streamLayerIds)
-  const hit = spanId ? findStreamSpan(doc, spanId) : null
-  const t = hit ? Math.max(hit.span.startTime, Math.min(hit.span.endTime, currentTime)) : currentTime
-  const hasGuides = guideLines(doc, guideIds).length > 0
-  const steps = blockSteps(doc).prominence
+  const anySection = useUIStore((s) => s.streamSpanIds.length > 0)
+  const guideIds = useUIStore((s) => s.streamGuideLayerIds)
+  const guides = useUIStore((s) => s.streamGuides) && guideLines(doc, guideIds).length > 0
 
-  // What is in hand, named in one chip that puts it down. Nothing in hand: a hint.
-  const inHand: { text: string; stop: () => void } | null =
+  // What is selected, or waiting, named in one chip that lets go of it. Nothing: a hint.
+  const chip: { text: string; stop: () => void } | null =
     pending !== null
       ? { text: `● From ${formatClock(pending)}: press B where it stops`, stop: () => setPending(null) }
-      : paint === 'value'
-        ? { text: `Painting ${stepName('prominence', step, steps)}`, stop: () => setPaint(null) }
-        : paint === 'erase'
-          ? { text: 'Erasing', stop: () => setPaint(null) }
-          : paint === 'split'
-            ? { text: 'Splitting at a guide line', stop: () => setPaint(null) }
-            : range
-              ? { text: `${range.label} in ${layerIds.length === 1 ? '1 stream' : `${layerIds.length} streams`}: press 1–${Math.min(9, steps)}`, stop: () => setRange(null) }
-              : null
-  const hint = hit ? null : hasGuides ? 'Drag over blank space to add; click or drag over sections to select them' : 'Drag in a row, or press B to start and stop'
-  const splits = ((hit && !paint) || paint === 'split') && pending === null
-  const several = layerIds.length > 1
-  const brushes = hasGuides || !!hit
+      : range && layerIds.length
+        ? { text: blockName(range.label, layerIds.length), stop: () => useUIStore.getState().selectStream(useUIStore.getState().streamLayerId, null) }
+        : null
+  const hint = anySection ? null : layerIds.length > 1 ? 'Now drag over the time to change, or Shift-click a section’s name above.' : guides ? 'Drag to select. Click a blank cell to add.' : 'Drag to select. Alt-drag to draw a section.'
 
   return (
     <BlockBar
@@ -270,43 +276,27 @@ function StreamsBar({ doc, active, reading, controls }: { doc: StrataDocument; a
       }
       tools={
         active
-          ? (short) => (
-              <>
-                <AddStreamMenu doc={doc} />
-                {brushes && <PaintControls doc={doc} short={short} />}
-                <button
-                  type="button"
-                  aria-pressed={paint === 'erase'}
-                  onClick={() => setPaint(paint === 'erase' ? null : 'erase')}
-                  title="Click or drag over sections to erase them"
-                  className={toolCell(paint === 'erase')}
-                >
-                  Eraser
-                </button>
-                {splits && <SplitMenu doc={doc} span={hit?.span ?? null} t={t} />}
-                {pending === null && <RampMenu doc={doc} />}
-                {several && <SelectSectionsMenu doc={doc} />}
-                {several && <GroupButton />}
-                <GuidesChip doc={doc} short={short} />
-              </>
-            )
+          ? {
+              add: () => <AddStreamMenu doc={doc} />,
+              change: (short) => <ChangeTools doc={doc} short={short} />,
+              view: (short) => <GuidesChip doc={doc} short={short} />,
+            }
           : undefined
       }
-      toolsKey={[active, brushes, steps, splits, pending === null, several, !!inHand, guideIds?.join()].join('|')}
+      toolsKey={[active, blockSteps(doc).prominence, guideIds?.join()].join('|')}
       note={
         active &&
-        (inHand ? (
+        (chip ? (
           <button
             type="button"
             data-in-hand
-            onClick={inHand.stop}
-            title={`${inHand.text}. Click, or press Esc, to stop.`}
-            className="flex min-w-24 items-center gap-1 rounded px-1.5 text-[11px] font-medium"
+            onClick={chip.stop}
+            title={`${chip.text}. Click, or press Esc, to let go.`}
+            className="ml-1 flex min-w-24 items-center gap-1 rounded px-1.5 text-[11px] font-medium"
             style={{ background: 'var(--ink-primary)', color: 'var(--canvas)', lineHeight: '20px' }}
           >
-            <span className="truncate">{inHand.text}</span>
-            <span className="shrink-0 opacity-70">Esc</span>
-            <X size={11} className="shrink-0" aria-label="Stop" />
+            <span className="truncate">{chip.text}</span>
+            <X size={11} className="shrink-0" aria-label="Let go" />
           </button>
         ) : (
           hint && (
@@ -346,48 +336,61 @@ function AddStreamMenu({ doc }: { doc: StrataDocument }) {
   )
 }
 
-/**
- * Prominence by name, as the Inspector names it; 1 2 3 are the keys. With
- * sections selected, a name sets them, and the one they share shows pressed.
- * With none, it is a brush: blank space it crosses starts sounding at its
- * level, and sections take it. `short`, or with more steps than can be read
- * side by side, it is a menu.
- */
-function PaintControls({ doc, short }: { doc: StrataDocument; short: boolean }) {
-  const paint = useUIStore((s) => s.streamPaint)
-  const step = useUIStore((s) => s.streamPaintStep)
-  const setPaint = useUIStore((s) => s.setStreamPaint)
+/** What changes the selection, always in the same places: greyed until there is something for each to act on. */
+function ChangeTools({ doc, short }: { doc: StrataDocument; short: boolean }) {
+  const block = useBlock()
   const ids = useUIStore((s) => s.streamSpanIds)
-  const applyStreams = useDocumentStore((s) => s.applyStreams)
+  const layerIds = useUIStore((s) => s.streamLayerIds)
+  const sections = targetSections(doc, block, ids)
+  return (
+    <>
+      <ProminenceTools doc={doc} short={short} sections={sections} off={!block && !ids.length} />
+      <button type="button" className={TOOL} disabled={!sections.length} onClick={clearSelection} title={sections.length ? 'Silence the selection (Delete)' : 'Select something that sounds first'}>
+        Clear
+      </button>
+      <SplitMenu doc={doc} block={block} sections={sections} />
+      <RampMenu doc={doc} block={block} sections={sections} />
+      <button type="button" className={TOOL} disabled={!sharesStream(doc, ids)} onClick={mergeSelection} title={sharesStream(doc, ids) ? `Merge the selected sections of each stream (${KEY}J)` : 'Select two or more touching sections first'}>
+        Merge
+      </button>
+      <button type="button" className={TOOL} disabled={layerIds.length < 2} onClick={groupSelection} title={layerIds.length > 1 ? `Put the ${layerIds.length} selected streams in a new group (${KEY}G)` : 'Select two or more streams first: drag across them, or Shift-click their names'}>
+        Group
+      </button>
+    </>
+  )
+}
+
+/**
+ * Prominence by name, as the Inspector names it; 1 2 3 are the keys. A name
+ * sets the selection, and the one it is all at shows pressed. `short`, or
+ * with more steps than can be read side by side, it is a menu.
+ */
+function ProminenceTools({ doc, short, sections, off }: { doc: StrataDocument; short: boolean; sections: StreamSpan[]; off: boolean }) {
   const steps = blockSteps(doc).prominence
-  const levels = new Set(ids.flatMap((id) => findStreamSpan(doc, id)?.span ?? []).map((x) => toStep(sectionLevel(x), steps)))
-  // With a brush in hand, another name changes the brush.
-  const setsSelection = paint !== 'value' && levels.size > 0
+  const levels = new Set(sections.map((x) => toStep(sectionLevel(x), steps)))
   const name = (i: number) => stepName('prominence', i, steps)
-  const isOn = (i: number) => (setsSelection ? levels.size === 1 && levels.has(i) : paint === 'value' && step === i)
-  const press = (i: number) => (setsSelection ? applyStreams((d) => setLevels(d, ids, fromStep(i, steps))) : setPaint(isOn(i) ? null : 'value', i))
-  const says = (i: number) => (setsSelection ? `Set the selected sections to ${name(i)}.` : `Paint ${name(i)} where you drag.`)
-  const levelsShown = Array.from({ length: steps }, (_, i) => i)
+  const isOn = (i: number) => levels.size === 1 && levels.has(i)
+  const all = Array.from({ length: steps }, (_, i) => i)
+  const first = 'Drag over some time first, or click a section'
 
   if (short || steps > 5) {
-    const now = levelsShown.find(isOn)
     return (
       <NamedMenu
-        rest={setsSelection ? 'Sets the selected sections.' : 'Paints where you drag, until you press Esc.'}
+        rest="Sets everything selected. Blank time starts to sound."
         trigger={
-          <button type="button" className={TOOL}>
-            {now === undefined ? 'Prominence' : `Prominence: ${name(now)}`} <ChevronDown size={11} />
+          <button type="button" className={TOOL} disabled={off} title={off ? first : 'Set how prominent the selection is'}>
+            Prominence <ChevronDown size={11} />
           </button>
         }
         // Loudest at the top, as a fader reads.
-        items={levelsShown.map((i) => ({ name: name(i), shortcut: i < 9 ? String(i + 1) : undefined, hint: says(i), onSelect: () => press(i) })).reverse()}
+        items={all.map((i) => ({ name: `${isOn(i) ? '✓ ' : ''}${name(i)}`, shortcut: i < 9 ? String(i + 1) : undefined, hint: `Set the selection to ${name(i)}.`, onSelect: () => setProminence(i) })).reverse()}
       />
     )
   }
   return (
     <span className="flex shrink-0 items-center rounded bg-(--guide-faint)" role="group" aria-label="Prominence tools">
-      {levelsShown.map((i) => (
-        <button key={i} type="button" aria-pressed={isOn(i)} onClick={() => press(i)} title={`${says(i)} (${i + 1} sets selected sections)`} className={toolCell(isOn(i))}>
+      {all.map((i) => (
+        <button key={i} type="button" disabled={off} aria-pressed={isOn(i)} onClick={() => setProminence(i)} title={off ? first : `Set the selection to ${name(i)} (${i + 1})`} className={toolCell(isOn(i))}>
           {steps <= 3 || stepsNamed('prominence', steps) ? name(i) : i + 1}
         </button>
       ))}
@@ -395,175 +398,73 @@ function PaintControls({ doc, short }: { doc: StrataDocument; short: boolean }) 
   )
 }
 
-/** Split ▾: the selected section at the playhead (S), at a guide line you click, or at every guide line inside it. */
-function SplitMenu({ doc, span, t }: { doc: StrataDocument; span: StreamSpan | null; t: number }) {
-  const applyStreams = useDocumentStore((s) => s.applyStreams)
+/** Split ▾: every selected section at the playhead (S), at each guide line inside it, or at the ends of the block. */
+function SplitMenu({ doc, block, sections }: { doc: StrataDocument; block: StreamBlock | null; sections: StreamSpan[] }) {
   const guideIds = useUIStore((s) => s.streamGuideLayerIds)
-  const paint = useUIStore((s) => s.streamPaint)
-  const setPaint = useUIStore((s) => s.setStreamPaint)
-  const showToast = useUIStore((s) => s.showToast)
-  const all = guideLines(doc, guideIds)
-  const lines = span ? all.filter((x) => x > span.startTime + 0.05 && x < span.endTime - 0.05) : []
-  const inside = !!span && t > span.startTime + 0.05 && t < span.endTime - 0.05
-  const split = (times: number[]) => {
-    if (!span) return
-    let pieces = 1
-    applyStreams((d) => {
-      const r = splitStreamSpan(d, span.id, times)
-      pieces = r.pieces
-      return r.pieces > 1 ? r.doc : null
-    })
-    showToast(pieces > 1 ? `Split into ${pieces} sections` : 'Nothing to split there', { undo: pieces > 1 })
-  }
+  const playheadInside = useUIStore((s) => sections.some((x) => holds(x, s.currentTime)))
+  // In a block, only the lines in it: a section that runs on past its edges is cut no further out.
+  const lines = guideLines(doc, guideIds).filter((t) => (!block || (t >= block.from - 1e-3 && t <= block.to + 1e-3)) && sections.some((x) => holds(x, t)))
+  const ends = block ? [block.from, block.to].filter((t) => sections.some((x) => holds(x, t))) : []
   return (
     <NamedMenu
+      rest="To split at one guide line, right-click a section near it."
       trigger={
-        <button type="button" aria-pressed={paint === 'split'} className={toolCell(paint === 'split')}>
+        <button type="button" className={TOOL} disabled={!sections.length} title={sections.length ? 'Cut the selected sections' : 'Select a section first'}>
           Split <ChevronDown size={11} />
         </button>
       }
       items={[
-        { name: 'At the playhead', shortcut: 'S', hint: 'Cut this section where the playhead is.', reason: !inside && (span ? 'Put the playhead inside the section first.' : 'Select a section first.'), onSelect: () => split([t]) },
-        {
-          name: paint === 'split' ? 'Stop splitting where I click' : 'At a guide line I click',
-          hint: 'Click inside a section to cut it at the guide line nearest the click; Esc stops.',
-          reason: !all.length && 'Turn on guides first.',
-          onSelect: () => setPaint(paint === 'split' ? null : 'split'),
-        },
-        {
-          name: `At every guide line (${lines.length})`,
-          hint: 'Cut this section at each guide line inside it.',
-          reason: !lines.length && (span ? 'No guide line falls inside this section.' : 'Select a section first.'),
-          onSelect: () => split(lines),
-        },
+        { name: 'At the playhead', shortcut: 'S', hint: 'Cut where the playhead is.', reason: !playheadInside && 'Put the playhead inside the selection first.', onSelect: () => splitAt([useUIStore.getState().currentTime]) },
+        { name: `At every guide line (${lines.length})`, hint: 'Cut at each guide line inside the selection.', reason: !lines.length && 'No guide line falls inside a selected section.', onSelect: () => splitAt(lines) },
+        { name: 'At the ends of the selection', hint: 'Cut only where the selection starts and stops.', reason: !ends.length && (block ? 'Sections already start and stop there.' : 'Drag over part of a section first.'), onSelect: () => splitAt(ends) },
       ]}
     />
   )
 }
 
-/** Ramp ▾: where the selected sections start to ramp, into whatever follows each. */
-function RampMenu({ doc }: { doc: StrataDocument }) {
-  const applyStreams = useDocumentStore((s) => s.applyStreams)
-  const ids = useUIStore((s) => s.streamSpanIds)
+/** Ramp ▾: where the selected sections start to ramp, into whatever follows each. A block is cut at its edges first. */
+function RampMenu({ doc, block, sections }: { doc: StrataDocument; block: StreamBlock | null; sections: StreamSpan[] }) {
   const guideIds = useUIStore((s) => s.streamGuideLayerIds)
   // Whether the playhead is inside a selected section, not the time: it changes at the ends, not on every frame.
-  const playheadInside = useUIStore((s) => ids.some((id) => { const x = findStreamSpan(doc, id)?.span; return !!x && holds(x, s.currentTime) }))
-  const spans = ids.flatMap((id) => findStreamSpan(doc, id)?.span ?? [])
+  const playheadInside = useUIStore((s) => sections.some((x) => holds(x, s.currentTime)) && (!block || (s.currentTime > block.from && s.currentTime < block.to)))
   const lines = guideLines(doc, guideIds)
   const lastLine = (x: StreamSpan) => [...lines].reverse().find((t) => holds(x, t))
-  const none = !spans.length && 'Select a section first.'
-  const ramp = (at: (x: StreamSpan) => number | null | undefined) =>
-    applyStreams((d) => updateSections(d, ids, (x) => {
-      const t = at(x)
-      return t === undefined ? x : withRamp(x, t)
-    }))
+  const cut = (x: StreamSpan): StreamSpan => (block ? { ...x, startTime: Math.max(x.startTime, block.from), endTime: Math.min(x.endTime, block.to) } : x)
   return (
     <NamedMenu
       rest="A ramp runs into the next section, or fades to silence."
       trigger={
-        <button type="button" className={TOOL}>
+        <button type="button" className={TOOL} disabled={!sections.length} title={sections.length ? 'Ramp the selection up or down (R)' : 'Select a section first'}>
           Ramp <ChevronDown size={11} />
         </button>
       }
       items={[
+        { name: 'Across the whole selection', shortcut: block ? 'R' : undefined, hint: 'Ramp from the start of each section to its end.', onSelect: () => ramp((x) => x.startTime, 'Ramped') },
         {
           name: 'From the playhead',
-          shortcut: 'R',
+          shortcut: block ? undefined : 'R',
           hint: 'Start the ramp where the playhead is.',
-          reason: none || (!playheadInside && 'Put the playhead inside the section first.'),
+          reason: !playheadInside && 'Put the playhead inside the selection first.',
           onSelect: () => {
             const t = useUIStore.getState().currentTime
-            ramp((x) => (holds(x, t) ? t : undefined))
+            ramp((x) => (holds(x, t) ? t : undefined), `Ramp from ${formatClock(t)}`)
           },
         },
         {
           name: 'From the last guide line',
-          hint: 'Start at the last guide line inside the section.',
-          reason: none || (!spans.some((x) => lastLine(x) !== undefined) && 'No guide line falls inside this section.'),
-          onSelect: () => ramp(lastLine),
+          hint: 'Start at the last guide line inside each section.',
+          reason: !sections.some((x) => lastLine(cut(x)) !== undefined) && 'No guide line falls inside a selected section.',
+          onSelect: () => ramp(lastLine, 'Ramped from the last guide line'),
         },
-        { name: 'Across the whole section', hint: 'Ramp from its start to its end.', reason: none, onSelect: () => ramp((x) => x.startTime) },
-        { name: 'No ramp', hint: 'Hold one level to the end.', separator: true, reason: none || (!spans.some((x) => rampStart(x) !== null) && 'This section has no ramp.'), onSelect: () => ramp(() => null) },
+        { name: 'No ramp', hint: 'Hold one level to the end.', separator: true, reason: !sections.some((x) => rampStart(x) !== null) && 'Nothing selected has a ramp.', onSelect: () => ramp(() => null, 'No ramp') },
       ]}
     />
-  )
-}
-
-/**
- * Select ▾, with two or more streams picked by name: the sections to change
- * together. Once they are selected, the tool row, the keys and the Inspector
- * all act on every one.
- */
-function SelectSectionsMenu({ doc }: { doc: StrataDocument }) {
-  const layerIds = useUIStore((s) => s.streamLayerIds)
-  const range = useUIStore((s) => s.streamRange)
-  const sections = orderedStreams(doc).filter((l) => layerIds.includes(l.id)).flatMap((l) => l.data.spans)
-  const select = (keep: (x: StreamSpan) => boolean) => {
-    const ui = useUIStore.getState()
-    const ids = sections.filter(keep).map((x) => x.id)
-    if (!ids.length) return ui.showToast('None of these streams sound there', { undo: false })
-    ui.setStreamPaint(null)
-    ui.selectStreamSpans(ids)
-  }
-  const silent = !sections.length && 'Nothing sounds in these streams yet.'
-  return (
-    <NamedMenu
-      rest="Then change them all at once: prominence, a ramp, or anything in the Inspector."
-      trigger={
-        <button type="button" className={TOOL}>
-          Select sections <ChevronDown size={11} />
-        </button>
-      }
-      items={[
-        {
-          name: 'At the playhead',
-          hint: 'The section sounding at the playhead in each stream.',
-          reason: silent,
-          onSelect: () => {
-            const t = useUIStore.getState().currentTime
-            select((x) => x.startTime <= t + 1e-3 && x.endTime > t + 1e-3)
-          },
-        },
-        {
-          name: range ? `In ${range.label}` : 'In a stretch of the strip',
-          hint: 'Every section that sounds in the stretch you picked.',
-          reason: silent || (!range && 'Shift-click a section in the strip first.'),
-          onSelect: () => range && select((x) => x.startTime < range.to - 0.05 && x.endTime > range.from + 0.05),
-        },
-        { name: `All of them (${sections.length})`, hint: 'Every section in these streams.', reason: silent, onSelect: () => select(() => true) },
-      ]}
-    />
-  )
-}
-
-/** Whether a time falls inside a section, clear of its ends. */
-const holds = (x: StreamSpan, t: number) => t > x.startTime + 0.05 && t < x.endTime - 0.05
-
-/** Group: the selected streams into a new group (⌘G). */
-function GroupButton() {
-  const applyStreams = useDocumentStore((s) => s.applyStreams)
-  const layerIds = useUIStore((s) => s.streamLayerIds)
-  return (
-    <button
-      type="button"
-      className={TOOL}
-      title={`Put the selected streams in a new group (${KEY}G)`}
-      onClick={() => {
-        applyStreams((d) => groupStreams(d, layerIds, (id) => {
-          const l = orderedStreams(d).find((x) => x.id === id)
-          return l ? streamColor(d, l) : '#475569'
-        }).doc)
-        useUIStore.getState().showToast(`Grouped ${layerIds.length} streams`)
-      }}
-    >
-      Group {layerIds.length}
-    </button>
   )
 }
 
 /**
  * The Guides chip: whether the guides show, and which Segments layers (or
- * the grid's bars or beats) they come from, or none. Snapping, painting and
+ * the grid's bars or beats) they come from, or none. Snapping, selecting and
  * the strip all run on them.
  */
 function GuidesChip({ doc, short }: { doc: StrataDocument; short: boolean }) {
@@ -593,7 +494,7 @@ function GuidesChip({ doc, short }: { doc: StrataDocument; short: boolean }) {
         <button
           type="button"
           className={`${TOOL} max-w-56 ${on ? '' : 'text-muted-foreground!'}`}
-          title="Where the guides come from: stream ends snap to them, painting fills between them, and the strip names them"
+          title="Where the guides come from: stream ends snap to them, a drag selects between them, and the strip names them"
           aria-label={label}
         >
           <span className="truncate">{short ? 'Guides' : label}</span> <ChevronDown size={11} className="shrink-0" />

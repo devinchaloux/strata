@@ -64,6 +64,13 @@ export interface AppMessage {
   lines: string[]
 }
 
+/** A block's stretch of time, and what to call it ("Buildup", "0:42–0:58"). */
+export interface StreamRange {
+  from: number
+  to: number
+  label: string
+}
+
 export interface UIState {
   // Playback
   currentTime: number
@@ -270,12 +277,17 @@ export interface UIState {
   /** Shift-click on a stream's name: add it to the selected streams, or take it out. */
   toggleStreamLayer: (layerId: string) => void
   /**
-   * A stretch picked in the section strip over the selected streams
-   * (docs/decisions.md, "Streams Are Made of Sections"): a prominence step
-   * then paints it in each of them. Null when none is picked.
+   * A block of time across the selected streams (docs/decisions.md, "Drag
+   * Selects, Then You Act"): what a drag in Streams, or a pick in the section
+   * strip, selected. The tools and keys act on all of it, blank or not, and
+   * `streamSpanIds` holds the sections wholly inside it. Null when the
+   * selection is sections, or nothing.
    */
-  streamRange: { from: number; to: number; label: string } | null
-  setStreamRange: (range: { from: number; to: number; label: string } | null) => void
+  streamRange: StreamRange | null
+  setStreamRange: (range: StreamRange | null) => void
+  selectStreamBlock: (range: StreamRange, layerIds: string[], layerId: string) => void
+  /** The sections inside the block, worked out again after a change (StreamsBlock). */
+  setStreamBlockSpans: (ids: string[]) => void
   /** The right-click menu asking the Inspector to open a section's picker. */
   streamPickerRequest: 'playing' | 'role' | null
   setStreamPickerRequest: (which: 'playing' | 'role' | null) => void
@@ -294,23 +306,12 @@ export interface UIState {
   setStreamGuides: (on: boolean) => void
   streamGuideLayerIds: string[] | null
   setStreamGuideLayerIds: (ids: string[] | null) => void
-  /**
-   * Streams' paint mode (docs/decisions.md, "Streams From the Sections"):
-   * 'value' keeps prominence `streamPaintStep` in hand: a drag over sections paints it, and one from silence starts sections at it; 'erase' takes away what a click or drag crosses;
-   * 'split' cuts a section at the guide line clicked. (Switching streams on
-   * and off by cell needs no tool: it is what a click or drag in the rows
-   * does, docs/decisions.md, "Streams Start as a Grid".) For a cell inside a
-   * span; 'split' cuts a span at the guide line nearest a click; null is off.
-   */
-  streamPaint: 'value' | 'erase' | 'split' | null
-  streamPaintStep: number
   /** The play bar's place for the zoom controls, which WorkArea fills: it owns the timeline, and PlayerDock the bar. */
   zoomSlot: HTMLElement | null
   setZoomSlot: (el: HTMLElement | null) => void
   /** How wide the Inspector is, in pixels, dragged by its left edge. Remembered in the browser. */
   inspectorWidth: number
   setInspectorWidth: (width: number) => void
-  setStreamPaint: (mode: 'value' | 'erase' | 'split' | null, step?: number) => void
   /** Whether the beat grid's lines and the ruler's bar numbers show. Hiding keeps the grid and its snapping. Remembered in the browser. */
   gridShown: boolean
   setGridShown: (shown: boolean) => void
@@ -546,8 +547,6 @@ const useUIStore = create<UIState>()((set, get) => ({
   streamPendingStart: null,
   streamGuides: readPreference(STREAM_GUIDES_KEY) !== 'false',
   streamGuideLayerIds: null,
-  streamPaint: null,
-  streamPaintStep: 2,
   clickOn: false,
   clickVolume: readClickVolume(),
   colorblindSafe: readPreference(COLORBLIND_KEY) === 'on',
@@ -624,7 +623,7 @@ const useUIStore = create<UIState>()((set, get) => ({
       ...(ids.length ? SEGMENTS_ACTIVE : {}),
     }),
   clearSelection: () =>
-    set({ selectedSpanIds: [], selectionAnchorId: null, selectedPointMarkerId: null, streamSpanId: null, streamSpanIds: [], streamLayerIds: [], ...NO_PICKER_REQUEST }),
+    set({ selectedSpanIds: [], selectionAnchorId: null, selectedPointMarkerId: null, streamSpanId: null, streamSpanIds: [], streamLayerIds: [], streamRange: null, ...NO_PICKER_REQUEST }),
   hoverSpan: (id) => set({ hoveredSpanId: id }),
   setActiveLayer: (id) => set({ activeLayerId: id }),
 
@@ -726,6 +725,7 @@ const useUIStore = create<UIState>()((set, get) => ({
         streamSpanId: has ? (ids[ids.length - 1] ?? null) : spanId,
         streamSpanIds: ids,
         streamLayerIds: s.streamLayerIds.includes(layerId) ? s.streamLayerIds : [...s.streamLayerIds, layerId],
+        streamRange: null,
         activeWidget: 'streams',
         selectedSpanIds: [],
         selectionAnchorId: null,
@@ -738,6 +738,7 @@ const useUIStore = create<UIState>()((set, get) => ({
       streamLayerId: layerId === undefined ? s.streamLayerId : layerId,
       streamSpanId: ids[ids.length - 1] ?? null,
       streamSpanIds: ids,
+      streamRange: null,
       activeWidget: 'streams',
       selectedSpanIds: [],
       selectionAnchorId: null,
@@ -748,10 +749,24 @@ const useUIStore = create<UIState>()((set, get) => ({
     set((s) => {
       const has = s.streamLayerIds.includes(layerId)
       const ids = has ? s.streamLayerIds.filter((x) => x !== layerId) : [...s.streamLayerIds, layerId]
-      return { streamLayerIds: ids, streamLayerId: has ? (ids[ids.length - 1] ?? null) : layerId, streamSpanId: null, streamSpanIds: [], activeWidget: 'streams', selectedSpanIds: [], selectionAnchorId: null, selectedPointMarkerId: null }
+      return { ...(ids.length ? {} : { streamRange: null }), streamLayerIds: ids, streamLayerId: has ? (ids[ids.length - 1] ?? null) : layerId, streamSpanId: null, streamSpanIds: [], activeWidget: 'streams', selectedSpanIds: [], selectionAnchorId: null, selectedPointMarkerId: null }
     }),
   setStreamPendingStart: (streamPendingStart) => set({ streamPendingStart }),
   setStreamRange: (streamRange) => set({ streamRange }),
+  selectStreamBlock: (streamRange, streamLayerIds, streamLayerId) =>
+    set({
+      streamRange,
+      streamLayerIds,
+      streamLayerId,
+      streamSpanId: null,
+      streamSpanIds: [],
+      activeWidget: 'streams',
+      selectedSpanIds: [],
+      selectionAnchorId: null,
+      selectedPointMarkerId: null,
+      ...NO_PICKER_REQUEST,
+    }),
+  setStreamBlockSpans: (ids) => set({ streamSpanIds: ids, streamSpanId: ids[ids.length - 1] ?? null }),
   setStreamPickerRequest: (streamPickerRequest) => set({ streamPickerRequest }),
   setDialogOpen: (dialogOpen) => set({ dialogOpen }),
   setStreamGuides: (streamGuides) => {
@@ -759,7 +774,6 @@ const useUIStore = create<UIState>()((set, get) => ({
     set({ streamGuides })
   },
   setStreamGuideLayerIds: (streamGuideLayerIds) => set({ streamGuideLayerIds }),
-  setStreamPaint: (streamPaint, step) => set(step === undefined ? { streamPaint } : { streamPaint, streamPaintStep: step }),
   setGridShown: (gridShown) => {
     writePreference(GRID_SHOWN_KEY, String(gridShown))
     set({ gridShown })
