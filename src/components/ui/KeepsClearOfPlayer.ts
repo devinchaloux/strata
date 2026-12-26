@@ -5,7 +5,7 @@
  * dimming over the player, and a position and height for the dialog as near
  * the middle of the window as it can be while clear of the player. With no YouTube player, or one scrolled out of view,
  * nothing is set and dialogs centre as usual. While one is open, the corner
- * video sits in the window's own corner (uiStore.dialogOpen, PlayerDock). See lib/playerClearance.ts for the rule this follows.
+ * video sits at the window's right edge (uiStore.dialogOpen, PlayerDock). See lib/playerClearance.ts for the rule this follows.
  */
 import { useEffect } from 'react'
 import { dialogPlace, getPlayerElement, overlayWithHole } from '@/lib/playerClearance'
@@ -45,8 +45,13 @@ function place() {
 
 export function KeepsClearOfPlayer() {
   useEffect(() => {
-    open++
-    // The corner video moves to the window's corner while a dialog is open
+    // Its own height, read before it moves: it only slides sideways, so it
+    // never lands on the app bar.
+    if (++open === 1) {
+      const top = getPlayerElement()?.getBoundingClientRect().top ?? 0
+      document.documentElement.style.setProperty('--player-top', `${Math.max(12, top)}px`)
+    }
+    // The corner video moves to the window's right edge while a dialog is open
     // (PlayerDock), leaving the middle of the window free for it.
     useUIStore.getState().setDialogOpen(true)
     place()
@@ -65,7 +70,7 @@ export function KeepsClearOfPlayer() {
       window.removeEventListener('resize', place)
       window.removeEventListener('scroll', place, true)
       if (--open === 0) {
-        VARS.forEach((v) => document.documentElement.style.removeProperty(v))
+        ;[...VARS, '--player-top'].forEach((v) => document.documentElement.style.removeProperty(v))
         useUIStore.getState().setDialogOpen(false)
       }
     }

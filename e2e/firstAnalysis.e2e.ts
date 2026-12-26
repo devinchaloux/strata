@@ -41,3 +41,51 @@ test('a new empty layer offers Quick setup, and a label that names a type offers
   await expect(offer).toBeHidden()
   await expect(label).toHaveValue('Intro')
 })
+
+test('zoom works from the play bar, and the Inspector widens by its edge', async ({ page }) => {
+  const level = page.getByLabel('Zoom level')
+  const fit = page.getByRole('button', { name: 'Fit', exact: true })
+  const atFit = await level.textContent()
+  await page.getByRole('button', { name: 'Zoom in' }).click()
+  await expect(level).not.toHaveText(atFit!)
+  await fit.click()
+  await expect(level).toHaveText(atFit!)
+
+  await page.getByRole('button', { name: '100%', exact: true }).click()
+  await expect(level).toHaveText('100%')
+
+  await page.getByRole('button', { name: 'Expand inspector' }).click()
+  const edge = page.getByRole('separator', { name: 'Inspector width' })
+  const box = (await edge.boundingBox())!
+  await page.mouse.move(box.x + 4, 300)
+  await page.mouse.down()
+  await page.mouse.move(box.x - 116, 300, { steps: 4 })
+  await page.mouse.up()
+  const wide = (await edge.boundingBox())!
+  expect(box.x - wide.x).toBeGreaterThan(110)
+  await page.reload()
+  await page.getByRole('button', { name: 'Edit a copy' }).click()
+  await page.getByRole('button', { name: 'Expand inspector' }).click()
+  expect(Math.abs((await edge.boundingBox())!.x - wide.x)).toBeLessThan(2)
+})
+
+test('the ruler measures the selected span', async ({ page }) => {
+  await page.getByTitle(/^Large-scale form\. Click to make active/).click()
+  const label = await page.getByText('Rotation 2', { exact: true }).last().boundingBox()
+  await page.mouse.click(label!.x + label!.width / 2, label!.y + label!.height + 14)
+  await expect(page.getByRole('img', { name: 'The selection lasts 1:00' })).toBeVisible()
+})
+
+test('a dialog dims right up to the video, which stays off the app bar', async ({ page }) => {
+  await openDemo(page)
+  await page.getByRole('button', { name: 'Expand inspector' }).click()
+  const video = page.locator('div.z-60')
+  const before = (await video.boundingBox())!
+  await page.getByTitle('Document settings').click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await expect.poll(async () => (await video.boundingBox())!.x).toBeGreaterThan(before.x + 100)
+  const during = (await video.boundingBox())!
+  expect(during.y).toBeCloseTo(before.y, 0)
+  const hole = await page.evaluate(() => document.documentElement.style.getPropertyValue('--modal-hole'))
+  expect(hole).toContain(`${Math.floor(during.x)}px ${Math.floor(during.y)}px`)
+})

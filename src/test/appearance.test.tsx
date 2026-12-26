@@ -16,13 +16,13 @@ import { useUIStore } from '@/store/uiStore'
 afterEach(() => {
   cleanup()
   useUIStore.getState().setInk('graphite')
-  useUIStore.getState().setFace('plex')
+  useUIStore.getState().setFace('inter')
 })
 
 describe('How Strata looks', () => {
-  it('starts in graphite and IBM Plex, and ignores a value it does not know', () => {
+  it('starts in graphite and Inter, and ignores a value it does not know', () => {
     expect([readInk(null), readInk('mauve'), readInk('oxford')]).toEqual(['graphite', 'graphite', 'oxford'])
-    expect([readFace(null), readFace('papyrus'), readFace('inter')]).toEqual(['plex', 'plex', 'inter'])
+    expect([readFace(null), readFace('papyrus'), readFace('plex')]).toEqual(['inter', 'inter', 'plex'])
   })
 
   it('has a rule in index.css for every choice but the defaults', () => {
@@ -47,9 +47,9 @@ describe('How Strata looks', () => {
     const color = within(screen.getByRole('group', { name: 'App color' }))
     fireEvent.click(color.getByRole('button', { name: 'Oxford blue' }))
     expect(color.getByRole('button', { name: 'Oxford blue' }).getAttribute('aria-pressed')).toBe('true')
-    fireEvent.click(within(screen.getByRole('group', { name: 'App font' })).getByRole('button', { name: 'Inter' }))
-    expect([useUIStore.getState().ink, useUIStore.getState().face]).toEqual(['oxford', 'inter'])
-    expect([localStorage.getItem('strata:ink'), localStorage.getItem('strata:face')]).toEqual(['oxford', 'inter'])
+    fireEvent.click(within(screen.getByRole('group', { name: 'App font' })).getByRole('button', { name: 'IBM Plex' }))
+    expect([useUIStore.getState().ink, useUIStore.getState().face]).toEqual(['oxford', 'plex'])
+    expect([localStorage.getItem('strata:ink'), localStorage.getItem('strata:face')]).toEqual(['oxford', 'plex'])
     expect(useDocumentStore.getState().document).toBe(before)
   })
 })

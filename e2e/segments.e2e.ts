@@ -53,3 +53,26 @@ test('Quick pick shows on Q for a Segments selection, only while Segments is bei
   await page.keyboard.press('q')
   await expect(quick.first()).toBeVisible()
 })
+
+test('Merge waits greyed in the bar until two neighbours are selected, and says why', async ({ page }) => {
+  const bar = page.locator('.block-title').filter({ hasText: 'Segments' })
+  const merge = bar.getByRole('button', { name: 'Merge', exact: true })
+  await expect(merge).toBeDisabled()
+  await expect(merge).toHaveAttribute('title', /\w/)
+  // The first press opens the Inspector, so what is compared is the bar with a selection and without.
+  const spans = page.locator('[data-span-id]')
+  // Two spans side by side on one layer.
+  const [first, second] = await spans.evaluateAll((els) => {
+    const at = els.map((el, i) => ({ i, r: el.getBoundingClientRect() })).sort((a, b) => a.r.top - b.r.top || a.r.left - b.r.left)
+    const k = at.findIndex((s, j) => j > 0 && Math.abs(s.r.top - at[j - 1].r.top) < 1 && Math.abs(s.r.left - at[j - 1].r.right) < 6)
+    return [at[k - 1].i, at[k].i]
+  })
+  await spans.nth(first).click()
+  await expect(merge).toBeDisabled()
+  const x = (await merge.boundingBox())!.x
+  await page.keyboard.down('Shift')
+  await spans.nth(second).click()
+  await page.keyboard.up('Shift')
+  await expect(merge).toBeEnabled()
+  expect((await merge.boundingBox())!.x).toBe(x)
+})

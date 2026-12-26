@@ -124,7 +124,7 @@ A **stream** (`type: "streams"`) is one strand of the sound: an instrument, a vo
 | Time | Where it starts and stops, in seconds | `startTime`, `endTime` |
 | Playing | How the stream plays here: a way of playing such as `pizzicato`, `open` or `fill`, built in or one of `vocabulary.streamPlaying`, or null | `type` |
 | Role | What it does in the texture: `melody`, `countermelody`, `bass-line` and so on, built in or one of `vocabulary.streamRoles`, or null | `role` |
-| Prominence | Its level, from 0 (the lowest step) to 1 (foreground), drawn as thickness, as the first keyframe. A section that ramps has a second keyframe where the ramp starts (`ramp: true`) and a third at its end with the level it ramps to: the next touching section's, or 0 at the end of a strand. Each keyframe also has a **depth** (0 wet and far to 1 dry and close), set aside for now | `keyframes` |
+| Prominence | Its level, from 0 (the lowest step) to 1 (foreground), drawn as height, as the first keyframe. A section that ramps has a second keyframe where the ramp starts (`ramp: true`) and a third at its end with the level it ramps up or down to, which is the analyst's choice. A ramp that ends at 0 with silence after it is a fade out. Each keyframe also has a **depth** (0 wet and far to 1 dry and close), set aside for now | `keyframes` |
 | Left short | An end the analyst kept off a nearby moment on purpose, as before a drop | `startApart`, `endApart` |
 | Label, link name, notes | As on a span: free text, the `[[slug]]` commentary links use, and a working note | `label`, `slug`, `notes` |
 

@@ -56,14 +56,17 @@ aren't part of this repository.
 - [A stream's type changes from its ⋯ (its name follows unless the analyst named it).](#streams-moving-retyping-and-reordering-2026-11-29)
 - [Streams set up from the sections: with Guides on, ends snap to the guide lines and other streams' ends; Split cuts at the playhead or the guides. Depth is set aside: no control offers it and streams draw at full strength, the data and drawing kept behind one switch.](#streams-from-the-sections-2026-11-29)
 - [A new Streams block goes under Segments; the Inspector shows Ends only for an end near a line or left short, and folds Notes.](#streams-ui-pass-2026-11-30)
-- [Streams snaps for real (the snap had never moved a time); the beat grid's bars or beats can be a guide; Split ▾ › At a guide line I click cuts a section at the line you pick; while a tool is on, edges still drag.](#streams-snapping-the-grid-and-splitting-where-you-click-2026-11-30)
-- [A stream is made of sections, as a Segments layer is: each has one prominence, a way of playing (`type`) and a role (`role`), and touching sections draw as one strand; a ramp starts where the analyst picks and runs into what follows. Files from before open cut into sections.](#streams-are-made-of-sections-2026-11-30)
+- [Streams snaps for real (the snap had never moved a time); the beat grid's bars or beats can be a guide; a right-click splits a section at the guide line you point at.](#streams-snapping-the-grid-and-splitting-where-you-click-2026-11-30)
+- [A stream is made of sections, as a Segments layer is: each has one prominence, a way of playing (`type`) and a role (`role`), and touching sections draw as one strand; a ramp starts where the analyst picks. Files from before open cut into sections.](#streams-are-made-of-sections-2026-11-30)
+- [A ramp goes up (R) or down (Shift+R), to a level the analyst can choose; touching sections selected together ramp as one.](#ramps-go-up-or-down-2026-12-26)
+- [A stream is drawn standing on its row's floor, a pale shape under a strong line; the line's height is prominence.](#streams-stand-on-a-floor-2026-12-26)
 - [Streams works as Segments does where they do the same thing: click, Shift- and ⌘-click, double-click, ← → ↑ ↓, B and Shift+B, ⌘J, right-click, a shared edge dragging for both, and an Inspector that sets several sections at once.](#streams-are-made-of-sections-2026-11-30)
 - [Streams has three lists of names (what plays, ways of playing, roles), each with the file's own; terms are relabelled by id, never removed from files; a way of playing can carry a fill pattern.](#streams-are-made-of-sections-2026-11-30)
-- [Prominence steps are named (Background, Middle, Foreground) wherever they show; 1 2 3 set them; Shift-click in the section strip picks a stretch for the selected streams.](#streams-are-made-of-sections-2026-11-30)
+- [Prominence steps are named (Background, Middle, Foreground) wherever they show; 1 2 3 set them; Shift-click in the section strip selects that stretch in the selected streams.](#streams-are-made-of-sections-2026-11-30)
+- [A ramp or a prominence in the tool row, the keys and the Inspector act on every selected section, in any streams.](#round-buttons-and-what-sticks-2026-12-26)
 - [Five prominence steps are named too: Background, Low, Middle, High, Foreground. Prominence is how much a stream stands out, by its level and how much it draws the ear (settled).](#four-default-calls-2026-12-02)
-- [Streams' tool row is + Stream, the prominence steps, Split ▾, Group, a chip naming the tool in hand, and the Guides chip (which can choose none); each tool has its own pointer, and Esc puts it away.](#streams-are-made-of-sections-2026-11-30)
-- [The first pass is a grid: with guides, a click or drag in silence switches streams on cell by cell, down across rows too; a drag over a section switches it off; a click on a section selects it. Alt-click in the strip switches the selected streams on in every section of that kind. Without guides, a drag draws freely and a body drag moves the strand.](#streams-start-as-a-grid-2026-11-30)
+- [In Streams a drag selects a block of time across streams, blank or not, on whole guide cells; the tools and keys (prominence, Ramp ▾, and Split, Merge, Group and Clear in Edit ▾) then act on all of it, and nothing paints or erases by dragging.](#drag-selects-then-you-act-2026-12-26)
+- [With guides, a click in silence switches a stream on in that cell; Alt-click in the strip switches the selected streams on in every section of that kind.](#streams-start-as-a-grid-2026-11-30) [Alt-drag draws a section freehand, or moves a strand by its body.](#drag-selects-then-you-act-2026-12-26)
 - [Right-click menus keep clear of the play bar, as popovers do, and scroll when the window is short.](#right-click-menus-keep-clear-of-the-play-bar-2026-11-30)
 - [Streams are grouped by Shift-clicking names and pressing Group (⌘G), or Group by family; names rename on a double-click; a grip drags a stream above or below another, or into a group.](#streams-are-made-of-sections-2026-11-30)
 - [The JSON Schema is the published contract; `src/types/strata.ts` mirrors it, and a test checks what the app writes against it.](decisions-archive.md#file-format-integrity-round-2-2026-09-27)
@@ -76,7 +79,7 @@ aren't part of this repository.
 **How the diagram looks**
 
 - [Light mode only, sentence case.](decisions-archive.md#visual-design-phase-07-2026-06-20)
-- [The diagram's labels and exported figures are set in IBM Plex Sans, in neutral inks; an export never takes the reader's own app color or font.](#one-ink-and-ibm-plex-2026-12-25)
+- [The diagram's labels and exported figures use neutral inks](#one-ink-and-ibm-plex-2026-12-25) [and Inter; an export never takes the reader's own app color or font.](#round-buttons-and-what-sticks-2026-12-26)
 - [Layers pack flush at one bracket height; each layer measures one analytical level.](decisions-archive.md#visual-design-phase-07-2026-06-20)
 - [A span is one path, drawn as an island a hair apart from its neighbours, with a flat top always.](decisions-archive.md#form-diagram-shape-model--adjoin-rework-2026-06-27)
 - [Each end has a cap (rounded, square, angled, open or elision) and the line is solid or dashed; the drawing is a choice apart from the data.](decisions-archive.md#form-diagram-shape-model--adjoin-rework-2026-06-27)
@@ -104,7 +107,7 @@ aren't part of this repository.
 - [Shift-click selects a range, Ctrl-click toggles, and a drag draws a box, even from a span.](decisions-archive.md#phase-25-merge--interaction-completion-2026-06-30)
 - [Several selected spans edit together in one undo step.](decisions-archive.md#merge-implementation-phase-25)
 - [Merge joins consecutive spans in one layer, through a dialog only for real conflicts; the merged span records `mergedFrom`.](decisions-archive.md#merge)
-- [Merge is on Ctrl+J, right-click and the Inspector.](decisions-archive.md#ui-review-fixes-and-tighter-chrome-2026-09-27)
+- [Merge is on Ctrl+J, right-click, the Inspector and the Segments bar.](#add-change-view-2026-12-26)
 - [Right-click holds every span operation.](decisions-archive.md#phase-25-merge--interaction-completion-2026-06-30)
 - [Only Delete removes spans or a marker; Backspace doesn't.](decisions-archive.md#backspace-no-longer-deletes-spans-2026-10-24)
 - [Arrow keys move the selection through spans and layers; Enter edits the label.](decisions-archive.md#keyboard-navigation-of-spans-2026-09-27)
@@ -148,7 +151,7 @@ aren't part of this repository.
 - [The metronome clicks the grid and tunes it to a thousandth of a BPM.](decisions-archive.md#click-track-and-beat-matching-2026-10-24)
 - [Quick setup by tempo fills a layer with a span every N bars.](decisions-archive.md#quick-setup-from-the-tempo-a-plainer-grid-menu-and-quick-pick-2026-10-24)
 - [Quick setup is offered before any span exists, and, named, while the active layer is empty.](#fixes-from-a-first-analysis-2026-12-01)
-- [Zoom has its own row under the ruler; nothing covers the ruler's labels.](#fixes-from-a-first-analysis-2026-12-01)
+- [The editor's and the reading view's zoom sits at the right end of the play bar](#round-buttons-and-what-sticks-2026-12-26); [embeds, phones and narrow windows keep it in a row under the ruler, and nothing covers the ruler's labels.](#fixes-from-a-first-analysis-2026-12-01)
 - [The Inspector's bar range leaves out a bar the span enters by less than an eighth of a bar.](#fixes-from-a-first-analysis-2026-12-01)
 - [A span's length in bars can be stepped or typed, and later boundaries move with it.](decisions-archive.md#typed-phrase-lengths-quick-pick-fixes-and-drawn-shapes-2026-10-24)
 - [One layer can be the bar layer (`role: "bars"`): each span a bar, its label the bar number, its hypermeter its place in a group.](#the-hypermeter-is-its-own-field-2026-11-26)
@@ -177,7 +180,7 @@ aren't part of this repository.
 - [A YouTube link is pasted in any shape and stored in one form.](decisions-archive.md#source-linking-2026-07-02)
 - [Relinking the same media keeps its offset; new media resets it.](decisions-archive.md#source-linking-2026-07-02)
 - [Nothing is ever drawn over the YouTube player; dialogs and menus move clear of it.](decisions-archive.md#menus-keep-clear-of-the-player-2026-10-02)
-- [While a dialog is open, the corner video moves to the window's own top-right corner, and the dialog sits as near the middle as it can while clear of it.](#dialogs-sit-near-the-middle-2026-11-30)
+- [While a dialog is open, the corner video slides to the window's right edge, below the app bar, and the dimming stops exactly at its edge](#round-buttons-and-what-sticks-2026-12-26); [the dialog sits as near the middle as it can while clear of it.](#dialogs-sit-near-the-middle-2026-11-30)
 - [The player is never hidden or under 200×200: it sits docked below the fold or as the corner mini player, which is where it starts.](decisions-archive.md#quick-setup-from-the-tempo-a-plainer-grid-menu-and-quick-pick-2026-10-24)
 
 **Point markers and keys**
@@ -223,7 +226,7 @@ aren't part of this repository.
 
 - [A click in a block makes it the widget being edited: its frame darkens, an Editing tag shows, and its keys work; other widgets' keys stand down.](#the-widget-youre-editing-2026-11-29)
 - [The Inspector describes the selection; its footer keeps the span verbs everyone uses (Split, Merge, Copy, Paste, Delete).](#where-controls-live-2026-11-26)
-- [Each block has two rows in edit mode, its name and view, then its tools; a tool row holds about six things, and more become named menus whose items say what they do and what they act on.](#where-controls-live-2026-11-26)
+- [A block's tools are about six things, and more become named menus whose items say what they do and what they act on.](#where-controls-live-2026-11-26)
 - [Big jobs open as a mode inside their block; `⋯` menus hold settings, never one-off jobs; nothing moves without a named new home.](#where-controls-live-2026-11-26)
 - [The layer menu keeps what a layer is and does in view; how it looks (default colors, text size, thin bars, under the layer, show hypermeter) folds into Appearance, closed until opened and remembered.](#ui-review-the-layer-menu-folds-quick-pick-counts-bars-2026-11-26)
 - [The Tempo block has a tool row while editing: View ▾ (as marked, smoothed, deviation, smoothing) and Scale ▾; a tempo row's `⋯` keeps its name and the layer it reads.](#tempo-gets-a-tool-row-2026-11-26)
@@ -244,6 +247,13 @@ aren't part of this repository.
 - [R re-taps: the nearest boundary on the active layer moves to the average of its re-taps this session, the original mark set aside.](#re-tapping-boundaries-2026-11-26)
 - [A tempo map is steady stretches and ramps at an even rate, a percent or a number of BPM a bar, fitted as one continuous line; the tempo widget shows it, and Steady between ramps fits the bars to it.](#the-tempo-map-2026-11-26)
 - [One dark ink (graphite, or Oxford blue) colors the app's frame: a solid app bar, the headings, a rule above each heading and small marks. Every other surface is white or a neutral grey.](#one-ink-and-ibm-plex-2026-12-25)
+- [Tools are plain words on the bar, in every widget, with grey only under the pointer and on what is on;](#plain-words-in-the-bar-2026-12-26) [buttons elsewhere are softly rounded, small commands among the Inspector's fields are underlined words, and blocks and the video are square.](#round-buttons-and-what-sticks-2026-12-26)
+- [The ruler is an engraved scale, ticks of two lengths hanging from one line; in the editor a dimension line under it shows how long the selected spans last.](#a-measuring-ruler-bracket-icons-and-a-flush-bar-2026-12-26)
+- [The playhead is one plain 2 px line, the same in every block and on the ruler, where it ends above the times; each time is centered under its tick.](#paint-select-erase-2026-12-26)
+- [Split, Merge, Copy to layer and Group carry icons drawn as brackets, always beside their names.](#a-measuring-ruler-bracket-icons-and-a-flush-bar-2026-12-26)
+- [Inter is the default font; IBM Plex and Commissioner are choices.](#round-buttons-and-what-sticks-2026-12-26)
+- [The Inspector widens by dragging its edge, and keeps that width in this browser.](#round-buttons-and-what-sticks-2026-12-26)
+- [Keys are written Ctrl and Alt, and ⌘ and ⌥ only on a Mac.](#round-buttons-and-what-sticks-2026-12-26)
 - [The app's color and font are the reader's, set in Document settings, remembered in the browser and never in the file; an embed keeps the defaults.](#one-ink-and-ibm-plex-2026-12-25)
 - [The Inspector is white, its sections parted by rules](#one-ink-and-ibm-plex-2026-12-25); [labels are in sentence case and fields are filled, not outlined; Merge is one menu.](#the-controls-rebuilt-2026-11-26)
 - [The Inspector is a collapsible right-hand column that hosts the selected thing's editor; it starts collapsed and opens on a selection.](decisions-archive.md#app-shell--inspector-2026-06-27)
@@ -254,12 +264,14 @@ aren't part of this repository.
 - [A new analysis asks for title, artist, source, tempo and meter; the rest is under Advanced.](decisions-archive.md#a-shorter-new-analysis-dialog-darker-interface-greys-2026-10-24)
 - [A new analysis starts with one layer, "Form", and a layer is always active.](decisions-archive.md#ui-review-fixes-and-tighter-chrome-2026-09-27)
 - [The layer names collapse to a rail, size to fit, and a hidden layer gives up its row.](#layer-names-sized-to-fit-2026-11-06)
-- [What every block shares sits on the ruler under them: the names' collapse in its left cell, zoom at its right end. A block's tool row shows only while it is the widget being edited; its bar keeps a hide icon and one ⋯.](#ui-pass-after-streams-2026-11-29)
+- [What every block shares sits on the ruler under them: the names' collapse in its left cell, zoom at its right end (in an embed or on a phone).](#ui-pass-after-streams-2026-11-29)
+- [A block's tools sit in its name bar and show only while it is the widget being edited; the bar is one line at every width, so nothing moves, and in a small window the tools fold into a Tools menu. Its hide icon and ⋯ work without editing it.](#tools-in-the-name-bar-2026-12-26)
+- [Every widget's tools come in one order: what adds, what changes the selection (greyed while there is none), and, at the right end, how it looks. Segments has Split and Merge there.](#add-change-view-2026-12-26)
 - [Layers reorder by drag; a new layer goes on top.](decisions-archive.md#phase-2-implementation-layer-management--24-part-2)
 - [The interface says "layers".](decisions-archive.md#levels-not-layers-in-the-interface-2026-10-01)
 - [Every popover closes on a press outside it.](decisions-archive.md#typed-phrase-lengths-quick-pick-fixes-and-drawn-shapes-2026-10-24)
 - [Text is at least 11px, chrome's muted text reads at 4.5:1 or better, and every field is named for screen readers.](decisions-archive.md#space-plays-b-marks-a-boundary-2026-10-01)
-- [Help is a page over the whole window: the guide and every shortcut. The YouTube player leaves the page while it's open and comes back paused where it was; only Esc acts. Report an issue (in Help ▾) opens a prefilled form.](#help-is-a-page-2026-11-26)
+- [Help is a page over the whole window: the guide, in one column, and every shortcut.](#help-is-a-page-2026-11-26) [What's new is a page of its own.](#round-buttons-and-what-sticks-2026-12-26) The YouTube player leaves the page while either is open and comes back paused where it was; only Esc acts. Report an issue (in Help ▾) opens a prefilled form.
 - [The app's text: a person does things, in plain American English, with tooltips that are never the only route.](#people-do-things-in-stratas-text-2026-11-05)
 
 **Reading, sharing, embedding and export**
@@ -269,7 +281,7 @@ aren't part of this repository.
 - [On a phone Strata reads and plays: the reading view stacks, and editing waits for a wider screen.](#read-and-play-on-a-phone-2026-11-23)
 - [While playing, the view follows a playhead that walks off it and shows where a seek lands, but leaves alone a view the reader scrolled away.](#following-the-playhead-2026-11-23)
 - [A reader hides a layer in the reading view with the eye on its name; it changes the view, never the file.](#hiding-layers-in-the-reading-view-2026-11-23)
-- [The app bar is File ▾, Undo and Redo, the analysis's title (it opens Document settings), then Reading view, Share and Help ▾; nothing folds.](#the-app-bar-2026-11-26)
+- [The app bar is File ▾, Undo and Redo, the analysis's title (it opens Document settings), then Reading view, Share and Help ▾; nothing folds.](#the-app-bar-2026-11-26) [Its items are softly rounded and have no outlines; Share is a solid white one.](#round-buttons-and-what-sticks-2026-12-26)
 - [You share an analysis as a link to its file (`?src=`); Strata reads GitHub, Dropbox, OneDrive and Google Drive links.](decisions-archive.md#share-from-the-toolbar-dropbox-and-onedrive-links-2026-10-02)
 - [Strata stays link-only, with no hosted files and no general fetch proxy; its one server piece reads Drive files by id with a key held on the server.](#google-drive-links-through-a-drive-only-proxy-2026-11-28)
 - [Shared links treat lyrics like any other view.](decisions-archive.md#shared-links-treat-lyrics-like-any-other-view-2026-10-03)
@@ -336,7 +348,7 @@ By area, in the order the entries were made:
 
 **Reading, sharing, embedding and export:** [Sharing](decisions-archive.md#sharing) · [Embeddable Viewer](decisions-archive.md#embeddable-viewer) · [Export (2026-09-27)](decisions-archive.md#export-2026-09-27) · [The Reading View (2026-10-01)](decisions-archive.md#the-reading-view-2026-10-01) · [Sharing by Link (2026-10-01)](decisions-archive.md#sharing-by-link-2026-10-01) · [Export: Choose Layers, Cut Spans at the Range (2026-10-02)](decisions-archive.md#export-choose-layers-cut-spans-at-the-range-2026-10-02) · [Share From the Toolbar; Dropbox and OneDrive Links (2026-10-02)](decisions-archive.md#share-from-the-toolbar-dropbox-and-onedrive-links-2026-10-02) · [Example Analyses (2026-10-02)](decisions-archive.md#example-analyses-2026-10-02) · [Embedding an Analysis (2026-10-03)](decisions-archive.md#embedding-an-analysis-2026-10-03) · [Starting an Analysis from a Link (2026-10-03)](decisions-archive.md#starting-an-analysis-from-a-link-2026-10-03) · [Embed Zoom (2026-11-06)](#embed-zoom-2026-11-06) · [Embed Layout on Wide Screens (2026-11-06)](#embed-layout-on-wide-screens-2026-11-06) · [Layer Names Sized to Fit (2026-11-06)](#layer-names-sized-to-fit-2026-11-06) · [Save as PDF Through the Print Dialog (2026-11-23)](#save-as-pdf-through-the-print-dialog-2026-11-23) · [Commentary in the PDF (2026-11-23)](#commentary-in-the-pdf-2026-11-23) · [Read and Play on a Phone (2026-11-23)](#read-and-play-on-a-phone-2026-11-23) · [Following the Playhead (2026-11-23)](#following-the-playhead-2026-11-23) · [Hiding Layers in the Reading View (2026-11-23)](#hiding-layers-in-the-reading-view-2026-11-23) · [The Toolbar Folds When Narrow (2026-11-23)](#the-toolbar-folds-when-narrow-2026-11-23) · [Link-Only Through the Beta (2026-11-23)](#link-only-through-the-beta-2026-11-23) · [Google Drive Links Through a Drive-Only Proxy (2026-11-28)](#google-drive-links-through-a-drive-only-proxy-2026-11-28) · [Reading View Has a View Menu (2026-11-26)](#reading-view-has-a-view-menu-2026-11-26) · [Saving Back to the Page That Opened Strata (2026-11-27)](#saving-back-to-the-page-that-opened-strata-2026-11-27) · [Several Widgets in One Figure (2026-11-28)](#several-widgets-in-one-figure-2026-11-28) · [Opening to Save Back Starts Editing (2026-11-29)](#opening-to-save-back-starts-editing-2026-11-29)
 
-**The app shell, help and wording:** [Visual Design (Phase 0.7, 2026-06-20)](decisions-archive.md#visual-design-phase-07-2026-06-20) · [App Shell & Inspector (2026-06-27)](decisions-archive.md#app-shell--inspector-2026-06-27) · [Global Settings & Toolbar Cleanup (2026-06-30)](decisions-archive.md#global-settings--toolbar-cleanup-2026-06-30) · [Help and Beta Notice (2026-09-27)](decisions-archive.md#help-and-beta-notice-2026-09-27) · [Symbol Palette for Free-Text Fields (2026-09-27)](decisions-archive.md#symbol-palette-for-free-text-fields-2026-09-27) · [UI Copy Pass, Batch 3 (2026-09-27)](decisions-archive.md#ui-copy-pass-batch-3-2026-09-27) · [UI Review Fixes and Tighter Chrome (2026-09-27)](decisions-archive.md#ui-review-fixes-and-tighter-chrome-2026-09-27) · [The Span Inspector: a Header and Three Tabs (2026-10-01)](decisions-archive.md#the-span-inspector-a-header-and-three-tabs-2026-10-01) · [Inspector Tabs That Stand Out; Confidence Explained (2026-10-02)](decisions-archive.md#inspector-tabs-that-stand-out-confidence-explained-2026-10-02) · [How the App's Text Reads (2026-10-03)](decisions-archive.md#how-the-apps-text-reads-2026-10-03) · [Copy Pass, Second Round (2026-10-03)](decisions-archive.md#copy-pass-second-round-2026-10-03) · [A Shorter New Analysis Dialog; Darker Interface Greys (2026-10-24)](decisions-archive.md#a-shorter-new-analysis-dialog-darker-interface-greys-2026-10-24) · [People Do Things in Strata's Text (2026-11-05)](#people-do-things-in-stratas-text-2026-11-05) · [The Inspector as Sections; Zoom in the Reading View (2026-11-05)](#the-inspector-as-sections-zoom-in-the-reading-view-2026-11-05) · [Quick Pick Types on Typed Spans; Timing With Boundaries; Commentary Links (2026-11-05)](#quick-pick-types-on-typed-spans-timing-with-boundaries-commentary-links-2026-11-05) · [Public Docs for Analysts; American Spelling; "Live Performance" (2026-11-05)](#public-docs-for-analysts-american-spelling-live-performance-2026-11-05) · [Where Controls Live (2026-11-26)](#where-controls-live-2026-11-26) · [The Controls Rebuilt (2026-11-26)](#the-controls-rebuilt-2026-11-26) · [Menus Are Names (2026-11-26)](#menus-are-names-2026-11-26) · [The App Bar (2026-11-26)](#the-app-bar-2026-11-26) · [First-Run Text (2026-11-26)](#first-run-text-2026-11-26) · [Merge, Split and Delete Confirm With a Toast (2026-11-26)](#merge-split-and-delete-confirm-with-a-toast-2026-11-26) · [Showing and Hiding the Grid (2026-11-26)](#showing-and-hiding-the-grid-2026-11-26) · [The Bars Menu Waits for the Bar Layer (2026-11-26)](#the-bars-menu-waits-for-the-bar-layer-2026-11-26) · [Tempo Gets a Tool Row (2026-11-26)](#tempo-gets-a-tool-row-2026-11-26) · [UI Review: the Layer Menu Folds, Quick Pick Counts Bars (2026-11-26)](#ui-review-the-layer-menu-folds-quick-pick-counts-bars-2026-11-26) · [Help Is a Page (2026-11-26)](#help-is-a-page-2026-11-26) · [Menus Keep Still (2026-11-30)](#menus-keep-still-2026-11-30) · [One Ink and IBM Plex (2026-12-25)](#one-ink-and-ibm-plex-2026-12-25)
+**The app shell, help and wording:** [Visual Design (Phase 0.7, 2026-06-20)](decisions-archive.md#visual-design-phase-07-2026-06-20) · [App Shell & Inspector (2026-06-27)](decisions-archive.md#app-shell--inspector-2026-06-27) · [Global Settings & Toolbar Cleanup (2026-06-30)](decisions-archive.md#global-settings--toolbar-cleanup-2026-06-30) · [Help and Beta Notice (2026-09-27)](decisions-archive.md#help-and-beta-notice-2026-09-27) · [Symbol Palette for Free-Text Fields (2026-09-27)](decisions-archive.md#symbol-palette-for-free-text-fields-2026-09-27) · [UI Copy Pass, Batch 3 (2026-09-27)](decisions-archive.md#ui-copy-pass-batch-3-2026-09-27) · [UI Review Fixes and Tighter Chrome (2026-09-27)](decisions-archive.md#ui-review-fixes-and-tighter-chrome-2026-09-27) · [The Span Inspector: a Header and Three Tabs (2026-10-01)](decisions-archive.md#the-span-inspector-a-header-and-three-tabs-2026-10-01) · [Inspector Tabs That Stand Out; Confidence Explained (2026-10-02)](decisions-archive.md#inspector-tabs-that-stand-out-confidence-explained-2026-10-02) · [How the App's Text Reads (2026-10-03)](decisions-archive.md#how-the-apps-text-reads-2026-10-03) · [Copy Pass, Second Round (2026-10-03)](decisions-archive.md#copy-pass-second-round-2026-10-03) · [A Shorter New Analysis Dialog; Darker Interface Greys (2026-10-24)](decisions-archive.md#a-shorter-new-analysis-dialog-darker-interface-greys-2026-10-24) · [People Do Things in Strata's Text (2026-11-05)](#people-do-things-in-stratas-text-2026-11-05) · [The Inspector as Sections; Zoom in the Reading View (2026-11-05)](#the-inspector-as-sections-zoom-in-the-reading-view-2026-11-05) · [Quick Pick Types on Typed Spans; Timing With Boundaries; Commentary Links (2026-11-05)](#quick-pick-types-on-typed-spans-timing-with-boundaries-commentary-links-2026-11-05) · [Public Docs for Analysts; American Spelling; "Live Performance" (2026-11-05)](#public-docs-for-analysts-american-spelling-live-performance-2026-11-05) · [Where Controls Live (2026-11-26)](#where-controls-live-2026-11-26) · [The Controls Rebuilt (2026-11-26)](#the-controls-rebuilt-2026-11-26) · [Menus Are Names (2026-11-26)](#menus-are-names-2026-11-26) · [The App Bar (2026-11-26)](#the-app-bar-2026-11-26) · [First-Run Text (2026-11-26)](#first-run-text-2026-11-26) · [Merge, Split and Delete Confirm With a Toast (2026-11-26)](#merge-split-and-delete-confirm-with-a-toast-2026-11-26) · [Showing and Hiding the Grid (2026-11-26)](#showing-and-hiding-the-grid-2026-11-26) · [The Bars Menu Waits for the Bar Layer (2026-11-26)](#the-bars-menu-waits-for-the-bar-layer-2026-11-26) · [Tempo Gets a Tool Row (2026-11-26)](#tempo-gets-a-tool-row-2026-11-26) · [UI Review: the Layer Menu Folds, Quick Pick Counts Bars (2026-11-26)](#ui-review-the-layer-menu-folds-quick-pick-counts-bars-2026-11-26) · [Help Is a Page (2026-11-26)](#help-is-a-page-2026-11-26) · [Menus Keep Still (2026-11-30)](#menus-keep-still-2026-11-30) · [One Ink and IBM Plex (2026-12-25)](#one-ink-and-ibm-plex-2026-12-25) · [A Measuring Ruler, Bracket Icons and a Flush Bar (2026-12-26)](#a-measuring-ruler-bracket-icons-and-a-flush-bar-2026-12-26) · [Flat Tools and Square Corners (2026-12-26)](#flat-tools-and-square-corners-2026-12-26) · [Round Buttons, and What Sticks (2026-12-26)](#round-buttons-and-what-sticks-2026-12-26) · [Tools in the Name Bar (2026-12-26)](#tools-in-the-name-bar-2026-12-26) · [Paint, Select, Erase (2026-12-26)](#paint-select-erase-2026-12-26) · [Drag Selects, Then You Act (2026-12-26)](#drag-selects-then-you-act-2026-12-26) · [Ramps Go Up or Down (2026-12-26)](#ramps-go-up-or-down-2026-12-26) · [Streams Stand on a Floor (2026-12-26)](#streams-stand-on-a-floor-2026-12-26) · [Plain Words in the Bar (2026-12-26)](#plain-words-in-the-bar-2026-12-26) · [Add, Change, View (2026-12-26)](#add-change-view-2026-12-26)
 
 **Architecture, scope and process:** [Architecture](decisions-archive.md#architecture) · [Widgets](decisions-archive.md#widgets) · [Architecture](decisions-archive.md#architecture-1) · [Launch](decisions-archive.md#launch) · [Corpus Builder](decisions-archive.md#corpus-builder) · [v1 Feature Scope (Phase 0.6)](decisions-archive.md#v1-feature-scope-phase-06) · [Energy Contour Widget](decisions-archive.md#energy-contour-widget) · [EDM as Origin — Product Claim Reframe](decisions-archive.md#edm-as-origin--product-claim-reframe) · [Tech Stack](decisions-archive.md#tech-stack) · [v1 Scope](decisions-archive.md#v1-scope) · [Widget Contract (Phase 0.2)](decisions-archive.md#widget-contract-phase-02) · [Correctness Pass (post-Phase 2 polish)](decisions-archive.md#correctness-pass-post-phase-2-polish) · [Improvement Backlog Batch 1 (2026-07-03)](decisions-archive.md#improvement-backlog-batch-1-2026-07-03) · [Improvement Backlog Batch 2 (2026-07-03)](decisions-archive.md#improvement-backlog-batch-2-2026-07-03) · [Render / Edit Split (2026-09-27)](decisions-archive.md#render--edit-split-2026-09-27) · [Large-Analysis Performance (2026-09-27)](decisions-archive.md#large-analysis-performance-2026-09-27) · [Safari and Firefox Read-Through (2026-09-27)](decisions-archive.md#safari-and-firefox-read-through-2026-09-27) · [Beta Launch Pass (2026-10-01)](decisions-archive.md#beta-launch-pass-2026-10-01) · [Releases and Open Tabs (2026-10-02)](decisions-archive.md#releases-and-open-tabs-2026-10-02) · [Faster Checks: Tests in Node, a Weekly Audit (2026-10-05)](decisions-archive.md#faster-checks-tests-in-node-a-weekly-audit-2026-10-05) · [Development Tools Upgraded (2026-10-07)](decisions-archive.md#development-tools-upgraded-2026-10-07) · [No Corpus Builder: Strata Stays a One-File Tool (2026-10-16)](decisions-archive.md#no-corpus-builder-strata-stays-a-one-file-tool-2026-10-16) · [React's Newer Checks On (2026-10-16)](decisions-archive.md#reacts-newer-checks-on-2026-10-16) · [The Corpus Builder Is Planned for Version 2 (2026-10-31)](decisions-archive.md#the-corpus-builder-is-planned-for-version-2-2026-10-31) · [Lint Tools Use a Patched minimatch (2026-11-07)](#lint-tools-use-a-patched-minimatch-2026-11-07) · [Code Health Pass (2026-11-29)](#code-health-pass-2026-11-29) · [Feedback Without an Account (2026-11-29)](#feedback-without-an-account-2026-11-29) · [Release Hygiene (2026-11-29)](#release-hygiene-2026-11-29) · [Streams Is a Preview (2026-12-01)](#streams-is-a-preview-2026-12-01) · [Fixes From a First Analysis (2026-12-01)](#fixes-from-a-first-analysis-2026-12-01) · [Four Default Calls (2026-12-02)](#four-default-calls-2026-12-02)
 
@@ -2357,6 +2369,7 @@ flexibility (and clearly showing it too!)"*
 does selecting something in it. Its frame takes a 2 px outline in the ink
 colour and an **Editing** tag beside its name; the others keep their plain
 frame. The tag shows only when there is more than one block to tell apart.
+(Since 2026-12-26, ⋯ and Hide are the exception: "Tools in the Name Bar".)
 A widget's keys work only while it is the one: while Streams is, B, the
 arrows, R and Delete are Streams' (`widgets/streams/keys.ts`), and Segments'
 B, R and span navigation stand down. Keys that belong to the whole app
@@ -3369,3 +3382,369 @@ the typeface, and `.app-bar` resets the tokens inside the bar, so its buttons
 need no styles of their own. A new choice is a row in `src/lib/appearance.ts`
 and a rule there. Google Fonts serves the faces, as it did Inter, and a
 browser fetches only the one in use.
+
+---
+
+## A Measuring Ruler, Bracket Icons and a Flush Bar (2026-12-26)
+
+*The maintainer asked to look at elements from existing apps "versus something
+from scratch". Six were tried in the working editor; these three stayed.*
+
+**Decision.**
+- **The ruler is an engraved scale.** Ticks of two lengths hang from one
+  solid line that ends where the track does, each labelled tick with its time
+  under it (beside it at first; see "Paint, Select, Erase"). The fine ticks divide the interval evenly (5 seconds under
+  30-second labels) and drop out when they would crowd. The playhead gets a
+  solid head on the ruler, so it can't be taken for a boundary. (Changed the
+  same day: "Paint, Select, Erase".)
+- **The selection is measured.** In the editor, a dimension line under the
+  ruler runs from the first selected span's start to the last one's end, with
+  the length written into it. On a short span the length sits beside the line.
+- **Bracket icons.** Split, Merge, Copy to layer and Group each show what they
+  do to a bracket, in Strata's own bracket shape: solid for what is there,
+  dashed for what the command makes or removes. The names stay. The
+  Inspector's footer drops its button outlines.
+- **The app bar's items have no outlines.** Share (Edit, in the reading view) is the one solid button.
+
+**Why.** Each says something about time or form that a stock control can't.
+The ideas come from TiLiA (the ruler's ticks, icons that picture form),
+Perfetto (the dimension line) and IBM's Carbon (the bar). They are redrawn
+here; no code or artwork was copied.
+
+**Rejected.** *Inspector fields without boxes* (after Tropy), *a large clock
+in the play bar* (after openDAW) and *span counts beside the layer names*
+(after Praat): the maintainer tried them and didn't like them.
+
+**Where.** `TimelineAxis`, with `fineTicks` and `measureLine` in
+`lib/timeline.ts`; `SpanIcons`; `appBar.ts`. Reading and embeds select
+nothing, so their ruler has no room set aside for the dimension line.
+
+---
+
+## Flat Tools and Square Corners (2026-12-26)
+
+*The maintainer found the three details above weren't enough, and asked to
+rethink where the zoom controls are. This carries the bar's language through
+the rest of the editor.*
+
+**Decision.**
+- **Tool rows are plain words** on white: a ▾ on a menu, hairlines between
+  groups, and a solid button for a tool in the hand. A key's name is a grey letter beside the word, without a box.
+- **Small commands among the Inspector's fields are underlined words** (To
+  end, Write commentary). Grey boxes are only ever fields, the two times
+  included.
+- **Blocks and the video are square**, with no frame or shadow on the video.
+- **Checkboxes, radios and plain menus are drawn in the frame's ink**, not the
+  browser's blue and heavy arrows.
+- **In the commentary, the layer's name is regular grey** beside its span's
+  bold label, which is what a reader looks for.
+- **A time that would be cut off at the ruler's end moves in** to fit; its
+  tick stays put.
+
+**Why.** Three kinds of button sat side by side: plain words, outlined chips
+and filled boxes. An outlined chip and a filled field also looked alike.
+
+**Rejected.** *Zoom in the corner under the layer names:* the maintainer tried
+it and it "feels like it's floating". *An overview strip* that shows the whole track
+and is dragged to zoom: a second small diagram, and more to learn. *Drawing the
+selection in the frame's ink:* a dark outline disappears against the brackets,
+so the selection stays blue.
+
+*Updated the same day:* buttons are softly rounded (the tools lost their grey
+again in "Plain Words in the Bar"), and zoom is in
+the play bar. See "Round Buttons, and What Sticks".
+
+**Where.** `lib/toolRow.ts`, `quietClass` in `Field`, and the checkboxes and
+menus in `src/index.css`.
+
+---
+
+## Round Buttons, and What Sticks (2026-12-26)
+
+*From the maintainer, trying the preview: "I like more round buttons - not
+fully ovular - but these are too square".*
+
+**Decision, across the app.**
+- **Buttons have soft corners** (6 px) on a light grey fill. Blocks, the video
+  and the ruler stay square.
+- **Zoom is in the play bar**, at its right end, in the editor and the reading
+  view. An embed, a phone or a narrow window has no room for it there, so it
+  keeps the row under the ruler.
+- **The Inspector widens** by dragging its left edge, from 260 to 640 px. The
+  arrow keys work on it too, and a double-click puts it back. The browser
+  remembers the width.
+- **Help is one column**, and What's new is its own page with every release.
+- **Keys are written Ctrl and Alt**, and ⌘ and ⌥ only on a Mac
+  (`lib/platform.ts`).
+- **Inter is the default font**, on screen and in exports. IBM Plex and
+  Commissioner are choices in Document settings. This changes "One Ink and
+  IBM Plex": the maintainer compared the three in the running app.
+- **A dialog's dimming stops exactly at the video.** The gap left round the
+  video showed the page undimmed, as a bright frame. The video now slides
+  sideways to the window's edge and never lands on the app bar.
+
+**Decision, in Streams.**
+- **Mark prominence in › Other stays.** Choosing it sets 7 steps at once, and
+  a typed number saves on Enter or on leaving the field. Before, nothing was
+  saved until a number was typed, so it went back to 3 or 5, and typing 10
+  gave 11.
+- **A prominence name in the tool row sets the selected sections.** With none
+  selected it is still the brush. More than five steps are a menu.
+- **Ramp ▾ is in the tool row**: from the playhead, from the last guide line,
+  across the whole section, or none.
+- **Several streams change together.** Shift-click names, then **Select
+  sections** at the playhead, in the picked stretch, or all of them. The tool
+  row, the keys (R included) and the Inspector then act on every one.
+- **Add your own stream** is always at the foot of the picker, and asks for a
+  name and what it is.
+
+**Why.** Each was something the maintainer looked for and couldn't find, or
+that undid itself. A ramp was only in the Inspector and the keyboard, one
+section at a time, while a buildup usually ramps several parts at once.
+
+**Where.** `ZoomControls` with `uiStore.zoomSlot`; `WidthHandle` in
+`Inspector`; `HelpDialog`; `playerClearance.ts`; `RampMenu`, `PaintControls`
+and `SelectSectionsMenu` in `StreamsBlock`; `StreamTermPicker`.
+
+---
+
+## Tools in the Name Bar (2026-12-26)
+
+*From the maintainer, after a widget's ⋯ and its hide icon each jumped as they
+were clicked: "I think there's a UX issue with having the things pop in and
+out".*
+
+**Decision.**
+- **A block's tools sit in its name bar**, between the name and the hide icon,
+  while it is the widget being edited. The bar is the same height without
+  them, so switching widgets moves nothing.
+- **Streams always shows its section strip** while you edit the file, for the
+  same reason.
+- **The hide icon and ⋯ act on a widget without editing it.**
+
+**Why.** The tools had a row of their own, about 32 px tall, that came and
+went as you clicked from block to block. Every block above it moved, the
+button under the pointer included. One row also gives that height back to the
+diagram.
+
+**Rejected.** *A tool row on every block, always:* it keeps the layout still,
+but costs a row per block and shows tools whose keys don't work ("UI Pass
+After Streams"). *One tool row above all the blocks:* steady too, but it puts
+the tools far from a block at the bottom of the stack.
+
+**In a small window** the bar stays one line and its tools fold, in two
+steps: first to shorter forms (Prominence ▾ for the row of names, "Guides"
+without its layer), with the Preview and Editing tags left out, then all into
+one **Tools ▾** menu. The bar measures its tools, so nothing depends on a
+fixed width. At first they wrapped, and nine prominence steps ran under the
+hide icon.
+
+**Where.** `components/workArea/BlockBar.tsx`, `lib/startsEditing.ts`,
+`WidgetTopBar`, `TempoBlock` and `StreamsBlock`.
+
+---
+
+## Paint, Select, Erase (2026-12-26)
+
+*Its Streams half was replaced the same day by "Drag Selects, Then You Act":
+the Eraser and the brush are gone, and a drag on blank space selects. What it
+says of the playhead and the ruler stands.*
+
+*From the maintainer, trying Streams: "There's no way to select with Streams
+or stop painting. It just removes. I think maybe it should default to paint if
+it's blank but if there is something there, default to select - maybe with an
+eraser option?"*
+
+**Decision.**
+- **What is under the pointer decides.** A press on blank space adds. A press
+  on a section selects: a click takes one, and a drag takes every section it
+  crosses, down across rows too. Shift, Ctrl or ⌘ adds to what is selected.
+- **Eraser** is a tool. A click takes a cell and a drag takes what it crosses,
+  down across rows. Without guides, a click takes the whole section. Delete
+  still removes the selected sections.
+- **The brush paints blank space too.** From blank space, everything it
+  crosses sounds at its level. From a section, only the sections it crosses
+  change, so the gaps stay silent.
+- **The chip naming the tool in hand is a button** that puts it down, as Esc
+  does.
+- **The playhead is one plain line**, 2 px, the same in every block and on the
+  ruler. Its pointed head on the ruler sat on the times, and the line above it
+  was fainter, so the two looked like different things.
+- **The ruler's times sit under their ticks**, centered, and the playhead stops
+  at the ticks. Beside the ticks, the times were in the playhead's way wherever
+  it went, which the maintainer spotted as the cause.
+
+**Why.** A drag from a section used to erase, and 3 px of movement made a
+click a drag, so trying to select a section often removed it.
+
+**Kept.** Without guides, a drag on a section still moves its strand, as there
+is no other way to.
+
+**Where.** `StreamsCanvas` (the `select` drag), `uiStore.streamPaint`
+(`'erase'`), `StreamsBar` in `StreamsBlock`, and `Playhead`.
+
+---
+
+## Drag Selects, Then You Act (2026-12-26)
+
+*From the maintainer: "There's still no select on Streams (like a click and
+drag like Segments, but can cut across streams). I'd like it to select based
+on guides?" Of three ways to do it, the maintainer chose this one.*
+
+**Decision.**
+- **A drag in Streams always selects**, whether it starts on blank space or on
+  a section. It takes whole guide cells, down across as many streams as it
+  crosses, and draws the block in the blue Segments uses. Without guides it
+  takes the time crossed, snapped to moments. Shift-drag stretches the block.
+- **Then you act on all of it.** 1 to 9, or a name in the bar, sets its
+  prominence, and blank time in it starts to sound. R ramps it, S splits it,
+  Delete clears it, and Ctrl+J merges its sections within each stream. A
+  right-click on it offers the same.
+- **A block cuts across sections.** Selecting cuts nothing. An action that
+  changes part of a section cuts it at the block's edge first, so a buildup
+  can be ramped out of a longer section in one step.
+- **The block stays selected**, so actions follow one another: fill, then
+  ramp. The Inspector shows the sections wholly inside it, and keeps up with
+  Undo.
+- **A single click still switches on a blank cell**, and still selects a
+  section. With a block selected, a click on blank space only lets go of it,
+  as a click away does in Segments.
+- **The brush, the Eraser, "At a guide line I click" and Select sections are
+  gone.** A right-click on a section splits it at the guide line nearest the
+  pointer, and Split ▾ can cut at the ends of a block.
+- **Alt-drag is the freehand one**: on blank space it draws a section off the
+  guides' cells, and on a section it moves the strand, with guides or without.
+
+**Why.** Each tool changed what a drag did, so you had to know which was in
+hand before you touched anything, and the first drags from blank space
+painted when they were meant to select. With one meaning for a drag, nothing
+changes until you say so.
+
+**A ramp could be flat** where what follows is just as prominent. *Changed the
+same day:* a ramp now goes the way it is told ("Ramps Go Up or Down").
+
+**Rejected.** *A Select tool beside the brush:* it keeps both, and keeps the
+question of which one is on. *Shift-drag to select, plain drag to paint:*
+quick once known, and nothing on screen says it.
+
+**Where.** `lib/streamBlock.ts` (what each action does to a block),
+`widgets/streams/actions.ts` (shared by the bar, the keys and the menus),
+`StreamsCanvas` (the `select` drag), `uiStore.streamRange` and
+`StreamBlockPanel`.
+
+---
+
+## Add, Change, View (2026-12-26)
+
+*From the maintainer: "I think the edit menus for the widgets can be improved
+from a UX perspective."*
+
+**Decision.** Every widget's tools come in one order:
+1. **What adds something**, on the left: + Stream; in Segments, Boundary,
+   Marker and Add layer.
+2. **What changes the selection**, after a hairline: in Streams, prominence,
+   Ramp ▾ and Edit ▾ (Split, Merge, Group and Clear; each had its own button
+   until "Plain Words in the Bar"); in Segments, Split, Merge and, with a
+   bar layer, Bars.
+3. **How the widget looks**, at the right end: Guides; Grid and Quick pick;
+   Tempo's View and Scale.
+
+The middle tools are always there, greyed until something they can act on is
+selected, and a greyed one's tooltip says what it waits for. In the Tools
+menu of a small window, the three parts are three rows.
+
+**Why.** Tools appeared as you selected, pushing the ones beside them along,
+and Segments' menus for adding, changing and looking were mixed together. In
+fixed places, they can be found by where they are.
+
+**Merge returns to Segments' bar.** It left when it was a button that did
+nothing most of the time ("Tighter Diagram Chrome"). Greyed beside Split, in
+the same place as in Streams, it is found by looking.
+
+**Where.** `BlockBar` (`BlockTools`), `ChangeTools` in `StreamsBlock`,
+`SelectionTools` in `DiagramControlBar`, `WidgetTopBar` and `TempoBlock`.
+
+---
+
+## Ramps Go Up or Down (2026-12-26)
+
+*From the maintainer: "Selecting a span and clicking ramp has it go down -
+you can't choose the direction."*
+
+**Decision.** A ramp has a direction, chosen when it is made: **Up** (R) or
+**Down** (Shift+R), in the bar's Ramp ▾, the Inspector and the right-click
+menus. The same key again takes it away; the other one turns it round.
+- **Where it runs to** is a choice, stored in the ramp's last keyframe. To
+  begin with, it leads into what follows if that is the way chosen. If not, it
+  goes to the foreground or the lowest step, or fades to silence before a gap.
+  The Inspector's **Ends at** changes it.
+- **When what follows is just as prominent,** the ramp arrives at it: a
+  buildup before a drop at the same level starts in the background.
+- **Touching sections, and a block, ramp as one** in each stream.
+- **It keeps its end** when what follows is cut or moves. A ramp that led
+  exactly into the next section follows that section's level, unless that
+  would turn it round.
+
+**Why.** A ramp always ran into what followed, so before silence it could
+only fall, and beside an equal section it was flat. The analyst hears which
+way it goes; what follows is only a good first guess at how far.
+
+**The file format is unchanged.** The last keyframe could always hold any
+level; the app used to overwrite it. Files made before keep the ends they have.
+
+**Rejected.** *Asking for both levels each time:* most ramps want the first
+guess. *Up on one press of R and Down on the next:* taking a ramp away would
+be a third press, and nothing says where you are in the round.
+
+**Where.** `rampEnds`, `rampRuns`, `rampDirection`, `fadesOut` in
+`lib/streamSections.ts`; `ramp` and `toggleRamp` in
+`widgets/streams/actions.ts`; `RampField` in `StreamSpanPanel`.
+
+---
+
+## Streams Stand on a Floor (2026-12-26)
+
+*From the maintainer: "I also find the drawing to still be very confusing for
+streams."*
+
+**Decision.** Each strand stands on a line along the bottom of its row, as a
+pale shape under a strong line. The line's height is prominence. A ramp
+climbs or falls, and a fade out comes down to the floor. Dots on attached ends
+show only on a selected section.
+
+**Why.** A strand was thick or thin around its middle, so louder and quieter
+were both a change of width, and a ramp was a wedge pointing left or right
+that never went up or down. Standing on a floor, it reads as a level against
+time. The dots at every end were marks for editing on parts nobody was
+editing.
+
+**Rejected.** *The same shape in full color:* it reads as well, but a few
+foreground streams fill the block with color. *Blocks of one height, paler
+when quieter:* calm, but three shades are hard to tell apart, and a ramp is a
+blur with no clear start or end.
+
+**Where.** `figure.tsx` and `levelHeight` in `theme.ts`, so the reading view,
+embeds and exports draw the same.
+
+---
+
+## Plain Words in the Bar (2026-12-26)
+
+*From the maintainer: "I don't like the buttons for everything. There was an
+earlier sketch that had a nice balance to it and I think it went away when I
+asked for more rounded shapes."*
+
+**Decision.** The tools in a widget's bar are plain words again, as in "Flat
+Tools and Square Corners", with no fill behind them. A soft grey shows under
+the pointer, while a menu is open, and on the prominence the selection is at.
+Buttons outside the bars keep their rounded corners.
+
+In Streams, seven buttons become the prominence names and two menus:
+**Ramp ▾** and **Edit ▾** (Split, Merge, Group and Clear, each with its key).
+
+**Why.** Asking for rounder shapes gave every word a grey button of its own,
+and the bar turned into a row of boxes. The rounding belongs on what is
+pressed or on.
+
+**Where.** `TOOL` in `lib/toolRow.ts`; `ChangeTools`, `RampMenu` and
+`EditMenu` in `StreamsBlock`.

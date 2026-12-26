@@ -7,32 +7,79 @@
  * the host mounts the active widget's contextual edit UI here instead.
  *
  * The Inspector owns the chrome — width, border, full height, internal scroll, and
- * the collapse toggle. The content component (MetadataPanel) renders only fields,
+ * the collapse toggle, and the left edge that drags to widen it. The content component (MetadataPanel) renders only fields,
  * so the panel can never overrun the shell and collide with the player again.
  */
 
 import { PanelRightClose, PanelRightOpen, X } from 'lucide-react'
-import { useUIStore } from '@/store/uiStore'
+import { INSPECTOR_RANGE, INSPECTOR_WIDTH, useUIStore } from '@/store/uiStore'
 import { MetadataPanel } from './MetadataPanel'
 import { PointMarkerPanel } from './PointMarkerPanel'
-import { StreamSpanPanel } from '@/widgets/streams/StreamSpanPanel'
+import { StreamBlockPanel, StreamSpanPanel } from '@/widgets/streams/StreamSpanPanel'
 
-const PANEL_WIDTH = 288
 const RAIL_WIDTH = 32
+
+/**
+ * The Inspector's left edge: drag it to widen the panel (docs/decisions.md,
+ * "Round Buttons, and What Sticks"). Double-click goes back to the usual width.
+ */
+function WidthHandle() {
+  const width = useUIStore((s) => s.inspectorWidth)
+  const setWidth = useUIStore((s) => s.setInspectorWidth)
+  // Never more than half the window, so the diagram keeps the larger share.
+  const set = (w: number) => setWidth(Math.min(w, Math.max(INSPECTOR_WIDTH, window.innerWidth / 2)))
+  return (
+    <div
+      role="separator"
+      aria-orientation="vertical"
+      aria-label="Inspector width"
+      aria-valuenow={width}
+      aria-valuemin={INSPECTOR_RANGE[0]}
+      aria-valuemax={INSPECTOR_RANGE[1]}
+      tabIndex={0}
+      title="Drag to widen; double-click to reset"
+      className="group absolute inset-y-0 -left-1 z-20 flex w-2 cursor-col-resize touch-none items-center justify-center focus-visible:outline-hidden"
+      onPointerDown={(e) => {
+        if (e.button !== 0) return
+        // No text selected along the way.
+        e.preventDefault()
+        e.currentTarget.setPointerCapture(e.pointerId)
+      }}
+      onPointerMove={(e) => {
+        if (e.currentTarget.hasPointerCapture(e.pointerId)) set(e.currentTarget.parentElement!.getBoundingClientRect().right - e.clientX)
+      }}
+      onDoubleClick={() => setWidth(INSPECTOR_WIDTH)}
+      onKeyDown={(e) => {
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+        // The arrows would otherwise also move the selection.
+        e.preventDefault()
+        e.stopPropagation()
+        set(width + (e.key === 'ArrowLeft' ? 16 : -16))
+      }}
+    >
+      <span aria-hidden className="h-8 w-1 rounded-full bg-(--ruler) transition-colors group-hover:bg-(--head) group-focus-visible:bg-(--head)" />
+    </div>
+  )
+}
 
 export function Inspector({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
   const count = useUIStore((s) => s.selectedSpanIds.length)
   const selectedMarkerId = useUIStore((s) => s.selectedPointMarkerId)
   const clearSelection = useUIStore((s) => s.clearSelection)
   const selectPointMarker = useUIStore((s) => s.selectPointMarker)
+  const width = useUIStore((s) => s.inspectorWidth)
   const hasMarkerSelection = selectedMarkerId !== null
   // A stream span, while Streams is the widget being edited.
   const streamSpanId = useUIStore((s) => (s.activeWidget === 'streams' ? s.streamSpanId : null))
   const streamCount = useUIStore((s) => (s.activeWidget === 'streams' ? s.streamSpanIds.length : 0))
   const streamIds = useUIStore((s) => s.streamSpanIds)
   const streamsActive = useUIStore((s) => s.activeWidget === 'streams')
-  const hasSelection = count > 0 || hasMarkerSelection || !!streamSpanId
-  const title = streamSpanId
+  // A block of time across streams, which may hold no whole section yet.
+  const streamBlock = useUIStore((s) => s.activeWidget === 'streams' && !!s.streamRange)
+  const hasSelection = count > 0 || hasMarkerSelection || !!streamSpanId || streamBlock
+  const title = streamBlock && !streamSpanId
+    ? 'Selection'
+    : streamSpanId
     ? streamCount > 1
       ? `${streamCount} sections`
       : 'Section'
@@ -66,9 +113,10 @@ export function Inspector({ collapsed, onToggle }: { collapsed: boolean; onToggl
   return (
     <aside
       data-keeps-selection
-      className="flex shrink-0 flex-col border-l"
-      style={{ width: PANEL_WIDTH, borderColor: 'var(--hairline)', background: 'var(--panel)' }}
+      className="relative flex shrink-0 flex-col border-l"
+      style={{ width, borderColor: 'var(--hairline)', background: 'var(--panel)' }}
     >
+      <WidthHandle />
       {/* Single header — collapse toggle, contextual title, and deselect. */}
       <div
         className="flex shrink-0 items-center gap-2 border-b px-2 py-2"
@@ -105,6 +153,8 @@ export function Inspector({ collapsed, onToggle }: { collapsed: boolean; onToggl
       <div className="min-h-0 flex-1 overflow-y-auto">
         {streamSpanId ? (
           <StreamSpanPanel key={streamIds.join(',')} spanIds={streamIds.length ? streamIds : [streamSpanId]} />
+        ) : streamBlock ? (
+          <StreamBlockPanel />
         ) : hasMarkerSelection ? (
           <PointMarkerPanel />
         ) : hasSelection ? (

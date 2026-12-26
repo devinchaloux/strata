@@ -19,12 +19,14 @@
  * zoom controls, each block's own controls, and the widget strip.
  */
 
+import { createPortal } from 'react-dom'
 import { useEffect, useState } from 'react'
 import { ChevronsLeft, ChevronsRight, EyeOff } from 'lucide-react'
 import { TempoBlock } from '@/widgets/tempo/TempoBlock'
 import { StreamsBlock, StreamsSettings } from '@/widgets/streams/StreamsBlock'
 import { widgetBlocks } from '@/lib/widgets'
 import { useDocumentStore } from '@/store/documentStore'
+import { startsEditing } from '@/lib/startsEditing'
 import { useUIStore } from '@/store/uiStore'
 import { useTimeline } from '@/hooks/useTimeline'
 import { computeFitZoom } from '@/lib/timeline'
@@ -99,6 +101,7 @@ export function WorkArea() {
   const activeWidget = useUIStore((s) => s.activeWidget)
   const setActiveWidget = useUIStore((s) => s.setActiveWidget)
   const phoneReading = usePhone() && reading && !embed
+  const zoomSlot = useUIStore((s) => s.zoomSlot)
   if (!doc) return null
 
   const fitZoom = computeFitZoom(timeline.duration, timeline.viewportWidth)
@@ -123,7 +126,7 @@ export function WorkArea() {
   const segmentsEditing = !reading && activeWidget === 'segmentation' && shownBlocks.length > 1
   const renderBlock = (w: WidgetBlock, i: number) =>
     w.type === 'tempo' && !w.hidden ? (
-      <div key="tempo" className="contents" onPointerDownCapture={() => !reading && setActiveWidget('tempo')}>
+      <div key="tempo" className="contents" onPointerDownCapture={(e) => !reading && startsEditing(e) && setActiveWidget('tempo')}>
         <TempoBlock
           headerWidth={headerWidth}
           reading={reading}
@@ -234,9 +237,9 @@ export function WorkArea() {
       <div
         data-keeps-selection
         data-diagram-top
-        className={`relative shrink-0 overflow-hidden rounded-md bg-(--canvas) ${segmentsHidden ? 'hidden' : ''}`}
+        className={`relative shrink-0 overflow-hidden bg-(--canvas) ${segmentsHidden ? 'hidden' : ''}`}
         style={{ marginBottom: 4 }}
-        onPointerDownCapture={() => !reading && setActiveWidget('segmentation')}
+        onPointerDownCapture={(e) => !reading && startsEditing(e) && setActiveWidget('segmentation')}
       >
         {/* Editing controls are off while reading. The reading view keeps
             zoom, so a reader can look closely at a passage and fit the whole
@@ -283,7 +286,7 @@ export function WorkArea() {
         {/* The frame: strong while Segments is the widget being edited. */}
         <div
           aria-hidden
-          className="pointer-events-none absolute inset-0 rounded-md"
+          className="pointer-events-none absolute inset-0"
           style={{ border: segmentsEditing ? '2px solid var(--ink-primary)' : '1px solid var(--ruler)' }}
         />
       </div>
@@ -293,11 +296,12 @@ export function WorkArea() {
       {/* Ruler row — offset cell matches header width so zero aligns with spans */}
       {/* The shared controls sit here, under every block (docs/decisions.md,
           "UI Pass After Streams"): collapsing the names in the offset cell, the
-          names' own column. Zoom sits in its own row below. */}
-      <div className="flex shrink-0 border-t" style={{ borderColor: 'var(--hairline)' }}>
+          names' own column. Zoom is in the play bar. */}
+      <div className="flex shrink-0">
+        {/* The clear 1px keeps the cell as wide as the names' column, whose edge is a line. */}
         <div
-          className="flex shrink-0 items-center border-r pl-1"
-          style={{ width: headerWidth, borderColor: 'var(--hairline)' }}
+          className="flex shrink-0 items-start border-r border-transparent pl-1"
+          style={{ width: headerWidth }}
         >
           <button
             onClick={toggleCollapsed}
@@ -322,12 +326,15 @@ export function WorkArea() {
           />
         </div>
       </div>
-      {/* Zoom has its own row under the ruler, so it covers none of the ruler's
-          labels and a click anywhere along the ruler goes to that moment
-          (docs/decisions.md, "Fixes From a First Analysis"). */}
-      <div className="flex shrink-0 items-center justify-end pr-1" style={{ height: 22 }}>
-        <ZoomControls {...zoomProps} />
-      </div>
+      {/* Zoom sits in the play bar, which PlayerDock draws; an embed, a
+          phone or a narrow window has no room for it there, so it keeps a row under the ruler, clear of
+          the labels (docs/decisions.md, "Fixes From a First Analysis"). */}
+      {zoomSlot && createPortal(<ZoomControls {...zoomProps} />, zoomSlot)}
+      {!zoomSlot && (
+        <div className="flex shrink-0 items-center justify-end pr-1" style={{ height: 22 }}>
+          <ZoomControls {...zoomProps} />
+        </div>
+      )}
       </div>
     </div>
   )

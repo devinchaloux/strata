@@ -13,6 +13,7 @@
  * there, since a phone reads and plays (decisions.md, "Read and Play on a
  * Phone").
  */
+import { BAR_CELL, BAR_CELL_SOLID } from './appBar'
 import { MenuHint } from './MenuHint'
 import { useState } from 'react'
 import { Check, ChevronDown } from 'lucide-react'
@@ -37,7 +38,7 @@ function ViewMenu({ rows, rest }: { rows: ViewRow[]; rest: string }) {
       <PopoverTrigger asChild>
         <button
           type="button"
-          className="flex h-7 items-center gap-1 rounded-md border border-border bg-card px-2.5 text-xs font-medium text-foreground hover:bg-accent"
+          className={BAR_CELL}
         >
           View
           <ChevronDown size={12} aria-hidden />
@@ -107,8 +108,9 @@ export function ReadingHeader({ phone = false }: { phone?: boolean }) {
   ]
   return (
     <>
-      <div className={`flex min-w-0 items-baseline gap-2 ${phone ? 'flex-1' : ''}`}>
-        <h1 className="truncate text-sm font-semibold text-foreground">{doc.title || 'Untitled analysis'}</h1>
+      {!phone && <div className="h-10 w-px shrink-0 bg-border" />}
+      <div className={`flex min-w-0 items-baseline gap-1.5 ${phone ? 'flex-1' : 'px-3'}`}>
+        <h1 className="truncate text-[13px] font-semibold text-foreground">{doc.title || 'Untitled analysis'}</h1>
         {doc.artist.length > 0 && <span className="truncate text-xs text-muted-foreground">{doc.artist.join(', ')}</span>}
       </div>
       <div className={phone ? '' : 'ml-auto'}>
@@ -117,7 +119,7 @@ export function ReadingHeader({ phone = false }: { phone?: boolean }) {
       <button
         type="button"
         onClick={() => setShareOpen(true)}
-        className="ml-2 rounded-md border border-border px-3 py-1 text-xs font-medium text-foreground hover:bg-accent"
+        className={BAR_CELL}
       >
         Share
       </button>
@@ -126,7 +128,7 @@ export function ReadingHeader({ phone = false }: { phone?: boolean }) {
         type="button"
         onClick={() => setReadingView(false)}
         title={sharedFrom ? 'Edit your own copy (save it to keep it)' : 'Back to editing (Esc)'}
-        className="ml-2 rounded-md bg-primary px-3 py-1 text-xs font-medium text-primary-foreground hover:bg-primary/90"
+        className={BAR_CELL_SOLID}
       >
         {sharedFrom ? 'Edit a copy' : 'Edit'}
       </button>

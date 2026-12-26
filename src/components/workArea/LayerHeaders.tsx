@@ -4,6 +4,7 @@
  * Split out of ../WorkArea.tsx, which assembles the block.
  */
 import { useRef, useState } from 'react'
+import { KEY } from '@/lib/platform'
 import { Eye, GripVertical } from 'lucide-react'
 import {
   DndContext,
@@ -299,7 +300,7 @@ export function LayerHeaders({ layers, collapsed, width }: { layers: Layer[]; co
           <AlertDialogHeader>
             <AlertDialogTitle>Delete “{pendingDelete?.label}”?</AlertDialogTitle>
             <AlertDialogDescription>
-              This deletes the layer and its {pendingSpanCount}{' '} {pendingSpanCount === 1 ? 'span' : 'spans'}. Undo with Ctrl/⌘+Z.
+              This deletes the layer and its {pendingSpanCount}{' '} {pendingSpanCount === 1 ? 'span' : 'spans'}. Undo with {KEY}Z.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

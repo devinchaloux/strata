@@ -1,7 +1,7 @@
 /**
  * The Segments block's top bar: it defines the block's upper edge and holds
- * the collapse toggle, "show" chips for hidden layers, the quick-entry
- * switch and the zoom controls.
+ * the tools (what adds, what changes the selection, how it looks) and "show"
+ * chips for hidden layers.
  * Split out of ../WorkArea.tsx, which assembles the block.
  */
 import { useState, type ReactNode } from 'react'
@@ -9,17 +9,16 @@ import { ChevronDown, EyeOff } from 'lucide-react'
 import { EditingTag } from '@/components/EditingTag'
 import { BarsMenu } from '@/components/BarsMenu'
 import { NormalizeMode } from '@/components/NormalizePanel'
+import { BlockBar } from './BlockBar'
 import { MENU_TRIGGER } from '@/lib/toolRow'
 import { useDocumentStore } from '@/store/documentStore'
 import { useUIStore, type QuickEntry } from '@/store/uiStore'
 import { AddLayerPopover } from '@/components/AddLayerPopover'
-import { DiagramControlBar } from '@/components/DiagramControlBar'
+import { DiagramControlBar, SelectionTools } from '@/components/DiagramControlBar'
 import { GridPopover } from '@/components/GridPopover'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { segmentSpans } from '@/lib/layers'
 import type { Layer } from '@/types/strata'
-
-const TOP_BAR_HEIGHT = 24
 
 export function WidgetTopBar({
   hidden,
@@ -35,56 +34,65 @@ export function WidgetTopBar({
   showTools: boolean
 }) {
   const updateLayer = useDocumentStore((s) => s.updateLayer)
-  // Two rows (docs/decisions.md, "Where Controls Live"): the block's name and
-  // view, then its tools. This bar is only drawn while editing; reading has its
-  // own one-row bar.
+  // The Bars menu comes with a bar layer, so the tools are measured again then.
+  const hasBars = useDocumentStore((s) => !!s.document?.layers.some((l) => l.role === 'bars'))
+  // One row: the block's name, then its tools. This bar is only drawn while
+  // editing; reading has its own.
   return (
     <div className="flex flex-col">
-    <div className="block-title flex items-center gap-1 pl-2 pr-2" style={{ height: TOP_BAR_HEIGHT }}>
-      <span className="ink-heading mr-1">
-        Segments
-      </span>
-      {editing && <EditingTag />}
-
-      {hidden.length > 0 && (
-        <div className="flex items-center gap-1 overflow-hidden">
-          <span className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
-            Hidden:
-          </span>
-          {hidden.map((l) => (
-            <button
-              key={l.id}
-              onClick={() => updateLayer(l.id, { visibility: true })}
-              className="flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] hover:bg-accent"
-              style={{ color: 'var(--ink-muted)' }}
-              title={`Show ${l.label}`}
-            >
-              <EyeOff size={11} />
-              <span className="max-w-[88px] truncate">{l.label}</span>
-            </button>
-          ))}
-        </div>
-      )}
-
-      <div className="ml-auto flex items-center gap-1">{blockControls}</div>
-    </div>
-    {/* The tool row: about six things (docs/decisions.md, "Where Controls Live"). */}
-    {showTools && (
-      <>
-        <div
-          className="flex flex-wrap items-center gap-1.5 border-t px-2 py-1"
-          style={{ borderColor: 'var(--hairline)', background: 'var(--guide-faint)' }}
-        >
-          <DiagramControlBar />
-          <span aria-hidden style={{ width: 1, height: 14, background: 'var(--hairline)', margin: '0 2px' }} />
-          <AddLayerPopover />
-          <GridPopover />
-          <BarsMenu />
-          <QuickEntrySwitch />
-        </div>
-        <NormalizeMode />
-      </>
-    )}
+    <BlockBar
+      name="Segments"
+      tags={editing && <EditingTag />}
+      // About six things (docs/decisions.md, "Where Controls Live").
+      tools={
+        showTools
+          ? {
+              add: () => (
+                <>
+                  <DiagramControlBar />
+                  <AddLayerPopover />
+                </>
+              ),
+              change: () => (
+                <>
+                  <SelectionTools />
+                  <BarsMenu />
+                </>
+              ),
+              view: () => (
+                <>
+                  <GridPopover />
+                  <QuickEntrySwitch />
+                </>
+              ),
+            }
+          : undefined
+      }
+      toolsKey={`${showTools}|${editing}|${hasBars}`}
+      note={
+        hidden.length > 0 && (
+          <div className="flex min-w-0 items-center gap-1 overflow-hidden">
+            <span className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+              Hidden:
+            </span>
+            {hidden.map((l) => (
+              <button
+                key={l.id}
+                onClick={() => updateLayer(l.id, { visibility: true })}
+                className="flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] hover:bg-accent"
+                style={{ color: 'var(--ink-muted)' }}
+                title={`Show ${l.label}`}
+              >
+                <EyeOff size={11} />
+                <span className="max-w-[88px] truncate">{l.label}</span>
+              </button>
+            ))}
+          </div>
+        )
+      }
+      controls={blockControls}
+    />
+    {showTools && <NormalizeMode />}
     </div>
   )
 }
@@ -122,7 +130,7 @@ function QuickEntrySwitch() {
           className={MENU_TRIGGER}
         >
           Quick pick
-          <span className="rounded bg-accent px-1 text-[11px] text-foreground">{mode === 'off' ? 'off' : mode === 'type' && counting ? 'counts' : current?.[1].toLowerCase()}</span>
+          <span className="text-muted-foreground">{mode === 'off' ? 'off' : mode === 'type' && counting ? 'counts' : current?.[1].toLowerCase()}</span>
           <ChevronDown size={11} aria-hidden />
         </button>
       </PopoverTrigger>

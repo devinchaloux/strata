@@ -2,6 +2,7 @@ import { useRef, useEffect, useState, useCallback, useLayoutEffect } from 'react
 import { CircleAlert, ArrowDown, ArrowUp } from 'lucide-react'
 import { useDocumentStore } from '@/store/documentStore'
 import { usePhone } from '@/hooks/usePhone'
+import { useWidth } from '@/hooks/useWidth'
 import { useUIStore } from '@/store/uiStore'
 import { useYouTubePlayer } from '@/hooks/useYouTubePlayer'
 import { useAudioPlayer } from '@/hooks/useAudioPlayer'
@@ -145,11 +146,15 @@ export const READING_VIDEO_W = 'min(640px, 46%)'
  *   the document — the timeline is dead without it. Swaps on a document with
  *   a real duration never touch it (span timestamps are recording-time truth).
  */
+/** The narrowest play bar that zoom fits in. */
+const ZOOM_ROOM = 580
+
 export function PlayerDock() {
   const doc = useDocumentStore((s) => s.document)
   const loadId = useDocumentStore((s) => s.loadId)
   const updateMeta = useDocumentStore((s) => s.updateMeta)
   const addPointMarker = useDocumentStore((s) => s.addPointMarker)
+  const setZoomSlot = useUIStore((s) => s.setZoomSlot)
   const selectPointMarker = useUIStore((s) => s.selectPointMarker)
 
   const {
@@ -528,11 +533,15 @@ export function PlayerDock() {
   // reopen the file by name — the analyst re-picks it (store/locateAudio.ts).
   const handleLocate = () => void locateAudio()
 
+  // Zoom takes about 200 px; under this width it would push the ⚙ off the edge.
+  const barRef = useRef<HTMLDivElement>(null)
+  const roomForZoom = useWidth(barRef) >= ZOOM_ROOM
+
   return (
     <>
       {/* ── Transport bar — always visible; sits above the video panel at the
           bottom of the shell (Phase 0.7 §2 — transport above video). ── */}
-      <div className={`${embed ? 'embed-transport ' : ''}flex h-12 shrink-0 items-center gap-2 border-t border-border bg-card px-3`}>
+      <div className={`${embed ? 'embed-transport ' : ''}flex h-12 shrink-0 items-center gap-2 border-t border-border bg-card px-3`} ref={barRef}>
         {/* Rewind */}
         <TransportButton
           onClick={() => seek(0)}
@@ -562,7 +571,7 @@ export function PlayerDock() {
             it shouldn't live only in a tooltip. */}
         {/* Not in an embed or on a phone: a reader there taps, and a phone has no Space. */}
         {!embed && !phone && (
-          <kbd className="-ml-1 shrink-0 rounded border border-border px-1 text-xs leading-4 text-muted-foreground" aria-hidden>
+          <kbd className="-ml-1 mr-1 shrink-0 font-sans text-xs leading-4 text-muted-foreground" aria-hidden>
             Space
           </kbd>
         )}
@@ -582,6 +591,9 @@ export function PlayerDock() {
 
         {/* Metronome: a click on the grid's beats, and beat matching. */}
         {!readingView && !embed && <MetronomePopover disabled={!isReady} />}
+
+        {/* Zoom, drawn by WorkArea (uiStore.zoomSlot), which gives it a row under the ruler when the bar has no room. */}
+        {!embed && !phone && roomForZoom && <div ref={setZoomSlot} data-keeps-selection className="flex shrink-0 items-center border-l border-border pl-2" />}
 
 
         {/* The point-marker button and the Spacebar context indicator both used
@@ -635,7 +647,7 @@ export function PlayerDock() {
             <TooltipTrigger asChild>
               <button
                 onClick={toggleVideoView}
-                className="flex h-7 items-center gap-1.5 rounded-md border border-border px-2 text-xs font-medium text-foreground
+                className="flex h-7 items-center gap-1.5 rounded px-2 text-xs font-medium text-foreground
                   hover:bg-accent focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-card"
               >
                 {videoInView ? <ArrowUp size={13} aria-hidden /> : <ArrowDown size={13} aria-hidden />}
@@ -682,13 +694,13 @@ export function PlayerDock() {
               : phoneReading
               ? 'relative z-60 overflow-hidden bg-black'
               : readingView
-              ? 'absolute left-4 top-4 z-60 overflow-hidden rounded-lg border border-border'
+              ? 'absolute left-4 top-4 z-60 overflow-hidden bg-black'
               : videoMini
-                ? // While a dialog is open it moves to the window's own corner, so
+                ? // While a dialog is open it slides to the window's right edge, so
                   // the dialog can sit in the middle (docs/decisions.md, "Dialogs
                   // Sit Near the Middle"). The same element, so the video plays on.
-                  `${dialogOpen ? 'fixed' : 'absolute'} right-3 top-3 z-60 overflow-hidden rounded-md border border-border shadow-lg`
-                : 'relative z-60 m-3 overflow-hidden rounded-md border border-border'
+                  `${dialogOpen ? 'fixed top-(--player-top,0.75rem)' : 'absolute top-3'} right-3 z-60 overflow-hidden bg-black`
+                : 'relative z-60 m-3 overflow-hidden bg-black'
           }
           style={{
             // Reading: large, top left, beside the commentary (READING_VIDEO_W).

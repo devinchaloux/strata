@@ -136,6 +136,14 @@ export function valueAt(span: Pick<StreamSpan, 'startTime' | 'endTime' | 'keyfra
   return { prominence: a.prominence + (b.prominence - a.prominence) * f, depth: a.depth + (b.depth - a.depth) * f }
 }
 
+/** The keyframes of a span cut to end at `t`. A ramp cut short still arrives at the level it was going to. */
+export function keyframesUpTo(span: Pick<StreamSpan, 'startTime' | 'endTime' | 'keyframes'>, t: number): StreamKeyframe[] {
+  const ks = normalizeKeyframes(span)
+  const kept = ks.filter((k) => k.time < t - 1e-3)
+  const next = ks[kept.length]
+  return kept[kept.length - 1]?.ramp && next ? [...kept, { ...next, time: t }] : kept
+}
+
 // ── Moments ──
 
 /** Every Segments boundary and every other stream end: where a stream end can attach. */
@@ -372,12 +380,14 @@ export function moveStreamEnd(doc: StrataDocument, spanId: string, end: 'start' 
       const floor = Math.max(0, ...others.filter((o) => o.endTime <= s.startTime + ON_EPS).map((o) => o.endTime))
       const time = Math.max(floor, Math.min(t, s.endTime - 0.1))
       const kept = s.keyframes.filter((k) => k.time > time)
-      const first = { ...valueAt(s, time), time, ramp: valueAt(s, time) && s.keyframes.some((k) => k.ramp && k.time <= time) }
+      // A ramp the new start falls inside starts there, from the section's level.
+      const ramped = s.keyframes.some((k) => k.ramp && k.time <= time)
+      const first = { ...(ramped ? valueAt(s, s.startTime) : valueAt(s, time)), time, ramp: ramped }
       return { ...s, startTime: time, keyframes: [first, ...kept], startApart: false }
     }
     const ceil = Math.min(doc.duration || Infinity, ...others.filter((o) => o.startTime >= s.endTime - ON_EPS).map((o) => o.startTime))
     const time = Math.min(ceil, Math.max(t, s.startTime + 0.1))
-    return { ...s, endTime: time, keyframes: s.keyframes.filter((k) => k.time < time), endApart: false }
+    return { ...s, endTime: time, keyframes: keyframesUpTo(s, time), endApart: false }
   })
 }
 

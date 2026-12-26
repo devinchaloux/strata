@@ -389,7 +389,7 @@ export type TempoLayer = LayerBase & { type: 'tempo'; data: TempoData }
 export interface StreamKeyframe {
   /** Seconds, recording time, within the span. */
   time: number
-  /** How much it commands attention: 0 silent, 1 foreground. Drawn as thickness. */
+  /** How much it commands attention: 0 silent, 1 foreground. Drawn as height. */
   prominence: number
   /** Heard distance, dry and close (1, front) against wet and far (0, back). Drawn as colour strength. */
   depth: number

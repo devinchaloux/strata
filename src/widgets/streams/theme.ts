@@ -1,6 +1,6 @@
 /**
  * Geometry and shapes for the Streams figure (./figure.tsx), kept apart from
- * the components so the figure module exports components only. Thickness is
+ * the components so the figure module exports components only. Height is
  * prominence and colour strength is depth (widgets/streams.md §4).
  */
 import type { FillPattern, StrataDocument, StreamSpan, StreamsGroup, StreamsLayer } from '@/types/strata'
@@ -14,19 +14,20 @@ export const STREAM_ROW_GAP = 2
 /** The band above a stream's strand where its sections are named, in a stream that names any. */
 export const STREAM_CAPTION_H = 11
 
+/** How tall a strand stands in the foreground, in px. */
+export const STREAM_TALL = 20
 /**
- * Half the strand's height at a prominence: 3.5 px tall at the lowest step,
- * 20 px in the foreground. A section is sound, so even the lowest step is
- * plainly there; silence is a gap (docs/decisions.md, "Streams Are Made of
- * Sections").
+ * How high the strand's line runs above the row's floor at a prominence: 5 px
+ * at the lowest step. A section is sound, so even that step is plainly there;
+ * silence is the bare floor (docs/decisions.md, "Streams Stand on a Floor").
  */
-export const halfHeight = (p: number): number => 1.75 + p * 8.25
+export const levelHeight = (p: number): number => 5 + p * (STREAM_TALL - 5)
 /** Colour strength at a depth: a pale tint far back, nearly full up front. */
 export const inkOpacity = (d: number): number => 0.2 + d * 0.75
 
 export type StreamsRow =
   | { kind: 'group'; group: StreamsGroup; y: number; folded: boolean; count: number }
-  /** `h` is the row's height: taller when its sections carry names (STREAM_CAPTION_H); `mid` is the strand's centre line. */
+  /** `h` is the row's height: taller when its sections carry names (STREAM_CAPTION_H); `mid` is the middle of the strand's band. */
   | { kind: 'stream'; layer: StreamsLayer; color: string; y: number; h: number; mid: number; indent: boolean }
   /** An empty group's drop zone, so there is somewhere to drop its first stream. */
   | { kind: 'empty'; groupId: string; y: number }

@@ -9,12 +9,11 @@
  * - B inside a section splits it at the playhead; in a silent stretch it
  *   starts a section, and B again ends it (tapping a stream in as it plays).
  *   Shift+B ends the section under the playhead there.
- * - 1 to 9 set the selected sections' prominence; with a stretch picked in
- *   the strip, they paint it in every selected stream.
- * - R starts a ramp at the playhead in the selected section, or takes it away.
- * - S splits at the playhead; Delete
- *   removes the selected sections; ⌘J merges them; ⌘G groups the selected
- *   streams; Esc puts a tool away, then lets go of the selection.
+ * - 1 to 9 set the selection's prominence. The selection is the block of time
+ *   a drag selected (silence in it starts to sound), or the selected sections.
+ * - R ramps it, or takes its ramps away; S splits it at the playhead; Delete
+ *   clears it; ⌘J merges its sections; ⌘G groups the selected streams; Esc
+ *   lets go of it. What each does is in ./actions.ts, which the tools share.
  *
  * With Guides on, a tapped end lands on a guide line or another stream's end
  * within reach. The player passes its own clock, so a tap lands where it was
@@ -24,10 +23,10 @@ import { useDocumentStore } from '@/store/documentStore'
 import { useUIStore } from '@/store/uiStore'
 import { snapToActiveGrid } from '@/store/snap'
 import { formatClock, isInputFocused } from '@/lib/youtube'
-import { addStreamSpan, blockSteps, findStreamSpan, fromStep, moments, orderedStreams, snapToMoment, stepName, streamColor, updateStreamSpan } from '@/lib/streams'
+import { addStreamSpan, blockSteps, findStreamSpan, moments, orderedStreams, snapToMoment } from '@/lib/streams'
 import { guideLines, splitStreamSpan, streamEnds } from '@/lib/streamPaint'
-import { endSectionAt, mergeSections, neighbourSection, paintLevel, rampStart, removeSections, sectionAt, setLevels, withRamp } from '@/lib/streamSections'
-import { groupStreams } from '@/lib/streamGroups'
+import { endSectionAt, neighbourSection, sectionAt } from '@/lib/streamSections'
+import { clearSelection, groupSelection, holds, mergeSelection, selectedBlock, setProminence, splitAt, targetSections, toggleRamp } from './actions'
 
 /** How close a tapped end must be to a moment to land on it: tight, so a deliberate gap before a drop stays a gap. */
 const TAP_SNAP_SEC = 0.12
@@ -100,101 +99,50 @@ export function handleStreamsKey(e: KeyboardEvent, now: () => number): boolean {
 
   const hit = ui.streamSpanId ? findStreamSpan(doc, ui.streamSpanId) : null
   const ids = ui.streamSpanIds
-  const toast = (text: string, undo = true) => ui.showToast(text, { undo })
+  const block = selectedBlock()
 
   // ⌘ / Ctrl keys first: merge and group, as on Segments.
   if ((e.metaKey || e.ctrlKey) && !e.altKey) {
-    if (key === 'j' || key === 'J') {
-      e.preventDefault()
-      if (ids.length < 2) return true
-      let kept: string | null = null
-      store.applyStreams((d) => {
-        const r = mergeSections(d, ids)
-        kept = r?.kept ?? null
-        return r?.doc ?? null
-      })
-      const k = kept as string | null
-      if (k) {
-        ui.selectStream(findStreamSpan(useDocumentStore.getState().document!, k)?.layer.id ?? null, k)
-        toast(`Merged ${ids.length} sections`)
-      } else toast('These can’t merge: they must touch, one after another, in one stream, with commentary on one at most', false)
-      return true
-    }
-    if (key === 'g' || key === 'G') {
-      e.preventDefault()
-      if (ui.streamLayerIds.length < 2) {
-        toast('Select two or more streams first: Shift-click their names', false)
-        return true
-      }
-      let made: string | null = null
-      store.applyStreams((d) => {
-        const r = groupStreams(d, ui.streamLayerIds, (id) => { const l = orderedStreams(d).find((x) => x.id === id); return l ? streamColor(d, l) : '#475569' })
-        made = r.groupId
-        return r.doc
-      })
-      if (made) toast(`Grouped ${ui.streamLayerIds.length} streams`)
-      return true
-    }
-    return false
-  }
-  if (e.altKey) return false
-
-  if (key === 'Delete' && ids.length) {
-    e.preventDefault()
-    store.applyStreams((d) => removeSections(d, ids))
-    ui.selectStream(ui.streamLayerId, null)
-    toast(ids.length > 1 ? `Deleted ${ids.length} sections` : 'Deleted the section')
-    return true
-  }
-
-  // Esc puts a tool away first, then a stretch picked in the strip, then the selection.
-  if (key === 'Escape') {
-    if (ui.streamPaint) ui.setStreamPaint(null)
-    else if (ui.streamRange) ui.setStreamRange(null)
-    else if (ids.length) ui.selectStream(ui.streamLayerId, null)
+    if (key === 'j' || key === 'J') mergeSelection()
+    else if (key === 'g' || key === 'G') groupSelection()
     else return false
     e.preventDefault()
     return true
   }
+  if (e.altKey) return false
 
-  // 1 to 9: the selected sections' prominence, or a stretch picked in the strip painted in the selected streams.
+  if (key === 'Delete' && (block || ids.length)) {
+    e.preventDefault()
+    clearSelection()
+    return true
+  }
+
+  if (key === 'Escape') {
+    if (!ui.streamRange && !ids.length) return false
+    e.preventDefault()
+    ui.selectStream(ui.streamLayerId, null)
+    return true
+  }
+
   if (/^[1-9]$/.test(key) && !e.shiftKey) {
-    const steps = blockSteps(doc).prominence
-    const i = Number(key) - 1
-    if (i >= steps) return true
+    const step = Number(key) - 1
+    if (step >= blockSteps(doc).prominence) return true
     e.preventDefault()
-    const level = fromStep(i, steps)
-    const name = stepName('prominence', i, steps)
-    if (ui.streamRange && ui.streamLayerIds.length) {
-      const r = ui.streamRange
-      store.applyStreams((d) => ui.streamLayerIds.reduce((acc, id) => paintLevel(acc, id, r.from, r.to, level), d))
-      toast(`${name} in ${r.label}, ${ui.streamLayerIds.length === 1 ? '1 stream' : `${ui.streamLayerIds.length} streams`}`)
-    } else if (ids.length) {
-      store.applyStreams((d) => setLevels(d, ids, level))
-      toast(ids.length > 1 ? `${name}: ${ids.length} sections` : name)
-    } else toast('Select a section first, or pick a stretch in the strip above', false)
+    setProminence(step)
     return true
   }
 
-  if ((key === 's' || key === 'S') && !e.shiftKey && hit) {
-    e.preventDefault()
-    let pieces = 1
-    store.applyStreams((d) => {
-      const r = splitStreamSpan(d, hit.span.id, [now()])
-      pieces = r.pieces
-      return r.pieces > 1 ? r.doc : null
-    })
-    ui.showToast(pieces > 1 ? `Split at ${formatClock(now())}` : 'Put the playhead inside the section to split it', { undo: pieces > 1 })
-    return true
-  }
-
-  if ((key === 'r' || key === 'R') && !e.shiftKey && hit) {
+  if ((key === 's' || key === 'S') && !e.shiftKey && (block || hit)) {
     e.preventDefault()
     const t = now()
-    const inside = t > hit.span.startTime + 0.05 && t < hit.span.endTime - 0.05
-    const off = rampStart(hit.span) !== null
-    store.applyStreams((d) => updateStreamSpan(d, hit.span.id, (x) => withRamp(x, off ? null : inside ? t : x.startTime)))
-    toast(off ? 'No ramp' : `Ramp from ${formatClock(inside ? t : hit.span.startTime)}`)
+    if (targetSections(doc, block, ids).some((s) => holds(s, t))) splitAt([t])
+    else ui.showToast('Put the playhead inside the section to split it', { undo: false })
+    return true
+  }
+
+  if ((key === 'r' || key === 'R') && (block || hit)) {
+    e.preventDefault()
+    toggleRamp(e.shiftKey ? 'down' : 'up')
     return true
   }
 
