@@ -3,6 +3,8 @@
  * as a page of its own over the whole window (docs/decisions.md, "Help Is a
  * Page").
  *
+ * What's new is its own page, with the same frame (uiStore.helpPage).
+ *
  * Opened from Help ▾, the empty state, or the ? key. Opening it pauses
  * playback, and while it's open the app's keys do nothing but Esc, which
  * closes it, so reading the shortcuts can't start the track. While it's open
@@ -19,11 +21,9 @@ import { X } from 'lucide-react'
 import { useUIStore } from '@/store/uiStore'
 import { versionLabel } from '@/lib/version'
 import { feedbackUrl } from '@/lib/issues'
-import { LATEST } from '@/lib/releases'
+import { ALT, KEY, MOD } from '@/lib/platform'
+import { RELEASES } from '@/lib/releases'
 
-const MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.userAgent)
-const MOD = MAC ? '⌘' : 'Ctrl'
-const ALT = MAC ? 'Option' : 'Alt'
 
 const STEPS: [string, string][] = [
   ['Start', 'Click New analysis and link a YouTube video or audio file. The video plays in the corner; ⚙ in the play bar moves it below the play bar, and holds the speed.'],
@@ -32,7 +32,7 @@ const STEPS: [string, string][] = [
   ['Grid', 'Optional: tap T on the beat, or set a tempo in the Grid menu, to number bars and snap to beats. After four taps the grid appears; each further tap fine-tunes the tempo. Type a selected span’s length in bars, or step it with − and +: the spans after it move too. The Metronome in the play bar clicks the grid over the track. To match it, line up the first beats, then listen further in. If the click pulls ahead, lower the tempo. If it lags, raise it. For the exact tempo, pause on a downbeat far into the track and press Downbeat is here (D). To hide the grid without losing it, turn off Show in the Grid menu.'],
   ['Layers', `Add a layer (+ above the layer names) for another level of form, or another framework. Group into (several spans) builds the level above from the one below; Copy to layer (one span) copies it to any other layer, up or down. Boundaries at the same moment in different layers move together. Hold ${ALT} while dragging to move one alone. An amber mark shows a boundary just off another layer’s line. Click it to move the boundary onto that line, or that line onto the boundary.`],
   ['Bars', 'Optional: to work bar by bar, turn on Bar layer in the ⋯ menu of the layer that marks them. Its spans are bars, numbered above and counted inside. Use Bars, in the Segments tool row, to number and count them, elide a bar, make phrases or the beat grid from them, and even out hand-marked timing. Select some bars to work on those, or none to work on all of them. To make bars from phrases, select the phrases and choose Split into bars.'],
-  ['Streams', 'Optional: Add widget › Streams shows what sounds when. Streams is a preview: it may still change, and files you make with it will keep opening, upgraded if they need to be.Add a stream with + Stream (what plays: an instrument, a voice, an effect). First, say where each stream sounds: with guides from your Segments, each row is a grid of sections, and a click or drag switches a stream on there, down across several rows at once; a drag over a section switches it off. Select streams (click a name, Shift-click more) and Alt-click a section’s name in the strip to switch them on in every section like it (every Drop). Or press B where a stream starts and again where it stops, as it plays. Then shape it. A stream is made of sections, as a Segments layer is: each has its own prominence, and can say how the stream plays there (Playing: pizzicato, open, a fill) and what it does (Role: melody, riff, pedal point). Click a section to select it; Shift-click selects more, in any stream; the Inspector sets them all. Prominence is named (Background, Middle, Foreground): press 1, 2 or 3, use the Inspector, or pick a step and paint over the sections. B splits a section at the playhead, and an edge two sections share drags for both (Alt moves one alone). A ramp starts where you choose: R, or the Inspector, then drag its ◆. The Guides chip picks the Segments layers (or the beat grid) the guides come from, or none; each gets a row above the streams. Click a section there to go to it; Shift-click one to pick it for the selected streams, then press a step to set them all there. Shift-click stream names and press Group (⌘G), or use Group by family in the block’s ⋯. A way of playing can show a pattern, set in the Inspector. Right-click a section for Split, Merge, Prominence, Playing, Role and more. Thickness is prominence: how much a stream stands out, by its level and how much it draws the ear.'],
+  ['Streams', `Optional: Add widget › Streams shows what sounds when. Streams is a preview: it may still change, and files you make with it will keep opening, upgraded if they need to be.\n\nAdd a stream with + Stream (what plays: an instrument, a voice, an effect). If yours isn’t listed, choose Add your own. First, say where each stream sounds: with guides from your Segments, each row is a grid of sections, and a click or drag switches a stream on there, down across several rows at once; a drag over a section switches it off. Select streams (click a name, Shift-click more) and ${ALT}-click a section’s name in the strip to switch them on in every section like it (every Drop). Or press B where a stream starts and again where it stops, as it plays.\n\nThen shape it. A stream is made of sections, as a Segments layer is: each has its own prominence, and can say how the stream plays there (Playing: pizzicato, open, a fill) and what it does (Role: melody, riff, pedal point). Click a section to select it; Shift-click selects more, in any stream; the Inspector sets them all. Prominence is named (Background, Middle, Foreground): press 1, 2 or 3, or a name in the tool row, to set the selected sections. With none selected, a name is a brush: drag it over sections, and press Esc to stop. B splits a section at the playhead, and an edge two sections share drags for both (${ALT} moves one alone). A ramp starts where you choose: use Ramp in the tool row, or press R, then drag its ◆.\n\nThe Guides chip picks the Segments layers (or the beat grid) the guides come from, or none; each gets a row above the streams. Click a section there to go to it; Shift-click one to pick it for the selected streams, then press a step to set them all there. To change several streams at once, Shift-click a section in each, or Shift-click their names and use Select sections; then a ramp, a prominence, or anything in the Inspector applies to all of them. Shift-click stream names and press Group (${KEY}G), or use Group by family in the block’s ⋯. A way of playing can show a pattern, set in the Inspector. Right-click a section for Split, Merge, Prominence, Playing, Role and more. Thickness is prominence: how much a stream stands out, by its level and how much it draws the ear.`],
   ['Write', 'You write commentary above the diagram: hover a span’s level and press Edit, or press Write commentary in the Inspector. Markdown works, with a toolbar for bold, lists, headings, and links. The link button names a span or marker; type your own words over its label. Commentary appears while that passage plays.'],
   ['Keep', `File › Save as… keeps the analysis on your computer as a .strata file; after that, Save (${MOD}+S) writes to it. Where the menu shows Download instead, each download is a fresh copy. Open brings a file back. Or Export a figure (SVG, PNG, or PDF) or a commentary page (HTML). Click the analysis’s title for its settings.`],
   ['Read', 'Open Reading view to read or teach from the video, commentary, and diagram, with editing off. Choose what it shows from View. Zoom the diagram with − and +, or press Fit to see the whole track. Use Share to make a link to a copy you’ve put online (Dropbox, OneDrive, Google Drive, GitHub, or your own site). Press Esc to go back.'],
@@ -91,7 +91,7 @@ const KEYS: [string, [string, string][]][] = [
       ['1 2 3', 'Prominence of the selected sections (or of a stretch picked in the strip)'],
       ['← →', 'Previous / next section (Shift adds to the selection)'],
       ['↑ ↓', 'The stream above / below'],
-      ['R', 'Ramp from the playhead, or no ramp'],
+      ['R', 'Ramp the selected sections from the playhead, or no ramp'],
       ['S', 'Split the selected section at the playhead'],
       ['Delete', 'Remove the selected sections'],
       [`${MOD}+J`, 'Merge the selected sections'],
@@ -143,15 +143,83 @@ function useAppKeysOff(open: boolean, onOpenChange: (open: boolean) => void) {
   }, [open, onOpenChange])
 }
 
+/** What changed, release by release, newest first. */
+function WhatsNew() {
+  return (
+    <>
+      {RELEASES.map((release) => (
+        <section key={release.version} aria-labelledby={`release-${release.version}`} className="max-w-2xl">
+          <h2 id={`release-${release.version}`} className="mb-2 text-sm font-semibold text-foreground">
+            What’s new in {release.version} <span className="font-normal text-muted-foreground">{release.date}</span>
+          </h2>
+          <ul className="grid list-disc gap-1.5 pl-5 text-sm leading-relaxed text-muted-foreground">
+            {release.notes.map((note) => (
+              <li key={note}>{note}</li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </>
+  )
+}
+
+/** The guide: each step in turn, down one column, then every key. */
+function Guide() {
+  return (
+    <>
+      <section>
+        <h2 className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Step by step</h2>
+        <ol className="flex max-w-2xl flex-col gap-6 text-sm">
+          {STEPS.map(([name, text], i) => (
+            <li key={name} className="flex gap-3">
+              <span className="w-5 shrink-0 pt-px text-right tabular-nums text-muted-foreground">{i + 1}</span>
+              <div>
+                <h3 className="mb-1 font-semibold text-foreground">{name}</h3>
+                <p className="whitespace-pre-line leading-relaxed text-muted-foreground">{text}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <section>
+        <h2 className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Keyboard and mouse</h2>
+        <div className="columns-1 gap-10 md:columns-2">
+          {KEYS.map(([group, rows]) => (
+            <section key={group} className="mb-6 break-inside-avoid">
+              <h3 className="mb-2 text-[13px] font-semibold text-foreground">{group}</h3>
+              <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-[13px]">
+                {rows.map(([key, what]) => (
+                  <div key={key} className="contents">
+                    <dt className="whitespace-nowrap">
+                      <kbd className="rounded border border-border bg-secondary px-1.5 py-0.5 font-sans text-xs text-foreground">
+                        {key}
+                      </kbd>
+                    </dt>
+                    <dd className="text-muted-foreground">{what}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          ))}
+        </div>
+      </section>
+    </>
+  )
+}
+
 export function HelpDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   useAppKeysOff(open, onOpenChange)
+  const page = useUIStore((s) => s.helpPage)
+  const title = page === 'news' ? 'What’s new' : 'How Strata works'
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Content className="fixed inset-0 z-50 bg-background focus:outline-hidden" aria-describedby={undefined}>
-          <div className="absolute inset-0 overflow-y-auto">
+          {/* Keyed by page, so each opens at its top. */}
+          <div key={page} className="absolute inset-0 overflow-y-auto">
             <header className="sticky top-0 z-10 flex items-center gap-3 border-b border-border bg-background/95 px-4 py-2.5 backdrop-blur sm:px-8">
-              <DialogPrimitive.Title className="text-sm font-semibold text-foreground">How Strata works</DialogPrimitive.Title>
+              <DialogPrimitive.Title className="text-sm font-semibold text-foreground">{title}</DialogPrimitive.Title>
               <span className="hidden text-xs text-muted-foreground sm:inline">Strata is in beta. Save often.</span>
               <DialogPrimitive.Close
                 className="ml-auto flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1 text-xs font-medium text-foreground hover:bg-accent focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
@@ -163,64 +231,7 @@ export function HelpDialog({ open, onOpenChange }: { open: boolean; onOpenChange
             </header>
 
             <div className="mx-auto flex max-w-5xl flex-col gap-10 px-4 py-8 sm:px-8">
-              <section aria-labelledby="whats-new">
-                <h2 id="whats-new" className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  What’s new in {LATEST.version}
-                </h2>
-                <ul className="grid max-w-3xl gap-1.5 text-sm text-muted-foreground">
-                  {LATEST.notes.map((note) => (
-                    <li key={note} className="flex gap-2.5 leading-relaxed">
-                      <span className="text-primary" aria-hidden>•</span>
-                      <span>{note}</span>
-                    </li>
-                  ))}
-                </ul>
-                <p className="mt-2 text-xs text-muted-foreground">
-                  Earlier releases are in the{' '}
-                  <a className="text-primary underline underline-offset-2" href="https://github.com/devinchaloux/strata/blob/main/CHANGELOG.md" target="_blank" rel="noreferrer">
-                    changelog
-                  </a>
-                  .
-                </p>
-              </section>
-
-              <section>
-                <h2 className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Step by step</h2>
-                <ol className="grid gap-x-10 gap-y-3 text-sm lg:grid-cols-2">
-                  {STEPS.map(([name, text], i) => (
-                    <li key={name} className="flex gap-2.5">
-                      <span className="w-4 shrink-0 tabular-nums text-muted-foreground">{i + 1}</span>
-                      <span className="leading-relaxed">
-                        <span className="font-medium text-foreground">{name}.</span>{' '}
-                        <span className="text-muted-foreground">{text}</span>
-                      </span>
-                    </li>
-                  ))}
-                </ol>
-              </section>
-
-              <section>
-                <h2 className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Keyboard and mouse</h2>
-                <div className="columns-1 gap-10 md:columns-2">
-                  {KEYS.map(([group, rows]) => (
-                    <section key={group} className="mb-6 break-inside-avoid">
-                      <h3 className="mb-2 text-[13px] font-semibold text-foreground">{group}</h3>
-                      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-[13px]">
-                        {rows.map(([key, what]) => (
-                          <div key={key} className="contents">
-                            <dt className="whitespace-nowrap">
-                              <kbd className="rounded border border-border bg-secondary px-1.5 py-0.5 font-sans text-xs text-foreground">
-                                {key}
-                              </kbd>
-                            </dt>
-                            <dd className="text-muted-foreground">{what}</dd>
-                          </div>
-                        ))}
-                      </dl>
-                    </section>
-                  ))}
-                </div>
-              </section>
+              {page === 'news' ? <WhatsNew /> : <Guide />}
 
               <p className="border-t border-border pt-4 text-xs text-muted-foreground">
                 Strata {versionLabel()}. Found a problem?{' '}

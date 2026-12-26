@@ -9,7 +9,7 @@ import { ChevronDown, EyeOff } from 'lucide-react'
 import { EditingTag } from '@/components/EditingTag'
 import { BarsMenu } from '@/components/BarsMenu'
 import { NormalizeMode } from '@/components/NormalizePanel'
-import { MENU_TRIGGER, TOOL_ROW } from '@/lib/toolRow'
+import { BLOCK_BAR, MENU_TRIGGER, TOOL_ROW } from '@/lib/toolRow'
 import { useDocumentStore } from '@/store/documentStore'
 import { useUIStore, type QuickEntry } from '@/store/uiStore'
 import { AddLayerPopover } from '@/components/AddLayerPopover'
@@ -18,8 +18,6 @@ import { GridPopover } from '@/components/GridPopover'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { segmentSpans } from '@/lib/layers'
 import type { Layer } from '@/types/strata'
-
-const TOP_BAR_HEIGHT = 24
 
 export function WidgetTopBar({
   hidden,
@@ -35,16 +33,23 @@ export function WidgetTopBar({
   showTools: boolean
 }) {
   const updateLayer = useDocumentStore((s) => s.updateLayer)
-  // Two rows (docs/decisions.md, "Where Controls Live"): the block's name and
-  // view, then its tools. This bar is only drawn while editing; reading has its
-  // own one-row bar.
+  // One row: the block's name, then its tools. This bar is only drawn while
+  // editing; reading has its own.
   return (
     <div className="flex flex-col">
-    <div className="block-title flex items-center gap-1 pl-2 pr-2" style={{ height: TOP_BAR_HEIGHT }}>
-      <span className="ink-heading mr-1">
-        Segments
-      </span>
+    <div className={BLOCK_BAR}>
+      <span className="ink-heading">Segments</span>
       {editing && <EditingTag />}
+      {/* About six things (docs/decisions.md, "Where Controls Live"). */}
+      {showTools && (
+        <div className={TOOL_ROW}>
+          <DiagramControlBar />
+          <AddLayerPopover />
+          <GridPopover />
+          <BarsMenu />
+          <QuickEntrySwitch />
+        </div>
+      )}
 
       {hidden.length > 0 && (
         <div className="flex items-center gap-1 overflow-hidden">
@@ -66,22 +71,9 @@ export function WidgetTopBar({
         </div>
       )}
 
-      <div className="ml-auto flex items-center gap-1">{blockControls}</div>
+      <div className="ml-auto flex shrink-0 items-center gap-1">{blockControls}</div>
     </div>
-    {/* The tool row: about six things (docs/decisions.md, "Where Controls Live"). */}
-    {showTools && (
-      <>
-        <div className={`${TOOL_ROW} border-t`}>
-          <DiagramControlBar />
-          <span aria-hidden className="mx-0.5 w-px self-stretch bg-(--hairline)" />
-          <AddLayerPopover />
-          <GridPopover />
-          <BarsMenu />
-          <QuickEntrySwitch />
-        </div>
-        <NormalizeMode />
-      </>
-    )}
+    {showTools && <NormalizeMode />}
     </div>
   )
 }

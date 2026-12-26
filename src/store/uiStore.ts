@@ -296,7 +296,7 @@ export interface UIState {
   setStreamGuideLayerIds: (ids: string[] | null) => void
   /**
    * Streams' paint mode (docs/decisions.md, "Streams From the Sections"):
-   * 'value' paints prominence `streamPaintStep` over the cells dragged across;
+   * 'value' keeps prominence `streamPaintStep` in hand: a drag over sections paints it, and new sections start at it;
    * 'split' cuts a section at the guide line clicked. (Switching streams on
    * and off by cell needs no tool: it is what a click or drag in the rows
    * does, docs/decisions.md, "Streams Start as a Grid".) For a cell inside a
@@ -304,6 +304,12 @@ export interface UIState {
    */
   streamPaint: 'value' | 'split' | null
   streamPaintStep: number
+  /** The play bar's place for the zoom controls, which WorkArea fills: it owns the timeline, and PlayerDock the bar. */
+  zoomSlot: HTMLElement | null
+  setZoomSlot: (el: HTMLElement | null) => void
+  /** How wide the Inspector is, in pixels, dragged by its left edge. Remembered in the browser. */
+  inspectorWidth: number
+  setInspectorWidth: (width: number) => void
   setStreamPaint: (mode: 'value' | 'split' | null, step?: number) => void
   /** Whether the beat grid's lines and the ruler's bar numbers show. Hiding keeps the grid and its snapping. Remembered in the browser. */
   gridShown: boolean
@@ -407,7 +413,9 @@ export interface UIState {
   requestPlay: (play: boolean) => void
   /** How Strata works is open. It takes the YouTube player off the page until it closes (docs/decisions.md, "Help Is a Page"). */
   helpOpen: boolean
-  setHelpOpen: (open: boolean) => void
+  /** Which of Help's two pages shows: the guide, or What's new. */
+  helpPage: 'guide' | 'news'
+  setHelpOpen: (open: boolean, page?: 'guide' | 'news') => void
   /** The release whose notes this browser has seen in Help; the Help menu shows a dot until it's the latest. */
   whatsNewSeen: string | null
   shareOpen: boolean
@@ -434,6 +442,11 @@ const DELAY_MS_KEY = 'strata:listeningDelayMs'
 const DELAY_ON_KEY = 'strata:listeningDelayOn'
 const KEEP_PITCH_KEY = 'strata:keepPitch'
 const WHATS_NEW_KEY = 'strata:whatsNewSeen'
+const INSPECTOR_WIDTH_KEY = 'strata:inspectorWidth'
+/** The Inspector's width until it is dragged, and how narrow and wide it goes. */
+export const INSPECTOR_WIDTH = 288
+export const INSPECTOR_RANGE = [260, 640] as const
+const clampInspector = (w: number) => Math.round(Math.max(INSPECTOR_RANGE[0], Math.min(INSPECTOR_RANGE[1], w)))
 
 // Preferences live in this browser's storage; a blocked store (a private
 // window) just means the default each visit.
@@ -672,10 +685,20 @@ const useUIStore = create<UIState>()((set, get) => ({
   clearRetap: (key) => set((s) => ({ retaps: Object.fromEntries(Object.entries(s.retaps).filter(([k]) => k !== key)) })),
   requestPlay: (play) => set((s) => ({ playRequest: { play, n: (s.playRequest?.n ?? 0) + 1 } })),
   helpOpen: false,
-  // Opening Help shows What's new at the top, so it counts as seeing it.
-  setHelpOpen: (open) => {
-    if (open) writePreference(WHATS_NEW_KEY, LATEST.version)
-    set(open ? { helpOpen: true, whatsNewSeen: LATEST.version } : { helpOpen: false })
+  helpPage: 'guide',
+  setHelpOpen: (open, helpPage = 'guide') => {
+    if (!open) return set({ helpOpen: false })
+    // Only What's new counts as seeing it.
+    if (helpPage === 'news') writePreference(WHATS_NEW_KEY, LATEST.version)
+    set({ helpOpen: true, helpPage, ...(helpPage === 'news' ? { whatsNewSeen: LATEST.version } : {}) })
+  },
+  zoomSlot: null,
+  setZoomSlot: (zoomSlot) => set({ zoomSlot }),
+  inspectorWidth: clampInspector(Number(readPreference(INSPECTOR_WIDTH_KEY)) || INSPECTOR_WIDTH),
+  setInspectorWidth: (width) => {
+    const inspectorWidth = clampInspector(width)
+    writePreference(INSPECTOR_WIDTH_KEY, String(inspectorWidth))
+    set({ inspectorWidth })
   },
   whatsNewSeen: readPreference(WHATS_NEW_KEY),
   shareOpen: false,

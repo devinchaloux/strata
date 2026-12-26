@@ -25,7 +25,7 @@ const SIDE_PAD = 16
 const AXIS_HEIGHT = 22
 /** Space between two widgets' parts, as between the blocks on screen. */
 const PART_GAP = 12
-const FONT_STACK = "'IBM Plex Sans', 'Helvetica Neue', Helvetica, Arial, sans-serif"
+const FONT_STACK = "Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif"
 
 const WIDGET_NAMES: Record<BlockType, string> = { segmentation: 'Segments', tempo: 'Tempo', streams: 'Streams' }
 

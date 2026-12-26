@@ -299,3 +299,70 @@ test('Alt-click on a section name in the strip switches the selected streams on 
   await expect(page.getByText(/^Kick off in every Drop/)).toBeVisible()
   expect((await sections(page, 'Kick')).length).toBe(0)
 })
+
+test('a prominence in the tool row sets the selected section', async ({ page }) => {
+  await page.mouse.click(700, await rowY(page, 'Kick'))
+  await page.keyboard.press('Escape')
+  await page.mouse.click(700, await rowY(page, 'Kick'))
+  await page.getByRole('group', { name: 'Prominence tools' }).getByRole('button', { name: 'Background' }).click()
+  const inspector = page.getByRole('group', { name: 'Prominence', exact: true })
+  await expect(inspector.getByRole('button', { name: 'Background' })).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('Mark prominence in Other stays, at the number typed', async ({ page }) => {
+  const open = () => page.getByRole('button', { name: 'Streams settings' }).click()
+  await open()
+  await page.getByLabel('Mark prominence in').selectOption('custom')
+  await page.keyboard.press('Escape')
+  await open()
+  await expect(page.getByLabel('Mark prominence in')).toHaveValue('custom')
+  const steps = page.getByLabel('How many steps')
+  await expect(steps).toHaveValue('7')
+  await steps.fill('')
+  await steps.pressSequentially('10')
+  await steps.press('Enter')
+  await page.keyboard.press('Escape')
+  await open()
+  await expect(page.getByLabel('How many steps')).toHaveValue('10')
+})
+
+test('nothing moves when another widget becomes the one being edited', async ({ page }) => {
+  // The buttons at the right of each widget's bar, and the ruler under them all.
+  const spots = async () => {
+    const boxes = [page.getByRole('button', { name: 'Streams settings' }), page.getByRole('button', { name: 'Segments settings' }), page.getByRole('button', { name: 'Hide the names in every block' })]
+    return Promise.all(boxes.map((b) => b.boundingBox()))
+  }
+  const streamsTools = page.getByRole('button', { name: 'Stream', exact: true })
+  await expect(streamsTools).toBeVisible()
+  const before = await spots()
+  await page.getByText('Segments', { exact: true }).first().click()
+  await expect(streamsTools).toBeHidden()
+  expect(await spots()).toEqual(before)
+
+  // A widget's own ⋯ doesn't make it the one being edited.
+  await page.getByRole('button', { name: 'Streams settings' }).click()
+  await page.getByLabel('Mark prominence in').selectOption('5')
+  await expect(streamsTools).toBeHidden()
+  expect(await spots()).toEqual(before)
+})
+
+test('two streams ramp together from the tool row', async ({ page }) => {
+  await addStream(page, 'Hi-hat')
+  await page.mouse.click(700, await rowY(page, 'Kick'))
+  await page.mouse.click(700, await rowY(page, 'Hi-hat'))
+  await page.getByText('Kick', { exact: true }).first().click()
+  await page.getByText('Hi-hat', { exact: true }).first().click({ modifiers: ['Shift'] })
+  await page.getByRole('button', { name: 'Select sections' }).click()
+  await page.getByRole('menuitem', { name: /^All of them \(2\)/ }).click()
+  await page.getByRole('button', { name: 'Ramp', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Across the whole section' }).click()
+  await expect(page.getByLabel('Ramp each into what follows it')).toBeChecked()
+})
+
+test('a stream that isn’t in the list is added by name', async ({ page }) => {
+  await page.getByRole('button', { name: 'Stream', exact: true }).click()
+  await page.getByRole('button', { name: 'Add your own stream' }).click()
+  await page.getByLabel('Name', { exact: true }).fill('Foghorn choir')
+  await page.getByRole('button', { name: 'Add', exact: true }).click()
+  await expect(page.getByText('Foghorn choir', { exact: true })).toBeVisible()
+})

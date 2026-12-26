@@ -10,6 +10,7 @@
  * docs/decisions.md, "Commentary in Markdown, Edited in Place".
  */
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { KEY } from '@/lib/platform'
 import { Bold, Code, Heading, Italic, Link2, List, ListOrdered, Quote } from 'lucide-react'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { segmentSpans } from '@/lib/layers'
@@ -150,8 +151,8 @@ export function CommentaryEditor({
   return (
     <div className="flex flex-col rounded-md border border-border bg-card focus-within:ring-1 focus-within:ring-ring">
       <div className="flex flex-wrap items-center gap-0.5 border-b border-border px-1 py-0.5" role="toolbar" aria-label="Formatting">
-        <ToolButton label="Bold (Ctrl/⌘+B)" onPress={() => wrap('**')}><Bold size={13} aria-hidden /></ToolButton>
-        <ToolButton label="Italic (Ctrl/⌘+I)" onPress={() => wrap('*')}><Italic size={13} aria-hidden /></ToolButton>
+        <ToolButton label={`Bold (${KEY}B)`} onPress={() => wrap('**')}><Bold size={13} aria-hidden /></ToolButton>
+        <ToolButton label={`Italic (${KEY}I)`} onPress={() => wrap('*')}><Italic size={13} aria-hidden /></ToolButton>
         <ToolButton label="Code" onPress={() => wrap('`')}><Code size={13} aria-hidden /></ToolButton>
         <span aria-hidden className="mx-0.5 h-4 w-px bg-border" />
         <ToolButton label="Heading" onPress={() => lines('heading')}><Heading size={13} aria-hidden /></ToolButton>

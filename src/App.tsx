@@ -11,6 +11,7 @@ import { useTouchPan } from '@/hooks/useTouchPan'
 import { PlayerDock } from '@/components/PlayerDock'
 import { WorkArea } from '@/components/WorkArea'
 import { Inspector } from '@/components/Inspector'
+import { KEY, SHIFT_KEY } from '@/lib/platform'
 import { MergeConflictDialog } from '@/components/MergeConflictDialog'
 import { DocumentSettingsDialog } from '@/components/DocumentSettingsDialog'
 import { copySpans, pasteOnto } from '@/store/spanClipboard'
@@ -60,9 +61,6 @@ const TRANSPORT_H = 48
 
 // ── The app bar (docs/decisions.md, "The App Bar") ──
 // File and Help are menus; their shortcuts show as the platform writes them.
-const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.userAgent)
-const KEY = IS_MAC ? '⌘' : 'Ctrl+'
-const SHIFT_KEY = IS_MAC ? '⇧⌘' : 'Ctrl+Shift+'
 /** A menu trigger in the app bar: a name and a ▾. */
 /** Narrower than this, "Unsaved" shrinks to its dot. */
 const NARROW_BAR = 760
@@ -805,7 +803,7 @@ export default function App() {
                 setSettingsOpen(true)
               }}
               title="Document settings"
-              className={cn(BAR_CELL, 'min-w-0 shrink items-baseline gap-1.5 text-left leading-10')}
+              className={cn(BAR_CELL, 'min-w-0 shrink items-baseline gap-1.5 text-left leading-7')}
             >
               <span className="truncate text-[13px] font-medium text-foreground">{doc.title || 'Untitled analysis'}</span>
               {doc.artist.length > 0 && <span className="hidden truncate text-xs text-muted-foreground md:inline">{doc.artist.join(', ')}</span>}
@@ -848,7 +846,7 @@ export default function App() {
             }
             items={[
               { name: 'How Strata works', hint: 'The guide and every shortcut.', shortcut: '?', onSelect: () => setHelpOpen(true) },
-              { name: whatsNewUnseen ? `What’s new in ${LATEST.version} •` : 'What’s new', hint: 'What changed in the latest release.', onSelect: () => setHelpOpen(true) },
+              { name: whatsNewUnseen ? `What’s new in ${LATEST.version} •` : 'What’s new', hint: 'What changed in each release.', onSelect: () => setHelpOpen(true, 'news') },
               {
                 name: 'Send feedback',
                 hint: 'Tell us what worked and what didn’t. No account needed.',

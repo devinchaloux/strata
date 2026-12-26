@@ -68,7 +68,7 @@ export function DiagramControlBar() {
       : 'Add a boundary at the playhead (B)'
 
   return (
-    <div className="flex shrink-0 items-center">
+    <div className="flex shrink-0 items-center gap-1">
       <BarButton
         label="Boundary"
         shortcut="B"

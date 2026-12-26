@@ -87,13 +87,14 @@ export function dialogPlace(viewport: { w: number; h: number }, player: Rect, ne
 /**
  * A clip-path for a full-screen overlay that leaves a hole over the player.
  * The polygon runs round the viewport, then round the hole the other way; with
- * evenodd filling, the hole is left out.
+ * evenodd filling, the hole is left out. The hole is the player's own size, to
+ * the pixel: any wider, and the undimmed page shows round it as a bright frame.
  */
 export function overlayWithHole(viewport: { w: number; h: number }, player: Rect): string {
-  const x0 = Math.max(0, player.x - CLEARANCE)
-  const y0 = Math.max(0, player.y - CLEARANCE)
-  const x1 = Math.min(viewport.w, player.x + player.w + CLEARANCE)
-  const y1 = Math.min(viewport.h, player.y + player.h + CLEARANCE)
+  const x0 = Math.max(0, Math.floor(player.x))
+  const y0 = Math.max(0, Math.floor(player.y))
+  const x1 = Math.min(viewport.w, Math.ceil(player.x + player.w))
+  const y1 = Math.min(viewport.h, Math.ceil(player.y + player.h))
   const pts = [
     [0, 0], [viewport.w, 0], [viewport.w, viewport.h], [0, viewport.h], [0, 0],
     [x0, y0], [x0, y1], [x1, y1], [x1, y0], [x0, y0],

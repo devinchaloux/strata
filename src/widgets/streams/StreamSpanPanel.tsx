@@ -82,7 +82,7 @@ export function StreamSpanPanel({ spanIds }: { spanIds: string[] }) {
         )}
       </div>
 
-      {one && <RampField span={one.span} doc={doc} />}
+      {one ? <RampField span={one.span} doc={doc} /> : <RampAllField spans={spans} />}
       {one && <TimesField span={one.span} />}
       {one && <EndsField doc={doc} span={one.span} />}
       {one && <NotesField span={one.span} />}
@@ -199,6 +199,27 @@ function RampField({ doc, span }: { doc: StrataDocument; span: StreamSpan }) {
         </div>
       )}
     </div>
+  )
+}
+
+/** Several sections: one box ramps them all from their starts, or holds them all. */
+function RampAllField({ spans }: { spans: StreamSpan[] }) {
+  const applyStreams = useDocumentStore((s) => s.applyStreams)
+  const ramped = spans.filter((s) => rampStart(s) !== null).length
+  const ids = spans.map((s) => s.id)
+  return (
+    <label className="flex items-center gap-1.5 text-[12px]">
+      <input
+        type="checkbox"
+        ref={(el) => {
+          if (el) el.indeterminate = ramped > 0 && ramped < spans.length
+        }}
+        checked={ramped === spans.length}
+        // A section that already ramps keeps the start it has.
+        onChange={(e) => applyStreams((d) => updateSections(d, ids, (s) => withRamp(s, e.target.checked ? (rampStart(s) ?? s.startTime) : null)))}
+      />
+      Ramp each into what follows it
+    </label>
   )
 }
 

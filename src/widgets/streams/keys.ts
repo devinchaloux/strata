@@ -11,7 +11,7 @@
  *   Shift+B ends the section under the playhead there.
  * - 1 to 9 set the selected sections' prominence; with a stretch picked in
  *   the strip, they paint it in every selected stream.
- * - R starts a ramp at the playhead in the selected section, or takes it away.
+ * - R starts a ramp at the playhead in every selected section, or takes it away.
  * - S splits at the playhead; Delete
  *   removes the selected sections; ⌘J merges them; ⌘G groups the selected
  *   streams; Esc puts a tool away, then lets go of the selection.
@@ -24,9 +24,9 @@ import { useDocumentStore } from '@/store/documentStore'
 import { useUIStore } from '@/store/uiStore'
 import { snapToActiveGrid } from '@/store/snap'
 import { formatClock, isInputFocused } from '@/lib/youtube'
-import { addStreamSpan, blockSteps, findStreamSpan, fromStep, moments, orderedStreams, snapToMoment, stepName, streamColor, updateStreamSpan } from '@/lib/streams'
+import { addStreamSpan, blockSteps, findStreamSpan, fromStep, moments, orderedStreams, snapToMoment, stepName, streamColor } from '@/lib/streams'
 import { guideLines, splitStreamSpan, streamEnds } from '@/lib/streamPaint'
-import { endSectionAt, mergeSections, neighbourSection, paintLevel, rampStart, removeSections, sectionAt, setLevels, withRamp } from '@/lib/streamSections'
+import { endSectionAt, mergeSections, neighbourSection, paintLevel, rampStart, removeSections, sectionAt, setLevels, updateSections, withRamp } from '@/lib/streamSections'
 import { groupStreams } from '@/lib/streamGroups'
 
 /** How close a tapped end must be to a moment to land on it: tight, so a deliberate gap before a drop stays a gap. */
@@ -191,10 +191,11 @@ export function handleStreamsKey(e: KeyboardEvent, now: () => number): boolean {
   if ((key === 'r' || key === 'R') && !e.shiftKey && hit) {
     e.preventDefault()
     const t = now()
-    const inside = t > hit.span.startTime + 0.05 && t < hit.span.endTime - 0.05
+    const from = (x: { startTime: number; endTime: number }) => (t > x.startTime + 0.05 && t < x.endTime - 0.05 ? t : x.startTime)
+    // The section clicked last says which way the key goes, for all of them.
     const off = rampStart(hit.span) !== null
-    store.applyStreams((d) => updateStreamSpan(d, hit.span.id, (x) => withRamp(x, off ? null : inside ? t : x.startTime)))
-    toast(off ? 'No ramp' : `Ramp from ${formatClock(inside ? t : hit.span.startTime)}`)
+    store.applyStreams((d) => updateSections(d, ids, (x) => withRamp(x, off ? null : from(x))))
+    toast(ids.length > 1 ? `${off ? 'No ramp' : 'Ramp'}: ${ids.length} sections` : off ? 'No ramp' : `Ramp from ${formatClock(from(hit.span))}`)
     return true
   }
 

@@ -19,12 +19,14 @@
  * zoom controls, each block's own controls, and the widget strip.
  */
 
+import { createPortal } from 'react-dom'
 import { useEffect, useState } from 'react'
 import { ChevronsLeft, ChevronsRight, EyeOff } from 'lucide-react'
 import { TempoBlock } from '@/widgets/tempo/TempoBlock'
 import { StreamsBlock, StreamsSettings } from '@/widgets/streams/StreamsBlock'
 import { widgetBlocks } from '@/lib/widgets'
 import { useDocumentStore } from '@/store/documentStore'
+import { startsEditing } from '@/lib/startsEditing'
 import { useUIStore } from '@/store/uiStore'
 import { useTimeline } from '@/hooks/useTimeline'
 import { computeFitZoom } from '@/lib/timeline'
@@ -41,7 +43,7 @@ import { HEADER_WIDTH_RAIL, layerHeaderWidth, measureLabel } from '@/lib/layerHe
 import type { Layer, WidgetBlock } from '@/types/strata'
 import { usePhone } from '@/hooks/usePhone'
 import { LayerHeaders } from './workArea/LayerHeaders'
-import { CornerZoom, ZoomControls } from './workArea/ZoomControls'
+import { ZoomControls } from './workArea/ZoomControls'
 import { WidgetTopBar } from './workArea/WidgetTopBar'
 import { BlockControls } from './workArea/BlockControls'
 import { WidgetStrip } from './workArea/WidgetStrip'
@@ -99,6 +101,7 @@ export function WorkArea() {
   const activeWidget = useUIStore((s) => s.activeWidget)
   const setActiveWidget = useUIStore((s) => s.setActiveWidget)
   const phoneReading = usePhone() && reading && !embed
+  const zoomSlot = useUIStore((s) => s.zoomSlot)
   if (!doc) return null
 
   const fitZoom = computeFitZoom(timeline.duration, timeline.viewportWidth)
@@ -123,7 +126,7 @@ export function WorkArea() {
   const segmentsEditing = !reading && activeWidget === 'segmentation' && shownBlocks.length > 1
   const renderBlock = (w: WidgetBlock, i: number) =>
     w.type === 'tempo' && !w.hidden ? (
-      <div key="tempo" className="contents" onPointerDownCapture={() => !reading && setActiveWidget('tempo')}>
+      <div key="tempo" className="contents" onPointerDownCapture={(e) => !reading && startsEditing(e) && setActiveWidget('tempo')}>
         <TempoBlock
           headerWidth={headerWidth}
           reading={reading}
@@ -234,9 +237,9 @@ export function WorkArea() {
       <div
         data-keeps-selection
         data-diagram-top
-        className={`relative shrink-0 overflow-hidden rounded-md bg-(--canvas) ${segmentsHidden ? 'hidden' : ''}`}
+        className={`relative shrink-0 overflow-hidden bg-(--canvas) ${segmentsHidden ? 'hidden' : ''}`}
         style={{ marginBottom: 4 }}
-        onPointerDownCapture={() => !reading && setActiveWidget('segmentation')}
+        onPointerDownCapture={(e) => !reading && startsEditing(e) && setActiveWidget('segmentation')}
       >
         {/* Editing controls are off while reading. The reading view keeps
             zoom, so a reader can look closely at a passage and fit the whole
@@ -283,7 +286,7 @@ export function WorkArea() {
         {/* The frame: strong while Segments is the widget being edited. */}
         <div
           aria-hidden
-          className="pointer-events-none absolute inset-0 rounded-md"
+          className="pointer-events-none absolute inset-0"
           style={{ border: segmentsEditing ? '2px solid var(--ink-primary)' : '1px solid var(--ruler)' }}
         />
       </div>
@@ -293,11 +296,11 @@ export function WorkArea() {
       {/* Ruler row — offset cell matches header width so zero aligns with spans */}
       {/* The shared controls sit here, under every block (docs/decisions.md,
           "UI Pass After Streams"): collapsing the names in the offset cell, the
-          names' own column, and the editor's zoom beside the scale it changes. */}
+          names' own column. Zoom is in the play bar. */}
       <div className="flex shrink-0">
         {/* The clear 1px keeps the cell as wide as the names' column, whose edge is a line. */}
         <div
-          className={`relative flex shrink-0 items-start border-r border-transparent ${collapsed && !reading ? 'flex-col' : 'pl-1'}`}
+          className="flex shrink-0 items-start border-r border-transparent pl-1"
           style={{ width: headerWidth }}
         >
           <button
@@ -309,7 +312,6 @@ export function WorkArea() {
           >
             {collapsed ? <ChevronsRight size={15} /> : <ChevronsLeft size={15} />}
           </button>
-          {!reading && <CornerZoom {...zoomProps} rail={collapsed} />}
         </div>
         <div className="relative min-w-0 flex-1">
           <TimelineAxis
@@ -324,10 +326,11 @@ export function WorkArea() {
           />
         </div>
       </div>
-      {/* Reading and embeds keep zoom in its own row under the ruler: their
-          names' column can be too narrow for it, and nothing may cover the
-          ruler's labels (docs/decisions.md, "Fixes From a First Analysis"). */}
-      {reading && (
+      {/* Zoom sits in the play bar, which PlayerDock draws; an embed or a phone
+          has no room for it there, so it keeps a row under the ruler, clear of
+          the labels (docs/decisions.md, "Fixes From a First Analysis"). */}
+      {zoomSlot && createPortal(<ZoomControls {...zoomProps} />, zoomSlot)}
+      {(embed || phoneReading) && (
         <div className="flex shrink-0 items-center justify-end pr-1" style={{ height: 22 }}>
           <ZoomControls {...zoomProps} />
         </div>

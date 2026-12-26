@@ -47,13 +47,13 @@
   --color-card: hsl(var(--card));
   --color-card-foreground: hsl(var(--card-foreground));
 
-  /* One corner for the whole frame, nearly square: the round shapes on screen
-     are the brackets. */
-  --radius-xl: var(--radius);
-  --radius-lg: var(--radius);
-  --radius-md: var(--radius);
-  --radius-sm: var(--radius);
-  --radius: 2px;
+  /* Buttons, fields and menus have soft corners, never pills. A block's frame
+     and the video are square (rounded-none). */
+  --radius-xl: 10px;
+  --radius-lg: 10px;
+  --radius-md: 7px;
+  --radius-sm: 5px;
+  --radius: 6px;
 
   --animate-accordion-down: accordion-down 0.2s ease-out;
   --animate-accordion-up: accordion-up 0.2s ease-out;
@@ -132,7 +132,7 @@
     /* The reader's choices (lib/appearance.ts). HSL channels, as shadcn's are. */
     --head-hsl: 240 2% 17%; /* graphite  #2a2a2c */
     --head: hsl(var(--head-hsl));
-    --face: 'IBM Plex Sans';
+    --face: 'Inter';
 
     /* shadcn chrome tokens (HSL channels) */
     --background: 0 0% 100%;
@@ -154,7 +154,7 @@
     --border: 240 4% 87%; /* hairline  #dcdcdf */
     --input: 240 4% 87%;
     --ring: var(--head-hsl);
-    --radius: 2px;
+    --radius: 6px;
 
     /* Strata diagram ink ramp — explicit hex (the export's inks match: widgets/segmentation/theme.ts) */
     --ink-primary: #28282b;
@@ -173,8 +173,8 @@
   :root[data-face='commissioner'] {
     --face: 'Commissioner';
   }
-  :root[data-face='inter'] {
-    --face: 'Inter';
+  :root[data-face='plex'] {
+    --face: 'IBM Plex Sans';
   }
 }
 

@@ -312,7 +312,8 @@ level and how much it draws the ear. **Depth** is
 set aside for now (§4).
 
 **Prominence belongs to a section.** It is set with the number keys (1, 2,
-3), the Inspector's named steps, the right-click menu, or by painting (§5.10).
+3), the tool row's or the Inspector's named steps, the right-click menu, or by
+painting (§5.10).
 Its steps are named everywhere they show: Background, Middle, Foreground;
 with 5, Background, Low, Middle, High, Foreground. With a custom count, the
 buttons are numbered, 1 the lowest. Painting a
@@ -322,12 +323,14 @@ into one, so a stretch at one level is one section.
 
 **A ramp** starts where the analyst chooses inside a section and runs to its
 end, into the next section's level, or to silence at the end of a strand. R
-starts one at the playhead (or at the section's start) and takes it away; the
+starts one at the playhead (or at the section's start) and takes it away, in
+every selected section; **Ramp ▾** in the tool row starts it at the playhead,
+at the last guide line inside the section, or at its start; the
 Inspector has it as a checkbox with a typed start; the ◆ on a selected
 section's strand drags it, snapping to the guides.
 
 **How finely:** the block's ⋯ sets it, as **Mark prominence in** 3 steps, 5,
-or Other, a number from 2 to 11. Changing it moves no value: each section
+or Other, a number from 2 to 11 (7 until one is typed). Changing it moves no value: each section
 keeps its 0–1 value and shows at the nearest step.
 
 ### 5.5 Selecting, and the Inspector
@@ -337,12 +340,15 @@ start; a double-click plays from there. **Shift-click** selects a run of
 sections in the same stream, or adds one in another stream; **⌘ / Ctrl-click**
 adds or takes one away. ← → step along the stream, ↑ ↓ to the stream above
 or below. A click on a stream's name selects the stream (and its section
-under the playhead); Shift-click on names selects several streams.
+under the playhead); Shift-click on names selects several streams, and
+**Select sections ▾** in the tool row then selects their sections: at the
+playhead, in the stretch picked in the strip, or all of them.
 
 The Inspector (widgets/streams/StreamSpanPanel.tsx), as Segments' is:
 **Playing** and **Role**, from the same browser as + Stream (with the
 **Pattern for every … section** under a way of playing), **Label**,
-**Prominence** as named steps, the **ramp** (one section), **Start** and
+**Prominence** as named steps, the **ramp** (with several selected, one checkbox ramps
+each from its start), **Start** and
 **End** as typed times (a shared edge moves for both), **Ends** (only for an
 end the amber mark flags, or one left short), **Notes** behind "Add a note",
 and **Commentary**. With several sections selected, each field sets them all
@@ -360,7 +366,7 @@ Widget You're Editing"). While Streams is the one:
 | 1 2 3 (to 9) | The selected sections' prominence; with a stretch picked in the strip, paints it in the selected streams |
 | ← / → | Previous / next section in the stream; Shift adds it to the selection |
 | ↑ / ↓ | The stream above / below, at the same time |
-| R | A ramp from the playhead in the selected section, or none |
+| R | A ramp from the playhead in every selected section, or none |
 | S | Splits the selected section at the playhead |
 | Delete | Removes the selected sections |
 | ⌘J | Merges the selected sections (touching, in one stream) |
@@ -407,7 +413,8 @@ a whole, rather than piece by piece, is open (§9).
 
 ### 5.10 Painting levels, and the strip
 
-The grid (§5.1) needs no tool. A **prominence step**, pressed in the tool row, is a brush: dragging
+The grid (§5.1) needs no tool. A **prominence step**, pressed in the tool row, sets the
+selected sections. With none selected, it is a brush: dragging
 across a stream paints its level over the sections there, cut at the cells.
 Each click or drag is one undo step. While a tool is on, the pointer shows
 it, and a chip at the left of the tool row names it ("Painting Foreground ·
@@ -421,10 +428,11 @@ selected streams (a second Shift-click stretches it), shown as a band in
 their rows and named in the chip ("Drop in 2 streams: press 1–3"); a number
 key then paints that level there in each of them.
 
-**The tool row, left to right:** + Stream (the instruments browser:
+**The tools, in the block's name bar, left to right:** + Stream (the instruments browser:
 families down the left, names on the right, search across all of them, Enter
-for the first), the prominence steps, Split ▾ (with a section
-selected), Group (with two or more streams selected), the chip or a one-line
+for the first, and **Add your own stream** at the foot, which asks for a name
+and what it is), the prominence steps, Split ▾ (with a section
+selected), Ramp ▾, Select sections ▾ and Group (with two or more streams selected), the chip or a one-line
 hint, and the Guides chip. A new Streams block goes just under Segments.
 
 ## 6. Queries this makes possible

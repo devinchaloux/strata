@@ -11,7 +11,7 @@
  * stretches and even ramps, each labelled with its tempo or rate, corners
  * marked. Hovering a bar shows its tempo; clicking it
  * selects that bar. The block's top bar carries the controls WorkArea
- * hands it (move, hide, remove); while editing, a tool row under it holds
+ * hands it (move, hide, remove) and, while editing,
  * View ▾ and Scale ▾ (./TempoMenus.tsx); each row's ⋯ holds its settings, its
  * name and the layer it reads.
  */
@@ -28,10 +28,9 @@ import { Playhead } from '@/components/Playhead'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { TempoScaleMenu, TempoViewMenu } from './TempoMenus'
 import { EditingTag } from '@/components/EditingTag'
-import { TOOL_ROW } from '@/lib/toolRow'
+import { BLOCK_BAR, TOOL_ROW } from '@/lib/toolRow'
 import type { StrataDocument, TempoLayer } from '@/types/strata'
 
-const TOP_BAR_HEIGHT = 24
 const ROW_GAP = 3
 const pickBar = (id: string) => useUIStore.getState().selectSpan(id)
 
@@ -51,25 +50,25 @@ export function TempoBlock({
   const layers = (doc?.layers ?? []).filter((l): l is TempoLayer => l.type === 'tempo').sort((a, b) => b.displayOrder - a.displayOrder)
   if (!doc || !layers.length) return null
   return (
-    <div data-keeps-selection data-touch-pan data-diagram-top className="relative shrink-0 overflow-hidden rounded-md bg-(--canvas)" style={{ marginBottom: 4 }}>
-      <div className="block-title flex items-center gap-1 border-b pl-2 pr-2" style={{ height: TOP_BAR_HEIGHT, borderBottomColor: 'var(--hairline)' }}>
+    <div data-keeps-selection data-touch-pan data-diagram-top className="relative shrink-0 overflow-hidden bg-(--canvas)" style={{ marginBottom: 4 }}>
+      <div className={BLOCK_BAR}>
         <span className="ink-heading">
           Tempo
         </span>
         {editing && !reading && <EditingTag />}
-        <div className="ml-auto flex items-center gap-0.5">{controls}</div>
+        {/* The tools, while editing (docs/decisions.md, "Tempo Gets a Tool Row"). */}
+        {!reading && editing && (
+          <div className={TOOL_ROW}>
+            <TempoViewMenu layers={layers} />
+            <TempoScaleMenu layers={layers} />
+          </div>
+        )}
+        <div className="ml-auto flex shrink-0 items-center gap-0.5">{controls}</div>
       </div>
-      {/* The tool row, while editing (docs/decisions.md, "Tempo Gets a Tool Row"). */}
-      {!reading && editing && (
-        <div className={`${TOOL_ROW} border-b`}>
-          <TempoViewMenu layers={layers} />
-          <TempoScaleMenu layers={layers} />
-        </div>
-      )}
       {layers.map((layer) => (
         <TempoRow key={layer.id} doc={doc} layer={layer} headerWidth={headerWidth} reading={reading} />
       ))}
-      <div aria-hidden className="pointer-events-none absolute inset-0 rounded-md" style={{ border: editing && !reading ? '2px solid var(--ink-primary)' : '1px solid var(--ruler)' }} />
+      <div aria-hidden className="pointer-events-none absolute inset-0" style={{ border: editing && !reading ? '2px solid var(--ink-primary)' : '1px solid var(--ruler)' }} />
     </div>
   )
 }

@@ -150,6 +150,7 @@ export function PlayerDock() {
   const loadId = useDocumentStore((s) => s.loadId)
   const updateMeta = useDocumentStore((s) => s.updateMeta)
   const addPointMarker = useDocumentStore((s) => s.addPointMarker)
+  const setZoomSlot = useUIStore((s) => s.setZoomSlot)
   const selectPointMarker = useUIStore((s) => s.selectPointMarker)
 
   const {
@@ -583,6 +584,9 @@ export function PlayerDock() {
         {/* Metronome: a click on the grid's beats, and beat matching. */}
         {!readingView && !embed && <MetronomePopover disabled={!isReady} />}
 
+        {/* Zoom, drawn by WorkArea (uiStore.zoomSlot). */}
+        {!embed && !phone && <div ref={setZoomSlot} data-keeps-selection className="flex shrink-0 items-center border-l border-border pl-2" />}
+
 
         {/* The point-marker button and the Spacebar context indicator both used
             to sit here. They moved into the Segments block's control bar
@@ -684,10 +688,10 @@ export function PlayerDock() {
               : readingView
               ? 'absolute left-4 top-4 z-60 overflow-hidden bg-black'
               : videoMini
-                ? // While a dialog is open it moves to the window's own corner, so
+                ? // While a dialog is open it slides to the window's right edge, so
                   // the dialog can sit in the middle (docs/decisions.md, "Dialogs
                   // Sit Near the Middle"). The same element, so the video plays on.
-                  `${dialogOpen ? 'fixed' : 'absolute'} right-3 top-3 z-60 overflow-hidden bg-black`
+                  `${dialogOpen ? 'fixed top-(--player-top,0.75rem)' : 'absolute top-3'} right-3 z-60 overflow-hidden bg-black`
                 : 'relative z-60 m-3 overflow-hidden bg-black'
           }
           style={{
