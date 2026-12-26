@@ -10,7 +10,7 @@
 import { useUIStore } from '@/store/uiStore'
 import { computePps } from '@/lib/timeline'
 
-export function Playhead({ height, opacity = 1 }: { height: number; opacity?: number }) {
+export function Playhead({ height, opacity = 1, head = false }: { height: number; opacity?: number; /** A solid marker at the top: the ruler's end of the line. */ head?: boolean }) {
   const currentTime = useUIStore((s) => s.currentTime)
   const pps = useUIStore((s) => computePps(s.zoom))
   const scrollOffset = useUIStore((s) => s.scrollOffset)
@@ -33,6 +33,12 @@ export function Playhead({ height, opacity = 1 }: { height: number; opacity?: nu
         opacity,
         pointerEvents: 'none',
       }}
-    />
+    >
+      {head && (
+        <svg width={11} height={8} style={{ position: 'absolute', top: 0, left: -5 }}>
+          <path d="M0 0h11L5.5 8z" fill="hsl(var(--primary))" />
+        </svg>
+      )}
+    </div>
   )
 }

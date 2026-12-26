@@ -15,6 +15,7 @@
 import { useDocumentStore } from '@/store/documentStore'
 import { useUIStore } from '@/store/uiStore'
 import { snapToActiveGrid } from '@/store/snap'
+import { TOOL } from '@/lib/toolRow'
 
 function BarButton({
   label,
@@ -35,11 +36,11 @@ function BarButton({
       title={title}
       disabled={disabled}
       onClick={onClick}
-      className="flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-40"
+      className={TOOL}
     >
       <span>{label}</span>
       {shortcut && (
-        <kbd className="rounded border border-border px-1 font-sans text-[11px] leading-[1.4] text-muted-foreground">
+        <kbd className="font-sans text-[11px] text-muted-foreground">
           {shortcut}
         </kbd>
       )}
@@ -67,7 +68,7 @@ export function DiagramControlBar() {
       : 'Add a boundary at the playhead (B)'
 
   return (
-    <div className="flex shrink-0 items-center gap-0.5">
+    <div className="flex shrink-0 items-center">
       <BarButton
         label="Boundary"
         shortcut="B"

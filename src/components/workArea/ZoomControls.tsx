@@ -1,6 +1,9 @@
 /**
  * The timeline zoom controls: − / 100% / + / Fit, and the playhead button.
- * They sit in their own row under the shared ruler, clear of its labels.
+ * The editor keeps them in the corner where the names' column meets the ruler
+ * (CornerZoom), beside the scale they change. The reading view and embeds,
+ * whose names' column can be too narrow, keep a row under the ruler
+ * (ZoomControls).
  * Split out of ../WorkArea.tsx, which assembles the block.
  */
 import { Navigation } from 'lucide-react'
@@ -61,7 +64,7 @@ function ZoomButton({
  * "Following the Playhead"), is when they need a way back. Brings the playhead
  * in at 20%, where a seek lands; while playing, following carries on from there.
  */
-function PlayheadButton() {
+function PlayheadButton({ className = 'mr-1 h-5 w-5' }: { className?: string }) {
   // A boolean, so the bar re-renders only when the playhead leaves or comes
   // back, not on every time update.
   const away = useUIStore(
@@ -82,7 +85,7 @@ function PlayheadButton() {
       title="Back to the playhead"
       aria-label="Back to the playhead"
       // A map app's "back to me" arrow, alone, like its locate button.
-      className="mr-1 flex h-5 w-5 items-center justify-center rounded hover:bg-accent"
+      className={`flex items-center justify-center rounded hover:bg-accent ${className}`}
       style={{ color: 'var(--ink-secondary)' }}
     >
       <Navigation size={12} aria-hidden />
@@ -137,6 +140,62 @@ export function ZoomControls({
             {label}
           </button>
         ))}
+      </div>
+    </div>
+  )
+}
+
+const WORD = 'rounded px-1 text-[11px] leading-4 text-(--head) hover:bg-accent'
+
+/**
+ * The editor's zoom, two lines beside the ruler's two: − 33% +, then Fit and
+ * 100% with the current one bold. `rail` is the collapsed names' column, 34px
+ * wide: there the level gives way, and one word offers whichever of Fit and
+ * 100% you aren't at.
+ */
+export function CornerZoom({ zoom, minZoomValue, maxZoomValue, zoomIn, zoomOut, resetTo100, fitToWindow, isFit, rail }: ZoomControlProps & { rail: boolean }) {
+  const at100 = !isFit && Math.abs(zoom - 1) < 1e-6
+  const steps = (
+    <div className="flex items-center text-(--head)">
+      <ZoomButton onClick={zoomOut} disabled={zoom <= minZoomValue + 1e-6} label="Zoom out">
+        −
+      </ZoomButton>
+      {!rail && (
+        <span aria-label="Zoom level" className="min-w-9 text-center text-[11px] tabular-nums">
+          {Math.round(zoom * 100)}%
+        </span>
+      )}
+      <ZoomButton onClick={zoomIn} disabled={zoom >= maxZoomValue - 1e-6} label="Zoom in">
+        +
+      </ZoomButton>
+    </div>
+  )
+  const fit = (
+    <button onClick={fitToWindow} title="Fit the whole track to the window" aria-pressed={isFit} className={`${WORD} ${isFit ? 'font-semibold' : ''}`}>
+      Fit
+    </button>
+  )
+  const full = (
+    <button onClick={resetTo100} title="Standard scale" aria-pressed={at100} className={`${WORD} ${at100 ? 'font-semibold' : ''}`}>
+      100%
+    </button>
+  )
+  if (rail) {
+    return (
+      <>
+        <PlayheadButton className="absolute right-0 top-0 h-[19px] w-3.5" />
+        {steps}
+        <div className="-mt-px w-8 text-center">{isFit ? full : fit}</div>
+      </>
+    )
+  }
+  return (
+    <div className="ml-auto flex flex-col items-end pr-1.5 pt-0.5">
+      {steps}
+      <div className="flex items-center">
+        <PlayheadButton className="h-4 w-5" />
+        {fit}
+        {full}
       </div>
     </div>
   )

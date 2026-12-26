@@ -41,7 +41,7 @@ import { HEADER_WIDTH_RAIL, layerHeaderWidth, measureLabel } from '@/lib/layerHe
 import type { Layer, WidgetBlock } from '@/types/strata'
 import { usePhone } from '@/hooks/usePhone'
 import { LayerHeaders } from './workArea/LayerHeaders'
-import { ZoomControls } from './workArea/ZoomControls'
+import { CornerZoom, ZoomControls } from './workArea/ZoomControls'
 import { WidgetTopBar } from './workArea/WidgetTopBar'
 import { BlockControls } from './workArea/BlockControls'
 import { WidgetStrip } from './workArea/WidgetStrip'
@@ -293,11 +293,12 @@ export function WorkArea() {
       {/* Ruler row — offset cell matches header width so zero aligns with spans */}
       {/* The shared controls sit here, under every block (docs/decisions.md,
           "UI Pass After Streams"): collapsing the names in the offset cell, the
-          names' own column. Zoom sits in its own row below. */}
-      <div className="flex shrink-0 border-t" style={{ borderColor: 'var(--hairline)' }}>
+          names' own column, and the editor's zoom beside the scale it changes. */}
+      <div className="flex shrink-0">
+        {/* The clear 1px keeps the cell as wide as the names' column, whose edge is a line. */}
         <div
-          className="flex shrink-0 items-center border-r pl-1"
-          style={{ width: headerWidth, borderColor: 'var(--hairline)' }}
+          className={`relative flex shrink-0 items-start border-r border-transparent ${collapsed && !reading ? 'flex-col' : 'pl-1'}`}
+          style={{ width: headerWidth }}
         >
           <button
             onClick={toggleCollapsed}
@@ -308,6 +309,7 @@ export function WorkArea() {
           >
             {collapsed ? <ChevronsRight size={15} /> : <ChevronsLeft size={15} />}
           </button>
+          {!reading && <CornerZoom {...zoomProps} rail={collapsed} />}
         </div>
         <div className="relative min-w-0 flex-1">
           <TimelineAxis
@@ -322,12 +324,14 @@ export function WorkArea() {
           />
         </div>
       </div>
-      {/* Zoom has its own row under the ruler, so it covers none of the ruler's
-          labels and a click anywhere along the ruler goes to that moment
-          (docs/decisions.md, "Fixes From a First Analysis"). */}
-      <div className="flex shrink-0 items-center justify-end pr-1" style={{ height: 22 }}>
-        <ZoomControls {...zoomProps} />
-      </div>
+      {/* Reading and embeds keep zoom in its own row under the ruler: their
+          names' column can be too narrow for it, and nothing may cover the
+          ruler's labels (docs/decisions.md, "Fixes From a First Analysis"). */}
+      {reading && (
+        <div className="flex shrink-0 items-center justify-end pr-1" style={{ height: 22 }}>
+          <ZoomControls {...zoomProps} />
+        </div>
+      )}
       </div>
     </div>
   )

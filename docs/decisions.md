@@ -148,7 +148,7 @@ aren't part of this repository.
 - [The metronome clicks the grid and tunes it to a thousandth of a BPM.](decisions-archive.md#click-track-and-beat-matching-2026-10-24)
 - [Quick setup by tempo fills a layer with a span every N bars.](decisions-archive.md#quick-setup-from-the-tempo-a-plainer-grid-menu-and-quick-pick-2026-10-24)
 - [Quick setup is offered before any span exists, and, named, while the active layer is empty.](#fixes-from-a-first-analysis-2026-12-01)
-- [Zoom has its own row under the ruler; nothing covers the ruler's labels.](#fixes-from-a-first-analysis-2026-12-01)
+- [The editor's zoom sits in the corner beside the ruler, under the layer names](#flat-tools-and-square-corners-2026-12-26); [the reading view and embeds keep it in a row under the ruler, and nothing covers the ruler's labels.](#fixes-from-a-first-analysis-2026-12-01)
 - [The Inspector's bar range leaves out a bar the span enters by less than an eighth of a bar.](#fixes-from-a-first-analysis-2026-12-01)
 - [A span's length in bars can be stepped or typed, and later boundaries move with it.](decisions-archive.md#typed-phrase-lengths-quick-pick-fixes-and-drawn-shapes-2026-10-24)
 - [One layer can be the bar layer (`role: "bars"`): each span a bar, its label the bar number, its hypermeter its place in a group.](#the-hypermeter-is-its-own-field-2026-11-26)
@@ -244,6 +244,9 @@ aren't part of this repository.
 - [R re-taps: the nearest boundary on the active layer moves to the average of its re-taps this session, the original mark set aside.](#re-tapping-boundaries-2026-11-26)
 - [A tempo map is steady stretches and ramps at an even rate, a percent or a number of BPM a bar, fitted as one continuous line; the tempo widget shows it, and Steady between ramps fits the bars to it.](#the-tempo-map-2026-11-26)
 - [One dark ink (graphite, or Oxford blue) colors the app's frame: a solid app bar, the headings, a rule above each heading and small marks. Every other surface is white or a neutral grey.](#one-ink-and-ibm-plex-2026-12-25)
+- [Tools are flat cells of plain words, in the app bar and in every tool row; small commands among the Inspector's fields are underlined words; the frame's corners are square.](#flat-tools-and-square-corners-2026-12-26)
+- [The ruler is an engraved scale, ticks of two lengths hanging from one line; in the editor a dimension line under it shows how long the selected spans last.](#a-measuring-ruler-bracket-icons-and-a-flush-bar-2026-12-26)
+- [Split, Merge, Copy to layer and Group carry icons drawn as brackets, always beside their names.](#a-measuring-ruler-bracket-icons-and-a-flush-bar-2026-12-26)
 - [The app's color and font are the reader's, set in Document settings, remembered in the browser and never in the file; an embed keeps the defaults.](#one-ink-and-ibm-plex-2026-12-25)
 - [The Inspector is white, its sections parted by rules](#one-ink-and-ibm-plex-2026-12-25); [labels are in sentence case and fields are filled, not outlined; Merge is one menu.](#the-controls-rebuilt-2026-11-26)
 - [The Inspector is a collapsible right-hand column that hosts the selected thing's editor; it starts collapsed and opens on a selection.](decisions-archive.md#app-shell--inspector-2026-06-27)
@@ -269,7 +272,7 @@ aren't part of this repository.
 - [On a phone Strata reads and plays: the reading view stacks, and editing waits for a wider screen.](#read-and-play-on-a-phone-2026-11-23)
 - [While playing, the view follows a playhead that walks off it and shows where a seek lands, but leaves alone a view the reader scrolled away.](#following-the-playhead-2026-11-23)
 - [A reader hides a layer in the reading view with the eye on its name; it changes the view, never the file.](#hiding-layers-in-the-reading-view-2026-11-23)
-- [The app bar is File ▾, Undo and Redo, the analysis's title (it opens Document settings), then Reading view, Share and Help ▾; nothing folds.](#the-app-bar-2026-11-26)
+- [The app bar is File ▾, Undo and Redo, the analysis's title (it opens Document settings), then Reading view, Share and Help ▾; nothing folds.](#the-app-bar-2026-11-26) [Its items are flat cells as tall as the bar, Share a solid one.](#a-measuring-ruler-bracket-icons-and-a-flush-bar-2026-12-26)
 - [You share an analysis as a link to its file (`?src=`); Strata reads GitHub, Dropbox, OneDrive and Google Drive links.](decisions-archive.md#share-from-the-toolbar-dropbox-and-onedrive-links-2026-10-02)
 - [Strata stays link-only, with no hosted files and no general fetch proxy; its one server piece reads Drive files by id with a key held on the server.](#google-drive-links-through-a-drive-only-proxy-2026-11-28)
 - [Shared links treat lyrics like any other view.](decisions-archive.md#shared-links-treat-lyrics-like-any-other-view-2026-10-03)
@@ -336,7 +339,7 @@ By area, in the order the entries were made:
 
 **Reading, sharing, embedding and export:** [Sharing](decisions-archive.md#sharing) · [Embeddable Viewer](decisions-archive.md#embeddable-viewer) · [Export (2026-09-27)](decisions-archive.md#export-2026-09-27) · [The Reading View (2026-10-01)](decisions-archive.md#the-reading-view-2026-10-01) · [Sharing by Link (2026-10-01)](decisions-archive.md#sharing-by-link-2026-10-01) · [Export: Choose Layers, Cut Spans at the Range (2026-10-02)](decisions-archive.md#export-choose-layers-cut-spans-at-the-range-2026-10-02) · [Share From the Toolbar; Dropbox and OneDrive Links (2026-10-02)](decisions-archive.md#share-from-the-toolbar-dropbox-and-onedrive-links-2026-10-02) · [Example Analyses (2026-10-02)](decisions-archive.md#example-analyses-2026-10-02) · [Embedding an Analysis (2026-10-03)](decisions-archive.md#embedding-an-analysis-2026-10-03) · [Starting an Analysis from a Link (2026-10-03)](decisions-archive.md#starting-an-analysis-from-a-link-2026-10-03) · [Embed Zoom (2026-11-06)](#embed-zoom-2026-11-06) · [Embed Layout on Wide Screens (2026-11-06)](#embed-layout-on-wide-screens-2026-11-06) · [Layer Names Sized to Fit (2026-11-06)](#layer-names-sized-to-fit-2026-11-06) · [Save as PDF Through the Print Dialog (2026-11-23)](#save-as-pdf-through-the-print-dialog-2026-11-23) · [Commentary in the PDF (2026-11-23)](#commentary-in-the-pdf-2026-11-23) · [Read and Play on a Phone (2026-11-23)](#read-and-play-on-a-phone-2026-11-23) · [Following the Playhead (2026-11-23)](#following-the-playhead-2026-11-23) · [Hiding Layers in the Reading View (2026-11-23)](#hiding-layers-in-the-reading-view-2026-11-23) · [The Toolbar Folds When Narrow (2026-11-23)](#the-toolbar-folds-when-narrow-2026-11-23) · [Link-Only Through the Beta (2026-11-23)](#link-only-through-the-beta-2026-11-23) · [Google Drive Links Through a Drive-Only Proxy (2026-11-28)](#google-drive-links-through-a-drive-only-proxy-2026-11-28) · [Reading View Has a View Menu (2026-11-26)](#reading-view-has-a-view-menu-2026-11-26) · [Saving Back to the Page That Opened Strata (2026-11-27)](#saving-back-to-the-page-that-opened-strata-2026-11-27) · [Several Widgets in One Figure (2026-11-28)](#several-widgets-in-one-figure-2026-11-28) · [Opening to Save Back Starts Editing (2026-11-29)](#opening-to-save-back-starts-editing-2026-11-29)
 
-**The app shell, help and wording:** [Visual Design (Phase 0.7, 2026-06-20)](decisions-archive.md#visual-design-phase-07-2026-06-20) · [App Shell & Inspector (2026-06-27)](decisions-archive.md#app-shell--inspector-2026-06-27) · [Global Settings & Toolbar Cleanup (2026-06-30)](decisions-archive.md#global-settings--toolbar-cleanup-2026-06-30) · [Help and Beta Notice (2026-09-27)](decisions-archive.md#help-and-beta-notice-2026-09-27) · [Symbol Palette for Free-Text Fields (2026-09-27)](decisions-archive.md#symbol-palette-for-free-text-fields-2026-09-27) · [UI Copy Pass, Batch 3 (2026-09-27)](decisions-archive.md#ui-copy-pass-batch-3-2026-09-27) · [UI Review Fixes and Tighter Chrome (2026-09-27)](decisions-archive.md#ui-review-fixes-and-tighter-chrome-2026-09-27) · [The Span Inspector: a Header and Three Tabs (2026-10-01)](decisions-archive.md#the-span-inspector-a-header-and-three-tabs-2026-10-01) · [Inspector Tabs That Stand Out; Confidence Explained (2026-10-02)](decisions-archive.md#inspector-tabs-that-stand-out-confidence-explained-2026-10-02) · [How the App's Text Reads (2026-10-03)](decisions-archive.md#how-the-apps-text-reads-2026-10-03) · [Copy Pass, Second Round (2026-10-03)](decisions-archive.md#copy-pass-second-round-2026-10-03) · [A Shorter New Analysis Dialog; Darker Interface Greys (2026-10-24)](decisions-archive.md#a-shorter-new-analysis-dialog-darker-interface-greys-2026-10-24) · [People Do Things in Strata's Text (2026-11-05)](#people-do-things-in-stratas-text-2026-11-05) · [The Inspector as Sections; Zoom in the Reading View (2026-11-05)](#the-inspector-as-sections-zoom-in-the-reading-view-2026-11-05) · [Quick Pick Types on Typed Spans; Timing With Boundaries; Commentary Links (2026-11-05)](#quick-pick-types-on-typed-spans-timing-with-boundaries-commentary-links-2026-11-05) · [Public Docs for Analysts; American Spelling; "Live Performance" (2026-11-05)](#public-docs-for-analysts-american-spelling-live-performance-2026-11-05) · [Where Controls Live (2026-11-26)](#where-controls-live-2026-11-26) · [The Controls Rebuilt (2026-11-26)](#the-controls-rebuilt-2026-11-26) · [Menus Are Names (2026-11-26)](#menus-are-names-2026-11-26) · [The App Bar (2026-11-26)](#the-app-bar-2026-11-26) · [First-Run Text (2026-11-26)](#first-run-text-2026-11-26) · [Merge, Split and Delete Confirm With a Toast (2026-11-26)](#merge-split-and-delete-confirm-with-a-toast-2026-11-26) · [Showing and Hiding the Grid (2026-11-26)](#showing-and-hiding-the-grid-2026-11-26) · [The Bars Menu Waits for the Bar Layer (2026-11-26)](#the-bars-menu-waits-for-the-bar-layer-2026-11-26) · [Tempo Gets a Tool Row (2026-11-26)](#tempo-gets-a-tool-row-2026-11-26) · [UI Review: the Layer Menu Folds, Quick Pick Counts Bars (2026-11-26)](#ui-review-the-layer-menu-folds-quick-pick-counts-bars-2026-11-26) · [Help Is a Page (2026-11-26)](#help-is-a-page-2026-11-26) · [Menus Keep Still (2026-11-30)](#menus-keep-still-2026-11-30) · [One Ink and IBM Plex (2026-12-25)](#one-ink-and-ibm-plex-2026-12-25)
+**The app shell, help and wording:** [Visual Design (Phase 0.7, 2026-06-20)](decisions-archive.md#visual-design-phase-07-2026-06-20) · [App Shell & Inspector (2026-06-27)](decisions-archive.md#app-shell--inspector-2026-06-27) · [Global Settings & Toolbar Cleanup (2026-06-30)](decisions-archive.md#global-settings--toolbar-cleanup-2026-06-30) · [Help and Beta Notice (2026-09-27)](decisions-archive.md#help-and-beta-notice-2026-09-27) · [Symbol Palette for Free-Text Fields (2026-09-27)](decisions-archive.md#symbol-palette-for-free-text-fields-2026-09-27) · [UI Copy Pass, Batch 3 (2026-09-27)](decisions-archive.md#ui-copy-pass-batch-3-2026-09-27) · [UI Review Fixes and Tighter Chrome (2026-09-27)](decisions-archive.md#ui-review-fixes-and-tighter-chrome-2026-09-27) · [The Span Inspector: a Header and Three Tabs (2026-10-01)](decisions-archive.md#the-span-inspector-a-header-and-three-tabs-2026-10-01) · [Inspector Tabs That Stand Out; Confidence Explained (2026-10-02)](decisions-archive.md#inspector-tabs-that-stand-out-confidence-explained-2026-10-02) · [How the App's Text Reads (2026-10-03)](decisions-archive.md#how-the-apps-text-reads-2026-10-03) · [Copy Pass, Second Round (2026-10-03)](decisions-archive.md#copy-pass-second-round-2026-10-03) · [A Shorter New Analysis Dialog; Darker Interface Greys (2026-10-24)](decisions-archive.md#a-shorter-new-analysis-dialog-darker-interface-greys-2026-10-24) · [People Do Things in Strata's Text (2026-11-05)](#people-do-things-in-stratas-text-2026-11-05) · [The Inspector as Sections; Zoom in the Reading View (2026-11-05)](#the-inspector-as-sections-zoom-in-the-reading-view-2026-11-05) · [Quick Pick Types on Typed Spans; Timing With Boundaries; Commentary Links (2026-11-05)](#quick-pick-types-on-typed-spans-timing-with-boundaries-commentary-links-2026-11-05) · [Public Docs for Analysts; American Spelling; "Live Performance" (2026-11-05)](#public-docs-for-analysts-american-spelling-live-performance-2026-11-05) · [Where Controls Live (2026-11-26)](#where-controls-live-2026-11-26) · [The Controls Rebuilt (2026-11-26)](#the-controls-rebuilt-2026-11-26) · [Menus Are Names (2026-11-26)](#menus-are-names-2026-11-26) · [The App Bar (2026-11-26)](#the-app-bar-2026-11-26) · [First-Run Text (2026-11-26)](#first-run-text-2026-11-26) · [Merge, Split and Delete Confirm With a Toast (2026-11-26)](#merge-split-and-delete-confirm-with-a-toast-2026-11-26) · [Showing and Hiding the Grid (2026-11-26)](#showing-and-hiding-the-grid-2026-11-26) · [The Bars Menu Waits for the Bar Layer (2026-11-26)](#the-bars-menu-waits-for-the-bar-layer-2026-11-26) · [Tempo Gets a Tool Row (2026-11-26)](#tempo-gets-a-tool-row-2026-11-26) · [UI Review: the Layer Menu Folds, Quick Pick Counts Bars (2026-11-26)](#ui-review-the-layer-menu-folds-quick-pick-counts-bars-2026-11-26) · [Help Is a Page (2026-11-26)](#help-is-a-page-2026-11-26) · [Menus Keep Still (2026-11-30)](#menus-keep-still-2026-11-30) · [One Ink and IBM Plex (2026-12-25)](#one-ink-and-ibm-plex-2026-12-25) · [A Measuring Ruler, Bracket Icons and a Flush Bar (2026-12-26)](#a-measuring-ruler-bracket-icons-and-a-flush-bar-2026-12-26) · [Flat Tools and Square Corners (2026-12-26)](#flat-tools-and-square-corners-2026-12-26)
 
 **Architecture, scope and process:** [Architecture](decisions-archive.md#architecture) · [Widgets](decisions-archive.md#widgets) · [Architecture](decisions-archive.md#architecture-1) · [Launch](decisions-archive.md#launch) · [Corpus Builder](decisions-archive.md#corpus-builder) · [v1 Feature Scope (Phase 0.6)](decisions-archive.md#v1-feature-scope-phase-06) · [Energy Contour Widget](decisions-archive.md#energy-contour-widget) · [EDM as Origin — Product Claim Reframe](decisions-archive.md#edm-as-origin--product-claim-reframe) · [Tech Stack](decisions-archive.md#tech-stack) · [v1 Scope](decisions-archive.md#v1-scope) · [Widget Contract (Phase 0.2)](decisions-archive.md#widget-contract-phase-02) · [Correctness Pass (post-Phase 2 polish)](decisions-archive.md#correctness-pass-post-phase-2-polish) · [Improvement Backlog Batch 1 (2026-07-03)](decisions-archive.md#improvement-backlog-batch-1-2026-07-03) · [Improvement Backlog Batch 2 (2026-07-03)](decisions-archive.md#improvement-backlog-batch-2-2026-07-03) · [Render / Edit Split (2026-09-27)](decisions-archive.md#render--edit-split-2026-09-27) · [Large-Analysis Performance (2026-09-27)](decisions-archive.md#large-analysis-performance-2026-09-27) · [Safari and Firefox Read-Through (2026-09-27)](decisions-archive.md#safari-and-firefox-read-through-2026-09-27) · [Beta Launch Pass (2026-10-01)](decisions-archive.md#beta-launch-pass-2026-10-01) · [Releases and Open Tabs (2026-10-02)](decisions-archive.md#releases-and-open-tabs-2026-10-02) · [Faster Checks: Tests in Node, a Weekly Audit (2026-10-05)](decisions-archive.md#faster-checks-tests-in-node-a-weekly-audit-2026-10-05) · [Development Tools Upgraded (2026-10-07)](decisions-archive.md#development-tools-upgraded-2026-10-07) · [No Corpus Builder: Strata Stays a One-File Tool (2026-10-16)](decisions-archive.md#no-corpus-builder-strata-stays-a-one-file-tool-2026-10-16) · [React's Newer Checks On (2026-10-16)](decisions-archive.md#reacts-newer-checks-on-2026-10-16) · [The Corpus Builder Is Planned for Version 2 (2026-10-31)](decisions-archive.md#the-corpus-builder-is-planned-for-version-2-2026-10-31) · [Lint Tools Use a Patched minimatch (2026-11-07)](#lint-tools-use-a-patched-minimatch-2026-11-07) · [Code Health Pass (2026-11-29)](#code-health-pass-2026-11-29) · [Feedback Without an Account (2026-11-29)](#feedback-without-an-account-2026-11-29) · [Release Hygiene (2026-11-29)](#release-hygiene-2026-11-29) · [Streams Is a Preview (2026-12-01)](#streams-is-a-preview-2026-12-01) · [Fixes From a First Analysis (2026-12-01)](#fixes-from-a-first-analysis-2026-12-01) · [Four Default Calls (2026-12-02)](#four-default-calls-2026-12-02)
 
@@ -3369,3 +3372,80 @@ the typeface, and `.app-bar` resets the tokens inside the bar, so its buttons
 need no styles of their own. A new choice is a row in `src/lib/appearance.ts`
 and a rule there. Google Fonts serves the faces, as it did Inter, and a
 browser fetches only the one in use.
+
+---
+
+## A Measuring Ruler, Bracket Icons and a Flush Bar (2026-12-26)
+
+*The maintainer asked to look at elements from existing apps "versus something
+from scratch". Six were tried in the working editor; these three stayed.*
+
+**Decision.**
+- **The ruler is an engraved scale.** Ticks of two lengths hang from one
+  solid line that ends where the track does, each labelled tick with its time
+  right beside it. The fine ticks divide the interval evenly (5 seconds under
+  30-second labels) and drop out when they would crowd. The playhead gets a
+  solid head on the ruler, so it can't be taken for a boundary.
+- **The selection is measured.** In the editor, a dimension line under the
+  ruler runs from the first selected span's start to the last one's end, with
+  the length written into it. On a short span the length sits beside the line.
+- **Bracket icons.** Split, Merge, Copy to layer and Group each show what they
+  do to a bracket, in Strata's own bracket shape: solid for what is there,
+  dashed for what the command makes or removes. The names stay. The
+  Inspector's footer drops its button outlines.
+- **The app bar's items are flat cells** as tall as the bar, with no outlines
+  or rounded corners. Share (Edit, in the reading view) is the one solid cell.
+
+**Why.** Each says something about time or form that a stock control can't.
+The ideas come from TiLiA (the ruler's ticks, icons that picture form),
+Perfetto (the dimension line) and IBM's Carbon (the bar). They are redrawn
+here; no code or artwork was copied.
+
+**Rejected.** *Inspector fields without boxes* (after Tropy), *a large clock
+in the play bar* (after openDAW) and *span counts beside the layer names*
+(after Praat): the maintainer tried them and didn't like them.
+
+**Where.** `TimelineAxis`, with `fineTicks` and `measureLine` in
+`lib/timeline.ts`; `SpanIcons`; `appBar.ts`. Reading and embeds select
+nothing, so their ruler has no room set aside for the dimension line.
+
+---
+
+## Flat Tools and Square Corners (2026-12-26)
+
+*The maintainer found the three details above weren't enough, and asked to
+rethink where the zoom controls are. This carries the bar's language through
+the rest of the editor.*
+
+**Decision.**
+- **Tool rows are flat cells**, as tall as the row, on white: plain words, a ▾
+  on a menu, hairlines between groups, and a solid cell for a tool in the
+  hand. A key's name is a grey letter beside the word, without a box.
+- **Small commands among the Inspector's fields are underlined words** (To
+  end, Write commentary). Grey boxes are only ever fields, the two times
+  included.
+- **Corners are square** (2 px) and the video has no frame or shadow, so the
+  round shapes on screen are the brackets.
+- **Checkboxes, radios and plain menus are drawn in the frame's ink**, not the
+  browser's blue and heavy arrows.
+- **In the commentary, the layer's name is regular grey** beside its span's
+  bold label, which is what a reader looks for.
+- **The editor's zoom sits in the corner under the layer names**, beside the
+  scale it changes: − 33% + over Fit and 100%, the current one bold. With the
+  names collapsed, one word offers whichever of Fit and 100% isn't in use. It
+  gives back the row under the ruler. The reading view and embeds keep that
+  row, because their names' column can be too narrow.
+- **A time that would be cut off at the ruler's end is left out**; its tick
+  stays.
+
+**Why.** Three kinds of button sat side by side: plain words, outlined chips
+and filled boxes. An outlined chip and a filled field also looked alike.
+
+**Rejected.** *Zoom in the play bar:* it shortens the seek bar, and playing
+and zooming are different jobs. *An overview strip* that shows the whole track
+and is dragged to zoom: a second small diagram, and more to learn. *Drawing the
+selection in the frame's ink:* a dark outline disappears against the brackets,
+so the selection stays blue.
+
+**Where.** `lib/toolRow.ts`, `quietClass` in `Field`, `CornerZoom` in
+`ZoomControls`, and the corners, checkboxes and menus in `src/index.css`.

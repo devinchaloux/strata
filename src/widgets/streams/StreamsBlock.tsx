@@ -25,6 +25,7 @@ import { inputClass } from '@/components/Field'
 import { EditingTag } from '@/components/EditingTag'
 import { PreviewTag } from '@/components/PreviewTag'
 import { RemoveWarning } from '@/components/RemoveWarning'
+import { TOOL, TOOL_ROW } from '@/lib/toolRow'
 import { NamedMenu } from '@/components/NamedMenu'
 import { GRID_BARS, GRID_BEATS, chosenGrid, clearStream, fillStream, gridBars, guideLayers, guideLines, hasGrid, isCovered, splitStreamSpan, stripLayers } from '@/lib/streamPaint'
 import {
@@ -223,11 +224,8 @@ function SectionStrip({ doc, headerWidth }: { doc: StrataDocument; headerWidth: 
 
 // ── The tool row ──
 
-const toolBox = (on: boolean) => ({
-  borderColor: on ? 'var(--ink-primary)' : 'var(--hairline)',
-  background: on ? 'var(--ink-primary)' : 'transparent',
-  color: on ? 'var(--canvas)' : 'var(--ink-primary)',
-})
+/** A tool in the hand is a solid cell; the rest are the row's plain ones. */
+const toolCell = (on: boolean) => `${TOOL} ${on ? 'bg-(--ink-primary)! text-(--canvas)!' : ''}`
 
 function ToolRow({ doc }: { doc: StrataDocument }) {
   const spanId = useUIStore((s) => s.streamSpanId)
@@ -261,18 +259,18 @@ function ToolRow({ doc }: { doc: StrataDocument }) {
       : 'Drag in a row, or press B to start and stop'
 
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b px-2 py-1" style={{ borderColor: 'var(--hairline)', background: 'var(--guide-faint)' }}>
+    <div className={`${TOOL_ROW} border-b pr-2`}>
       <AddStreamMenu doc={doc} />
       {hasGuides && <PaintControls doc={doc} />}
       {((hit && !paint) || paint === 'split') && pending === null && <SplitMenu doc={doc} span={hit?.span ?? null} t={t} />}
       {layerIds.length > 1 && <GroupButton />}
       {inHand ? (
-        <span data-in-hand className="rounded px-1.5 text-[11px] font-medium" style={{ background: 'var(--ink-primary)', color: 'var(--canvas)', lineHeight: '18px' }}>
+        <span data-in-hand className="ml-2 self-center rounded px-1.5 text-[11px] font-medium" style={{ background: 'var(--ink-primary)', color: 'var(--canvas)', lineHeight: '18px' }}>
           {inHand}
         </span>
       ) : (
         hint && (
-          <span className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+          <span className="ml-2 self-center text-[11px]" style={{ color: 'var(--ink-muted)' }}>
             {hint}
           </span>
         )
@@ -299,7 +297,7 @@ function AddStreamMenu({ doc }: { doc: StrataDocument }) {
         if (made) useUIStore.getState().selectStream(made, null)
       }}
       trigger={
-        <button type="button" className="flex items-center gap-0.5 rounded border px-1.5 text-[11px]" style={{ borderColor: 'var(--hairline)', lineHeight: '18px', color: 'var(--ink-primary)' }}>
+        <button type="button" className={TOOL}>
           <Plus size={11} /> Stream
         </button>
       }
@@ -320,7 +318,7 @@ function PaintControls({ doc }: { doc: StrataDocument }) {
   const steps = blockSteps(doc).prominence
   return (
     <>
-      <span className="flex items-center gap-0.5" role="group" aria-label="Prominence brush">
+      <span className="mx-1 flex items-stretch border-x border-(--hairline) px-0.5" role="group" aria-label="Prominence brush">
         {Array.from({ length: steps }, (_, i) => {
           const on = paint === 'value' && step === i
           return (
@@ -330,8 +328,7 @@ function PaintControls({ doc }: { doc: StrataDocument }) {
               aria-pressed={on}
               onClick={() => setPaint(on ? null : 'value', i)}
               title={`Paint ${stepName('prominence', i, steps)} over the sections you drag across. With sections selected, ${i + 1} sets them.`}
-              className="h-5 rounded border px-1.5 text-[11px]"
-              style={toolBox(on)}
+              className={toolCell(on)}
             >
               {steps <= 3 || stepsNamed('prominence', steps) ? stepName('prominence', i, steps) : i + 1}
             </button>
@@ -365,7 +362,7 @@ function SplitMenu({ doc, span, t }: { doc: StrataDocument; span: StreamSpan | n
   return (
     <NamedMenu
       trigger={
-        <button type="button" aria-pressed={paint === 'split'} className="flex items-center gap-0.5 rounded border px-1.5 text-[11px]" style={{ ...toolBox(paint === 'split'), lineHeight: '18px' }}>
+        <button type="button" aria-pressed={paint === 'split'} className={toolCell(paint === 'split')}>
           Split <ChevronDown size={11} />
         </button>
       }
@@ -395,8 +392,7 @@ function GroupButton() {
   return (
     <button
       type="button"
-      className="h-5 rounded border px-1.5 text-[11px]"
-      style={toolBox(false)}
+      className={TOOL}
       title="Put the selected streams in a new group (⌘G)"
       onClick={() => {
         applyStreams((d) => groupStreams(d, layerIds, (id) => {
@@ -442,8 +438,7 @@ function GuidesChip({ doc }: { doc: StrataDocument }) {
       <PopoverTrigger asChild>
         <button
           type="button"
-          className="ml-auto flex max-w-[40%] items-center gap-0.5 truncate rounded border px-1.5 text-[11px]"
-          style={{ borderColor: 'var(--hairline)', lineHeight: '18px', color: on ? 'var(--ink-primary)' : 'var(--ink-muted)' }}
+          className={`${TOOL} ml-auto max-w-[40%] ${on ? '' : 'text-muted-foreground!'}`}
           title="Where the guides come from: stream ends snap to them, painting fills between them, and the strip names them"
         >
           <span className="truncate">{label}</span> <ChevronDown size={11} className="shrink-0" />

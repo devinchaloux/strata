@@ -7,16 +7,16 @@
 import { useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { verbClass } from '@/components/Field'
 import { PASTE_FIELDS, copySpans, pasteCheck, pasteOnto, useSpanClipboard } from '@/store/spanClipboard'
 
-const button = 'rounded border border-border px-2 py-1 text-xs text-foreground hover:bg-accent disabled:opacity-40'
 
 /** Copy the selected spans. */
 export function CopyButton({ spanIds }: { spanIds: string[] }) {
   const [copied, setCopied] = useState(false)
   return (
     <button
-      className={button}
+      className={verbClass}
       title={spanIds.length > 1 ? `Copy these ${spanIds.length} spans (Ctrl/⌘+C), to paste onto ${spanIds.length} others in order` : 'Copy this span (Ctrl/⌘+C) to paste its label and type onto others'}
       onClick={() => {
         if (!copySpans(spanIds)) return
@@ -42,7 +42,7 @@ export function PasteButton({ spanIds }: { spanIds: string[] }) {
   return (
     <span className="inline-flex">
       <button
-        className={`${button} rounded-r-none`}
+        className={verbClass}
         disabled={!check.ok || !fields.length}
         onClick={() => pasteOnto(spanIds)}
         title={check.reason ?? `Paste ${names.join(', ') || 'nothing'} from ${from} (Ctrl/⌘+V)`}
@@ -51,7 +51,7 @@ export function PasteButton({ spanIds }: { spanIds: string[] }) {
       </button>
       <Popover>
         <PopoverTrigger asChild>
-          <button className={`${button} -ml-px rounded-l-none px-1`} aria-label="What to paste" title="What to paste">
+          <button className={`${verbClass} px-0.5`} aria-label="What to paste" title="What to paste">
             <ChevronDown size={12} aria-hidden />
           </button>
         </PopoverTrigger>

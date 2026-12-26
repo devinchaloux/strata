@@ -9,7 +9,7 @@ import { ChevronDown, EyeOff } from 'lucide-react'
 import { EditingTag } from '@/components/EditingTag'
 import { BarsMenu } from '@/components/BarsMenu'
 import { NormalizeMode } from '@/components/NormalizePanel'
-import { MENU_TRIGGER } from '@/lib/toolRow'
+import { MENU_TRIGGER, TOOL_ROW } from '@/lib/toolRow'
 import { useDocumentStore } from '@/store/documentStore'
 import { useUIStore, type QuickEntry } from '@/store/uiStore'
 import { AddLayerPopover } from '@/components/AddLayerPopover'
@@ -71,12 +71,9 @@ export function WidgetTopBar({
     {/* The tool row: about six things (docs/decisions.md, "Where Controls Live"). */}
     {showTools && (
       <>
-        <div
-          className="flex flex-wrap items-center gap-1.5 border-t px-2 py-1"
-          style={{ borderColor: 'var(--hairline)', background: 'var(--guide-faint)' }}
-        >
+        <div className={`${TOOL_ROW} border-t`}>
           <DiagramControlBar />
-          <span aria-hidden style={{ width: 1, height: 14, background: 'var(--hairline)', margin: '0 2px' }} />
+          <span aria-hidden className="mx-0.5 w-px self-stretch bg-(--hairline)" />
           <AddLayerPopover />
           <GridPopover />
           <BarsMenu />
@@ -122,7 +119,7 @@ function QuickEntrySwitch() {
           className={MENU_TRIGGER}
         >
           Quick pick
-          <span className="rounded bg-accent px-1 text-[11px] text-foreground">{mode === 'off' ? 'off' : mode === 'type' && counting ? 'counts' : current?.[1].toLowerCase()}</span>
+          <span className="text-muted-foreground">{mode === 'off' ? 'off' : mode === 'type' && counting ? 'counts' : current?.[1].toLowerCase()}</span>
           <ChevronDown size={11} aria-hidden />
         </button>
       </PopoverTrigger>

@@ -28,6 +28,7 @@ import { Playhead } from '@/components/Playhead'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { TempoScaleMenu, TempoViewMenu } from './TempoMenus'
 import { EditingTag } from '@/components/EditingTag'
+import { TOOL_ROW } from '@/lib/toolRow'
 import type { StrataDocument, TempoLayer } from '@/types/strata'
 
 const TOP_BAR_HEIGHT = 24
@@ -60,7 +61,7 @@ export function TempoBlock({
       </div>
       {/* The tool row, while editing (docs/decisions.md, "Tempo Gets a Tool Row"). */}
       {!reading && editing && (
-        <div className="flex flex-wrap items-center gap-1.5 border-b px-2 py-1" style={{ borderColor: 'var(--hairline)', background: 'var(--guide-faint)' }}>
+        <div className={`${TOOL_ROW} border-b`}>
           <TempoViewMenu layers={layers} />
           <TempoScaleMenu layers={layers} />
         </div>

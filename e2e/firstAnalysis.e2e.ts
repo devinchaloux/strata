@@ -41,3 +41,27 @@ test('a new empty layer offers Quick setup, and a label that names a type offers
   await expect(offer).toBeHidden()
   await expect(label).toHaveValue('Intro')
 })
+
+test('zoom sits beside the ruler and works with the names shown or hidden', async ({ page }) => {
+  const level = page.getByLabel('Zoom level')
+  const fit = page.getByRole('button', { name: 'Fit', exact: true })
+  const atFit = await level.textContent()
+  await page.getByRole('button', { name: 'Zoom in' }).click()
+  await expect(level).not.toHaveText(atFit!)
+  await fit.click()
+  await expect(level).toHaveText(atFit!)
+
+  // Hidden names leave a 34px rail: one word offers the scale you aren't at.
+  await page.getByRole('button', { name: 'Hide the names in every block' }).click()
+  await page.getByRole('button', { name: '100%', exact: true }).click()
+  await expect(fit).toBeVisible()
+  await fit.click()
+  await expect(page.getByRole('button', { name: '100%', exact: true })).toBeVisible()
+})
+
+test('the ruler measures the selected span', async ({ page }) => {
+  await page.getByTitle(/^Large-scale form\. Click to make active/).click()
+  const label = await page.getByText('Rotation 2', { exact: true }).last().boundingBox()
+  await page.mouse.click(label!.x + label!.width / 2, label!.y + label!.height + 14)
+  await expect(page.getByRole('img', { name: 'The selection lasts 1:00' })).toBeVisible()
+})

@@ -46,6 +46,7 @@ import { segmentSpans } from '@/lib/layers'
 import { newGestureKey, withHistoryGroup } from '@/store/history'
 import { computePps, scrollableWidth, clampScrollOffset } from '@/lib/timeline'
 import { applyAppearance } from '@/lib/appearance'
+import { BAR_CELL, BAR_CELL_SOLID } from '@/components/appBar'
 import { isTypingTarget } from '@/lib/typing'
 
 // ---------------------------------------------------------------------------
@@ -63,9 +64,6 @@ const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(naviga
 const KEY = IS_MAC ? '⌘' : 'Ctrl+'
 const SHIFT_KEY = IS_MAC ? '⇧⌘' : 'Ctrl+Shift+'
 /** A menu trigger in the app bar: a name and a ▾. */
-const APP_MENU =
-  'flex items-center gap-0.5 rounded-md px-2 py-1 text-xs font-medium text-foreground transition-colors hover:bg-accent data-[state=open]:bg-accent ' +
-  'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring'
 /** Narrower than this, "Unsaved" shrinks to its dot. */
 const NARROW_BAR = 760
 
@@ -100,10 +98,7 @@ function IconToolbarButton({
       disabled={disabled}
       title={title}
       aria-label={title}
-      className="flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground transition-colors
-        hover:bg-accent hover:text-accent-foreground
-        focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background
-        disabled:opacity-40 disabled:pointer-events-none"
+      className={cn(BAR_CELL, 'w-9 justify-center px-0 text-muted-foreground')}
     >
       {children}
     </button>
@@ -716,17 +711,17 @@ export default function App() {
           show on the next. */}
       <header
         ref={headerRef}
-        className={`app-bar sticky top-0 z-40 flex shrink-0 items-center gap-1 bg-background px-3 text-foreground ${
-          phoneReading ? 'min-h-10 flex-wrap py-1.5' : 'h-10'
+        className={`app-bar sticky top-0 z-40 flex shrink-0 items-center bg-background pl-3 text-foreground ${
+          phoneReading ? 'min-h-10 flex-wrap' : 'h-10'
         }`}
       >
-        <span className="mr-1 flex items-center gap-1.5 select-none">
+        <span className="mr-3 flex shrink-0 items-center gap-1.5 select-none">
           <StrataMark />
           {!phoneReading && (
             <>
               <span className="text-sm font-semibold tracking-tight text-foreground">Strata</span>
               <span
-                className="rounded border border-border px-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground"
+                className="text-sm font-light text-muted-foreground"
                 title="Strata is in beta. Save often."
               >
                 Beta
@@ -739,14 +734,14 @@ export default function App() {
         ) : phone ? null /* no editing toolbar on a phone: it can't fit, and a phone doesn't edit */ : (
           <>
 
-        <div className="mx-1.5 h-4 w-px bg-border" />
+        <div className="h-10 w-px shrink-0 bg-border" />
 
         {/* The app bar (docs/decisions.md, "The App Bar"): File and Help as
             menus whose rows are names, Undo and Redo, the analysis's title,
             then Reading view and Share. */}
         <NamedMenu
           trigger={
-            <button type="button" className={APP_MENU}>
+            <button type="button" className={BAR_CELL}>
               File
               <ChevronDown size={12} aria-hidden />
             </button>
@@ -802,7 +797,7 @@ export default function App() {
         {/* The analysis's name, as in a document editor; it opens Document settings. */}
         {doc && (
           <>
-            <div className="mx-1.5 h-4 w-px bg-border" />
+            <div className="h-10 w-px shrink-0 bg-border" />
             <button
               type="button"
               onClick={() => {
@@ -810,7 +805,7 @@ export default function App() {
                 setSettingsOpen(true)
               }}
               title="Document settings"
-              className="flex min-w-0 items-baseline gap-1.5 rounded-md px-2 py-1 text-left hover:bg-accent focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+              className={cn(BAR_CELL, 'min-w-0 shrink items-baseline gap-1.5 text-left leading-10')}
             >
               <span className="truncate text-[13px] font-medium text-foreground">{doc.title || 'Untitled analysis'}</span>
               {doc.artist.length > 0 && <span className="hidden truncate text-xs text-muted-foreground md:inline">{doc.artist.join(', ')}</span>}
@@ -825,12 +820,11 @@ export default function App() {
           </>
         )}
 
-        <div className="ml-auto flex shrink-0 items-center gap-1">
+        <div className="ml-auto flex shrink-0 items-center">
           <button
             onClick={() => setReadingView(true)}
             disabled={!doc}
-            className="whitespace-nowrap rounded-md border border-border px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:bg-accent disabled:opacity-40
-              focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background"
+            className={BAR_CELL}
           >
             Reading view
           </button>
@@ -838,18 +832,17 @@ export default function App() {
             onClick={() => useUIStore.getState().setShareOpen(true)}
             disabled={!doc}
             title="Get a link to this analysis"
-            className="rounded-md bg-foreground px-2.5 py-1 text-xs font-medium text-background transition-opacity hover:opacity-90 disabled:opacity-40
-              focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background"
+            className={BAR_CELL_SOLID}
           >
             Share
           </button>
           <NamedMenu
             align="end"
             trigger={
-              <button type="button" className={cn(APP_MENU, 'relative')} aria-label={whatsNewUnseen ? 'Help (what’s new)' : 'Help'} title="Help">
+              <button type="button" className={cn(BAR_CELL, 'relative')} aria-label={whatsNewUnseen ? 'Help (what’s new)' : 'Help'} title="Help">
                 <CircleHelp size={14} aria-hidden />
                 {/* A new release's notes are waiting in Help. */}
-                {whatsNewUnseen && <span className="absolute right-0.5 top-0.5 h-1.5 w-1.5 rounded-full bg-primary" aria-hidden />}
+                {whatsNewUnseen && <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-primary" aria-hidden />}
                 <ChevronDown size={12} aria-hidden />
               </button>
             }

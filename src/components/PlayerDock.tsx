@@ -562,7 +562,7 @@ export function PlayerDock() {
             it shouldn't live only in a tooltip. */}
         {/* Not in an embed or on a phone: a reader there taps, and a phone has no Space. */}
         {!embed && !phone && (
-          <kbd className="-ml-1 shrink-0 rounded border border-border px-1 text-xs leading-4 text-muted-foreground" aria-hidden>
+          <kbd className="-ml-1 mr-1 shrink-0 font-sans text-xs leading-4 text-muted-foreground" aria-hidden>
             Space
           </kbd>
         )}
@@ -635,7 +635,7 @@ export function PlayerDock() {
             <TooltipTrigger asChild>
               <button
                 onClick={toggleVideoView}
-                className="flex h-7 items-center gap-1.5 rounded-md border border-border px-2 text-xs font-medium text-foreground
+                className="flex h-7 items-center gap-1.5 rounded px-2 text-xs font-medium text-foreground
                   hover:bg-accent focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-card"
               >
                 {videoInView ? <ArrowUp size={13} aria-hidden /> : <ArrowDown size={13} aria-hidden />}
@@ -682,13 +682,13 @@ export function PlayerDock() {
               : phoneReading
               ? 'relative z-60 overflow-hidden bg-black'
               : readingView
-              ? 'absolute left-4 top-4 z-60 overflow-hidden rounded-lg border border-border'
+              ? 'absolute left-4 top-4 z-60 overflow-hidden bg-black'
               : videoMini
                 ? // While a dialog is open it moves to the window's own corner, so
                   // the dialog can sit in the middle (docs/decisions.md, "Dialogs
                   // Sit Near the Middle"). The same element, so the video plays on.
-                  `${dialogOpen ? 'fixed' : 'absolute'} right-3 top-3 z-60 overflow-hidden rounded-md border border-border shadow-lg`
-                : 'relative z-60 m-3 overflow-hidden rounded-md border border-border'
+                  `${dialogOpen ? 'fixed' : 'absolute'} right-3 top-3 z-60 overflow-hidden bg-black`
+                : 'relative z-60 m-3 overflow-hidden bg-black'
           }
           style={{
             // Reading: large, top left, beside the commentary (READING_VIDEO_W).

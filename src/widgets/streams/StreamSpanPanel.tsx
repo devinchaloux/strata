@@ -11,7 +11,7 @@ import { useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { useDocumentStore } from '@/store/documentStore'
 import { useUIStore } from '@/store/uiStore'
-import { inputClass } from '@/components/Field'
+import { inputClass, quietClass } from '@/components/Field'
 import { TimeInput } from '@/components/TimeInput'
 import { PatternPicker } from '@/components/PatternPicker'
 import { analysisLayers } from '@/lib/layers'
@@ -292,7 +292,7 @@ function CommentaryField({ doc, span }: { doc: StrataDocument; span: StreamSpan 
       {commentary.trim() && <p className="mb-1.5 line-clamp-3 whitespace-pre-line rounded border border-border bg-muted/40 px-2 py-1.5">{commentary}</p>}
       <button
         type="button"
-        className="rounded border border-border px-2 py-1 text-xs hover:bg-accent"
+        className={quietClass}
         onClick={() => {
           const { document: d, updateLayer } = useDocumentStore.getState()
           for (const l of d ? analysisLayers(d) : []) if (!l.visibility) updateLayer(l.id, { visibility: true })
