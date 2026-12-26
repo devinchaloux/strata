@@ -9,7 +9,8 @@ import { ChevronDown, EyeOff } from 'lucide-react'
 import { EditingTag } from '@/components/EditingTag'
 import { BarsMenu } from '@/components/BarsMenu'
 import { NormalizeMode } from '@/components/NormalizePanel'
-import { BLOCK_BAR, MENU_TRIGGER, TOOL_ROW } from '@/lib/toolRow'
+import { BlockBar } from './BlockBar'
+import { MENU_TRIGGER } from '@/lib/toolRow'
 import { useDocumentStore } from '@/store/documentStore'
 import { useUIStore, type QuickEntry } from '@/store/uiStore'
 import { AddLayerPopover } from '@/components/AddLayerPopover'
@@ -33,46 +34,53 @@ export function WidgetTopBar({
   showTools: boolean
 }) {
   const updateLayer = useDocumentStore((s) => s.updateLayer)
+  // The Bars menu comes with a bar layer, so the tools are measured again then.
+  const hasBars = useDocumentStore((s) => !!s.document?.layers.some((l) => l.role === 'bars'))
   // One row: the block's name, then its tools. This bar is only drawn while
   // editing; reading has its own.
   return (
     <div className="flex flex-col">
-    <div className={BLOCK_BAR}>
-      <span className="ink-heading">Segments</span>
-      {editing && <EditingTag />}
-      {/* About six things (docs/decisions.md, "Where Controls Live"). */}
-      {showTools && (
-        <div className={TOOL_ROW}>
-          <DiagramControlBar />
-          <AddLayerPopover />
-          <GridPopover />
-          <BarsMenu />
-          <QuickEntrySwitch />
-        </div>
-      )}
-
-      {hidden.length > 0 && (
-        <div className="flex items-center gap-1 overflow-hidden">
-          <span className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
-            Hidden:
-          </span>
-          {hidden.map((l) => (
-            <button
-              key={l.id}
-              onClick={() => updateLayer(l.id, { visibility: true })}
-              className="flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] hover:bg-accent"
-              style={{ color: 'var(--ink-muted)' }}
-              title={`Show ${l.label}`}
-            >
-              <EyeOff size={11} />
-              <span className="max-w-[88px] truncate">{l.label}</span>
-            </button>
-          ))}
-        </div>
-      )}
-
-      <div className="ml-auto flex shrink-0 items-center gap-1">{blockControls}</div>
-    </div>
+    <BlockBar
+      name="Segments"
+      tags={editing && <EditingTag />}
+      // About six things (docs/decisions.md, "Where Controls Live").
+      tools={
+        showTools
+          ? () => (
+              <>
+                <DiagramControlBar />
+                <AddLayerPopover />
+                <GridPopover />
+                <BarsMenu />
+                <QuickEntrySwitch />
+              </>
+            )
+          : undefined
+      }
+      toolsKey={`${showTools}|${editing}|${hasBars}`}
+      note={
+        hidden.length > 0 && (
+          <div className="flex min-w-0 items-center gap-1 overflow-hidden">
+            <span className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+              Hidden:
+            </span>
+            {hidden.map((l) => (
+              <button
+                key={l.id}
+                onClick={() => updateLayer(l.id, { visibility: true })}
+                className="flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] hover:bg-accent"
+                style={{ color: 'var(--ink-muted)' }}
+                title={`Show ${l.label}`}
+              >
+                <EyeOff size={11} />
+                <span className="max-w-[88px] truncate">{l.label}</span>
+              </button>
+            ))}
+          </div>
+        )
+      }
+      controls={blockControls}
+    />
     {showTools && <NormalizeMode />}
     </div>
   )

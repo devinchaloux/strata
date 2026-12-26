@@ -13,9 +13,10 @@
  * The keys are in ./keys.ts; the Inspector's content in ./StreamSpanPanel.tsx.
  */
 import { useState, type ReactNode } from 'react'
+import { BlockBar } from '@/components/workArea/BlockBar'
 import { startsEditing } from '@/lib/startsEditing'
 import { KEY } from '@/lib/platform'
-import { ChevronDown, ChevronRight, GripVertical, MoreHorizontal, Plus } from 'lucide-react'
+import { ChevronDown, ChevronRight, GripVertical, MoreHorizontal, Plus, X } from 'lucide-react'
 import { useDocumentStore } from '@/store/documentStore'
 import { useUIStore } from '@/store/uiStore'
 import { computePps } from '@/lib/timeline'
@@ -27,7 +28,7 @@ import { inputClass } from '@/components/Field'
 import { EditingTag } from '@/components/EditingTag'
 import { PreviewTag } from '@/components/PreviewTag'
 import { RemoveWarning } from '@/components/RemoveWarning'
-import { TOOL, BLOCK_BAR, TOOL_NOTE, TOOL_ROW } from '@/lib/toolRow'
+import { TOOL, TOOL_NOTE } from '@/lib/toolRow'
 import { NamedMenu } from '@/components/NamedMenu'
 import { GRID_BARS, GRID_BEATS, chosenGrid, clearStream, fillStream, gridBars, guideLayers, guideLines, hasGrid, isCovered, splitStreamSpan, stripLayers } from '@/lib/streamPaint'
 import {
@@ -88,15 +89,7 @@ export function StreamsBlock({ headerWidth, reading, controls }: { headerWidth: 
       style={{ marginBottom: 4 }}
       onPointerDownCapture={(e) => !reading && startsEditing(e) && setActiveWidget('streams')}
     >
-      <div className={BLOCK_BAR}>
-        <span className="ink-heading">
-          Streams
-        </span>
-        {!reading && <PreviewTag />}
-        {active && <EditingTag />}
-        {!reading && active && <ToolRow doc={doc} />}
-        <div className="ml-auto flex shrink-0 items-center gap-0.5">{controls}</div>
-      </div>
+      <StreamsBar doc={doc} active={active} reading={reading} controls={controls} />
       {rows.length === 0 ? (
         <p className="px-2 py-2 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
           {reading ? 'No streams yet.' : active ? 'Add a stream with + Stream: an instrument, a voice, an effect.' : 'Click here to edit Streams, then add a stream.'}
@@ -230,7 +223,11 @@ function SectionStrip({ doc, headerWidth }: { doc: StrataDocument; headerWidth: 
 /** A tool in the hand is a solid cell; the rest are the row's plain ones. */
 const toolCell = (on: boolean) => `${TOOL} ${on ? 'bg-(--ink-primary)! text-(--canvas)!' : ''}`
 
-function ToolRow({ doc }: { doc: StrataDocument }) {
+/** The name bar, and the tools in it while Streams is being edited. */
+function StreamsBar({ doc, active, reading, controls }: { doc: StrataDocument; active: boolean; reading: boolean; controls?: ReactNode }) {
+  const setPaint = useUIStore((s) => s.setStreamPaint)
+  const setPending = useUIStore((s) => s.setStreamPendingStart)
+  const setRange = useUIStore((s) => s.setStreamRange)
   const spanId = useUIStore((s) => s.streamSpanId)
   const pending = useUIStore((s) => s.streamPendingStart)
   const currentTime = useUIStore((s) => s.currentTime)
@@ -244,44 +241,83 @@ function ToolRow({ doc }: { doc: StrataDocument }) {
   const hasGuides = guideLines(doc, guideIds).length > 0
   const steps = blockSteps(doc).prominence
 
-  // What is in hand, named in one chip, with the way out. Nothing in hand: a hint.
-  const inHand =
+  // What is in hand, named in one chip that puts it down. Nothing in hand: a hint.
+  const inHand: { text: string; stop: () => void } | null =
     pending !== null
-      ? `● From ${formatClock(pending)}: press B where it stops`
+      ? { text: `● From ${formatClock(pending)}: press B where it stops`, stop: () => setPending(null) }
       : paint === 'value'
-          ? `Painting ${stepName('prominence', step, steps)} · Esc to stop`
+        ? { text: `Painting ${stepName('prominence', step, steps)}`, stop: () => setPaint(null) }
+        : paint === 'erase'
+          ? { text: 'Erasing', stop: () => setPaint(null) }
           : paint === 'split'
-            ? 'Splitting at a guide line · Esc to stop'
+            ? { text: 'Splitting at a guide line', stop: () => setPaint(null) }
             : range
-              ? `${range.label} in ${layerIds.length === 1 ? '1 stream' : `${layerIds.length} streams`}: press 1–${Math.min(9, steps)} · Esc`
+              ? { text: `${range.label} in ${layerIds.length === 1 ? '1 stream' : `${layerIds.length} streams`}: press 1–${Math.min(9, steps)}`, stop: () => setRange(null) }
               : null
-  const hint = hit
-    ? null
-    : hasGuides
-      ? 'Click or drag to switch streams on, down across rows too; drag over a section to switch it off; click one to shape it'
-      : 'Drag in a row, or press B to start and stop'
+  const hint = hit ? null : hasGuides ? 'Drag over blank space to add; click or drag over sections to select them' : 'Drag in a row, or press B to start and stop'
+  const splits = ((hit && !paint) || paint === 'split') && pending === null
+  const several = layerIds.length > 1
+  const brushes = hasGuides || !!hit
 
   return (
-    <div className={TOOL_ROW}>
-      <AddStreamMenu doc={doc} />
-      {(hasGuides || hit) && <PaintControls doc={doc} />}
-      {((hit && !paint) || paint === 'split') && pending === null && <SplitMenu doc={doc} span={hit?.span ?? null} t={t} />}
-      {pending === null && <RampMenu doc={doc} />}
-      {layerIds.length > 1 && <SelectSectionsMenu doc={doc} />}
-      {layerIds.length > 1 && <GroupButton />}
-      {inHand ? (
-        <span data-in-hand className="min-w-24 shrink truncate rounded px-1.5 text-[11px] font-medium" title={inHand} style={{ background: 'var(--ink-primary)', color: 'var(--canvas)', lineHeight: '18px' }}>
-          {inHand}
-        </span>
-      ) : (
-        hint && (
-          <span className={TOOL_NOTE} title={hint} style={{ color: 'var(--ink-muted)' }}>
-            {hint}
-          </span>
-        )
-      )}
-      <GuidesChip doc={doc} />
-    </div>
+    <BlockBar
+      name="Streams"
+      tags={
+        <>
+          {!reading && <PreviewTag />}
+          {active && <EditingTag />}
+        </>
+      }
+      tools={
+        active
+          ? (short) => (
+              <>
+                <AddStreamMenu doc={doc} />
+                {brushes && <PaintControls doc={doc} short={short} />}
+                <button
+                  type="button"
+                  aria-pressed={paint === 'erase'}
+                  onClick={() => setPaint(paint === 'erase' ? null : 'erase')}
+                  title="Click or drag over sections to erase them"
+                  className={toolCell(paint === 'erase')}
+                >
+                  Eraser
+                </button>
+                {splits && <SplitMenu doc={doc} span={hit?.span ?? null} t={t} />}
+                {pending === null && <RampMenu doc={doc} />}
+                {several && <SelectSectionsMenu doc={doc} />}
+                {several && <GroupButton />}
+                <GuidesChip doc={doc} short={short} />
+              </>
+            )
+          : undefined
+      }
+      toolsKey={[active, brushes, steps, splits, pending === null, several, !!inHand, guideIds?.join()].join('|')}
+      note={
+        active &&
+        (inHand ? (
+          <button
+            type="button"
+            data-in-hand
+            onClick={inHand.stop}
+            title={`${inHand.text}. Click, or press Esc, to stop.`}
+            className="flex min-w-24 items-center gap-1 rounded px-1.5 text-[11px] font-medium"
+            style={{ background: 'var(--ink-primary)', color: 'var(--canvas)', lineHeight: '20px' }}
+          >
+            <span className="truncate">{inHand.text}</span>
+            <span className="shrink-0 opacity-70">Esc</span>
+            <X size={11} className="shrink-0" aria-label="Stop" />
+          </button>
+        ) : (
+          hint && (
+            <span className={TOOL_NOTE} title={hint} style={{ color: 'var(--ink-muted)' }}>
+              {hint}
+            </span>
+          )
+        ))
+      }
+      controls={controls}
+    />
   )
 }
 
@@ -313,10 +349,11 @@ function AddStreamMenu({ doc }: { doc: StrataDocument }) {
 /**
  * Prominence by name, as the Inspector names it; 1 2 3 are the keys. With
  * sections selected, a name sets them, and the one they share shows pressed.
- * With none, it is a brush that paints its level over the sections dragged
- * across.
+ * With none, it is a brush: blank space it crosses starts sounding at its
+ * level, and sections take it. `short`, or with more steps than can be read
+ * side by side, it is a menu.
  */
-function PaintControls({ doc }: { doc: StrataDocument }) {
+function PaintControls({ doc, short }: { doc: StrataDocument; short: boolean }) {
   const paint = useUIStore((s) => s.streamPaint)
   const step = useUIStore((s) => s.streamPaintStep)
   const setPaint = useUIStore((s) => s.setStreamPaint)
@@ -326,26 +363,35 @@ function PaintControls({ doc }: { doc: StrataDocument }) {
   const levels = new Set(ids.flatMap((id) => findStreamSpan(doc, id)?.span ?? []).map((x) => toStep(sectionLevel(x), steps)))
   // With a brush in hand, another name changes the brush.
   const setsSelection = paint !== 'value' && levels.size > 0
+  const name = (i: number) => stepName('prominence', i, steps)
+  const isOn = (i: number) => (setsSelection ? levels.size === 1 && levels.has(i) : paint === 'value' && step === i)
+  const press = (i: number) => (setsSelection ? applyStreams((d) => setLevels(d, ids, fromStep(i, steps))) : setPaint(isOn(i) ? null : 'value', i))
+  const says = (i: number) => (setsSelection ? `Set the selected sections to ${name(i)}.` : `Paint ${name(i)} where you drag.`)
+  const levelsShown = Array.from({ length: steps }, (_, i) => i)
+
+  if (short || steps > 5) {
+    const now = levelsShown.find(isOn)
+    return (
+      <NamedMenu
+        rest={setsSelection ? 'Sets the selected sections.' : 'Paints where you drag, until you press Esc.'}
+        trigger={
+          <button type="button" className={TOOL}>
+            {now === undefined ? 'Prominence' : `Prominence: ${name(now)}`} <ChevronDown size={11} />
+          </button>
+        }
+        // Loudest at the top, as a fader reads.
+        items={levelsShown.map((i) => ({ name: name(i), shortcut: i < 9 ? String(i + 1) : undefined, hint: says(i), onSelect: () => press(i) })).reverse()}
+      />
+    )
+  }
   return (
-    <>
-      <span className="flex items-center rounded bg-(--guide-faint)" role="group" aria-label="Prominence tools">
-        {Array.from({ length: steps }, (_, i) => {
-          const on = setsSelection ? levels.size === 1 && levels.has(i) : paint === 'value' && step === i
-          return (
-            <button
-              key={i}
-              type="button"
-              aria-pressed={on}
-              onClick={() => (setsSelection ? applyStreams((d) => setLevels(d, ids, fromStep(i, steps))) : setPaint(on ? null : 'value', i))}
-              title={setsSelection ? `Set the selected sections to ${stepName('prominence', i, steps)} (${i + 1})` : `Paint ${stepName('prominence', i, steps)} over the sections you drag across`}
-              className={toolCell(on)}
-            >
-              {steps <= 3 || stepsNamed('prominence', steps) ? stepName('prominence', i, steps) : i + 1}
-            </button>
-          )
-        })}
-      </span>
-    </>
+    <span className="flex shrink-0 items-center rounded bg-(--guide-faint)" role="group" aria-label="Prominence tools">
+      {levelsShown.map((i) => (
+        <button key={i} type="button" aria-pressed={isOn(i)} onClick={() => press(i)} title={`${says(i)} (${i + 1} sets selected sections)`} className={toolCell(isOn(i))}>
+          {steps <= 3 || stepsNamed('prominence', steps) ? name(i) : i + 1}
+        </button>
+      ))}
+    </span>
   )
 }
 
@@ -520,7 +566,7 @@ function GroupButton() {
  * the grid's bars or beats) they come from, or none. Snapping, painting and
  * the strip all run on them.
  */
-function GuidesChip({ doc }: { doc: StrataDocument }) {
+function GuidesChip({ doc, short }: { doc: StrataDocument; short: boolean }) {
   const on = useUIStore((s) => s.streamGuides)
   const setOn = useUIStore((s) => s.setStreamGuides)
   const guideIds = useUIStore((s) => s.streamGuideLayerIds)
@@ -546,10 +592,11 @@ function GuidesChip({ doc }: { doc: StrataDocument }) {
       <PopoverTrigger asChild>
         <button
           type="button"
-          className={`${TOOL} ml-auto max-w-[40%] ${on ? '' : 'text-muted-foreground!'}`}
+          className={`${TOOL} max-w-56 ${on ? '' : 'text-muted-foreground!'}`}
           title="Where the guides come from: stream ends snap to them, painting fills between them, and the strip names them"
+          aria-label={label}
         >
-          <span className="truncate">{label}</span> <ChevronDown size={11} className="shrink-0" />
+          <span className="truncate">{short ? 'Guides' : label}</span> <ChevronDown size={11} className="shrink-0" />
         </button>
       </PopoverTrigger>
       <PopoverContent align="end" className="flex w-56 flex-col gap-1 p-2 text-xs">

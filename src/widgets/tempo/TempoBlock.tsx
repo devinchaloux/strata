@@ -28,7 +28,7 @@ import { Playhead } from '@/components/Playhead'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { TempoScaleMenu, TempoViewMenu } from './TempoMenus'
 import { EditingTag } from '@/components/EditingTag'
-import { BLOCK_BAR, TOOL_ROW } from '@/lib/toolRow'
+import { BlockBar } from '@/components/workArea/BlockBar'
 import type { StrataDocument, TempoLayer } from '@/types/strata'
 
 const ROW_GAP = 3
@@ -51,20 +51,23 @@ export function TempoBlock({
   if (!doc || !layers.length) return null
   return (
     <div data-keeps-selection data-touch-pan data-diagram-top className="relative shrink-0 overflow-hidden bg-(--canvas)" style={{ marginBottom: 4 }}>
-      <div className={BLOCK_BAR}>
-        <span className="ink-heading">
-          Tempo
-        </span>
-        {editing && !reading && <EditingTag />}
-        {/* The tools, while editing (docs/decisions.md, "Tempo Gets a Tool Row"). */}
-        {!reading && editing && (
-          <div className={TOOL_ROW}>
-            <TempoViewMenu layers={layers} />
-            <TempoScaleMenu layers={layers} />
-          </div>
-        )}
-        <div className="ml-auto flex shrink-0 items-center gap-0.5">{controls}</div>
-      </div>
+      {/* The tools, while editing (docs/decisions.md, "Tempo Gets a Tool Row"). */}
+      <BlockBar
+        name="Tempo"
+        tags={editing && !reading && <EditingTag />}
+        tools={
+          editing && !reading
+            ? () => (
+                <>
+                  <TempoViewMenu layers={layers} />
+                  <TempoScaleMenu layers={layers} />
+                </>
+              )
+            : undefined
+        }
+        toolsKey={String(editing)}
+        controls={controls}
+      />
       {layers.map((layer) => (
         <TempoRow key={layer.id} doc={doc} layer={layer} headerWidth={headerWidth} reading={reading} />
       ))}
@@ -109,7 +112,7 @@ function TempoRow({ doc, layer, headerWidth, reading }: { doc: StrataDocument; l
               {devTop !== null && <DeviationLines view={view} top={devTop} pps={pps} width={width} theme={EDITOR_TEMPO_THEME} />}
             </svg>
             <ScaleLabels view={view} tempoTop={tempoTop} devTop={devTop} />
-            <Playhead height={height} opacity={0.5} />
+            <Playhead height={height} />
           </>
         )}
       </div>

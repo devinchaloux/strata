@@ -2,6 +2,7 @@ import { useRef, useEffect, useState, useCallback, useLayoutEffect } from 'react
 import { CircleAlert, ArrowDown, ArrowUp } from 'lucide-react'
 import { useDocumentStore } from '@/store/documentStore'
 import { usePhone } from '@/hooks/usePhone'
+import { useWidth } from '@/hooks/useWidth'
 import { useUIStore } from '@/store/uiStore'
 import { useYouTubePlayer } from '@/hooks/useYouTubePlayer'
 import { useAudioPlayer } from '@/hooks/useAudioPlayer'
@@ -145,6 +146,9 @@ export const READING_VIDEO_W = 'min(640px, 46%)'
  *   the document — the timeline is dead without it. Swaps on a document with
  *   a real duration never touch it (span timestamps are recording-time truth).
  */
+/** The narrowest play bar that zoom fits in. */
+const ZOOM_ROOM = 580
+
 export function PlayerDock() {
   const doc = useDocumentStore((s) => s.document)
   const loadId = useDocumentStore((s) => s.loadId)
@@ -529,11 +533,15 @@ export function PlayerDock() {
   // reopen the file by name — the analyst re-picks it (store/locateAudio.ts).
   const handleLocate = () => void locateAudio()
 
+  // Zoom takes about 200 px; under this width it would push the ⚙ off the edge.
+  const barRef = useRef<HTMLDivElement>(null)
+  const roomForZoom = useWidth(barRef) >= ZOOM_ROOM
+
   return (
     <>
       {/* ── Transport bar — always visible; sits above the video panel at the
           bottom of the shell (Phase 0.7 §2 — transport above video). ── */}
-      <div className={`${embed ? 'embed-transport ' : ''}flex h-12 shrink-0 items-center gap-2 border-t border-border bg-card px-3`}>
+      <div className={`${embed ? 'embed-transport ' : ''}flex h-12 shrink-0 items-center gap-2 border-t border-border bg-card px-3`} ref={barRef}>
         {/* Rewind */}
         <TransportButton
           onClick={() => seek(0)}
@@ -584,8 +592,8 @@ export function PlayerDock() {
         {/* Metronome: a click on the grid's beats, and beat matching. */}
         {!readingView && !embed && <MetronomePopover disabled={!isReady} />}
 
-        {/* Zoom, drawn by WorkArea (uiStore.zoomSlot). */}
-        {!embed && !phone && <div ref={setZoomSlot} data-keeps-selection className="flex shrink-0 items-center border-l border-border pl-2" />}
+        {/* Zoom, drawn by WorkArea (uiStore.zoomSlot), which gives it a row under the ruler when the bar has no room. */}
+        {!embed && !phone && roomForZoom && <div ref={setZoomSlot} data-keeps-selection className="flex shrink-0 items-center border-l border-border pl-2" />}
 
 
         {/* The point-marker button and the Spacebar context indicator both used

@@ -296,13 +296,13 @@ export interface UIState {
   setStreamGuideLayerIds: (ids: string[] | null) => void
   /**
    * Streams' paint mode (docs/decisions.md, "Streams From the Sections"):
-   * 'value' keeps prominence `streamPaintStep` in hand: a drag over sections paints it, and new sections start at it;
+   * 'value' keeps prominence `streamPaintStep` in hand: a drag over sections paints it, and one from silence starts sections at it; 'erase' takes away what a click or drag crosses;
    * 'split' cuts a section at the guide line clicked. (Switching streams on
    * and off by cell needs no tool: it is what a click or drag in the rows
    * does, docs/decisions.md, "Streams Start as a Grid".) For a cell inside a
    * span; 'split' cuts a span at the guide line nearest a click; null is off.
    */
-  streamPaint: 'value' | 'split' | null
+  streamPaint: 'value' | 'erase' | 'split' | null
   streamPaintStep: number
   /** The play bar's place for the zoom controls, which WorkArea fills: it owns the timeline, and PlayerDock the bar. */
   zoomSlot: HTMLElement | null
@@ -310,7 +310,7 @@ export interface UIState {
   /** How wide the Inspector is, in pixels, dragged by its left edge. Remembered in the browser. */
   inspectorWidth: number
   setInspectorWidth: (width: number) => void
-  setStreamPaint: (mode: 'value' | 'split' | null, step?: number) => void
+  setStreamPaint: (mode: 'value' | 'erase' | 'split' | null, step?: number) => void
   /** Whether the beat grid's lines and the ruler's bar numbers show. Hiding keeps the grid and its snapping. Remembered in the browser. */
   gridShown: boolean
   setGridShown: (shown: boolean) => void

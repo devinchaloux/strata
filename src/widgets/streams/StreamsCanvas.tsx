@@ -16,10 +16,11 @@
  *
  * Streams' own: the first pass is a grid (docs/decisions.md, "Streams Start
  * as a Grid"). With guides, a click or drag in silence switches streams on,
- * cell by cell and down across rows; a drag over a section switches the cells
- * it crosses off; a click on a section selects it. Without guides, a drag
- * draws a section freely and a section's body drags its strand. The tools (a
- * prominence brush, Split where I click) each change the pointer while on.
+ * cell by cell and down across rows; a click on a section selects it, and a
+ * drag that starts on one selects every section it crosses, down across rows
+ * too (Shift adds them). Without guides, a drag draws a section freely and a
+ * section's body drags its strand. The tools (a prominence brush, the eraser,
+ * Split where I click) each change the pointer while on.
  */
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { useDocumentStore } from '@/store/documentStore'
@@ -60,18 +61,20 @@ type Drag =
   | { kind: 'end'; spanId: string; end: 'start' | 'end'; t: number }
   // The edge two touching sections share, moving for both, as a Segments boundary does.
   | { kind: 'edge'; leftId: string; rightId: string; t: number }
-  // A press on a section's body: a click selects it; a drag switches the cells it crosses off (the grid) or, with no guides, moves its strand.
+  // A press on a section's body: a click selects it; a drag selects the sections it crosses (the grid) or, with no guides, moves its strand.
   // `grab` is where in the section the pointer took hold, `t0` the time there; `start` is where the section would begin.
   | { kind: 'move'; spanId: string; layerId: string; grab: number; t0: number; start: number; from: number; x0: number; moved: boolean; mods: { shift: boolean; toggle: boolean } }
   // The grid: cells from where it began to where the pointer is, in every stream from the first row to the one under the pointer, switched on or off.
   | { kind: 'grid'; fromLayer: string; toLayer: string; from: number; t: number; how: 'on' | 'off' }
+  // Selecting: every section between where it began and the pointer, in the rows it covers, added to `keep`.
+  | { kind: 'select'; fromLayer: string; toLayer: string; from: number; t: number; keep: string[] }
   | { kind: 'ramp'; spanId: string; t: number }
   | { kind: 'draw'; layerId: string; from: number; t: number }
-  // Painting by section: cells from where it began to where the pointer is, filled, cleared, or set to a level.
-  | { kind: 'paint'; layerId: string; from: number; t: number; how: 'fill' | 'clear' | 'level' }
+  // Painting a level by section: cells from where it began to where the pointer is. From silence it fills the gaps too.
+  | { kind: 'paint'; layerId: string; from: number; t: number; fill: boolean }
 
 /** The pointer for each tool, so it always shows which one is on. */
-const TOOL_CURSOR = { value: 'crosshair', split: 'col-resize' } as const
+const TOOL_CURSOR = { value: 'crosshair', erase: 'cell', split: 'col-resize' } as const
 
 export function StreamsCanvas({ doc, rows, height, reading }: { doc: StrataDocument; rows: StreamsRow[]; height: number; reading: boolean }) {
   const zoom = useUIStore((s) => s.zoom)
@@ -99,13 +102,14 @@ export function StreamsCanvas({ doc, rows, height, reading }: { doc: StrataDocum
 
   const guideTimes = useMemo(() => guideLines(doc, guideIds), [doc, guideIds])
   const showGuides = guidesOn && !reading
-  const painting = active && paint !== null && guideTimes.length > 0
+  // The eraser works without guides too; the brush and Split need them.
+  const painting = active && paint !== null && (paint === 'erase' || guideTimes.length > 0)
   /**
    * The grid (docs/decisions.md, "Streams Start as a Grid"): with guides, a
    * stream's row is cut into cells at the guide lines, and the first pass is
    * whether each stream sounds in each cell. A click or drag in silence
-   * switches cells on, down across rows too; a drag over a section switches
-   * the cells it crosses off; a click on a section selects it for shaping.
+   * switches cells on, down across rows too; a click or drag on sections
+   * selects them for shaping. Taking sound away is the eraser's job.
    */
   const gridOn = active && guidesOn && guideTimes.length > 0 && paint === null
   // The empty cell under the pointer, lit so the rows read as a grid.
@@ -124,9 +128,8 @@ export function StreamsCanvas({ doc, rows, height, reading }: { doc: StrataDocum
   const paintResult = useCallback(
     (d: StrataDocument, p: Extract<Drag, { kind: 'paint' }>): StrataDocument => {
       const [a, b] = cellsBetween(guideTimes, p.from, p.t, d.duration)
-      if (p.how === 'fill') return fillStream(d, p.layerId, a, b, blockSteps(d).prominence)
-      if (p.how === 'clear') return clearStream(d, p.layerId, a, b)
-      return paintLevel(d, p.layerId, a, b, fromStep(paintStep, blockSteps(d).prominence))
+      const steps = blockSteps(d).prominence
+      return paintLevel(p.fill ? fillStream(d, p.layerId, a, b, steps) : d, p.layerId, a, b, fromStep(paintStep, steps))
     },
     [guideTimes, paintStep],
   )
@@ -146,15 +149,28 @@ export function StreamsCanvas({ doc, rows, height, reading }: { doc: StrataDocum
   /** The document as a grid drag would leave it: the cells crossed, on or off, in each stream it covers. */
   const gridResult = useCallback(
     (d: StrataDocument, g: Extract<Drag, { kind: 'grid' }>): StrataDocument => {
-      const [a, b] = cellsBetween(guideTimes, g.from, g.t, d.duration)
+      // With no guides, the eraser takes exactly what it crossed.
+      const [a, b] = showGuides && guideTimes.length ? cellsBetween(guideTimes, g.from, g.t, d.duration) : [Math.min(g.from, g.t), Math.max(g.from, g.t)]
       return layersBetween(g.fromLayer, g.toLayer).reduce((acc, id) => (g.how === 'on' ? fillStream(acc, id, a, b, blockSteps(acc).prominence) : clearStream(acc, id, a, b)), d)
     },
-    [guideTimes, layersBetween],
+    [guideTimes, layersBetween, showGuides],
+  )
+
+  /** The sections a selecting drag has crossed, the one it began on last, so the Inspector leads with it. */
+  const selectResult = useCallback(
+    (g: Extract<Drag, { kind: 'select' }>): string[] => {
+      const [a, b] = [Math.min(g.from, g.t), Math.max(g.from, g.t)]
+      const layers = layersBetween(g.fromLayer, g.toLayer)
+      const crossed = rows.flatMap((r) => (r.kind === 'stream' && layers.includes(r.layer.id) ? r.layer.data.spans.filter((s) => s.startTime < b && s.endTime > a) : []))
+      const first = crossed.filter((s) => s.startTime <= g.from && s.endTime >= g.from && findStreamSpan(doc, s.id)?.layer.id === g.fromLayer)
+      return [...new Set([...g.keep, ...crossed.map((s) => s.id)].filter((id) => !first.some((s) => s.id === id))), ...first.map((s) => s.id)]
+    },
+    [doc, rows, layersBetween],
   )
 
   // While dragging, draw the document as it would be after the drop.
   const shown = useMemo(() => {
-    if (!drag) return { doc, rows }
+    if (!drag || drag.kind === 'select') return { doc, rows }
     let d = doc
     if (drag.kind === 'end') d = moveStreamEnd(doc, drag.spanId, drag.end, drag.t)
     else if (drag.kind === 'edge') d = moveSharedEdge(doc, drag.leftId, drag.rightId, drag.t)
@@ -193,7 +209,7 @@ export function StreamsCanvas({ doc, rows, height, reading }: { doc: StrataDocum
     return out
   }, [active, shown, targetsFor])
 
-  const selected = useMemo(() => new Set(reading ? [] : selectedIds), [reading, selectedIds])
+  const selected = useMemo(() => new Set(reading ? [] : drag?.kind === 'select' ? selectResult(drag) : selectedIds), [reading, selectedIds, drag, selectResult])
   const timeAt = (clientX: number) => {
     const rect = ref.current?.getBoundingClientRect()
     return rect ? Math.max(0, Math.min(doc.duration, (clientX - rect.left + scrollOffset) / pps)) : 0
@@ -251,10 +267,12 @@ export function StreamsCanvas({ doc, rows, height, reading }: { doc: StrataDocum
     }
     ;(e.currentTarget as Element).setPointerCapture?.(e.pointerId)
     if (paint === 'value') {
-      const layer = rows.find((r) => r.kind === 'stream' && r.layer.id === layerId)
-      if (!layer || layer.kind !== 'stream' || !layer.layer.data.spans.length) return toast('Nothing sounds in this stream yet: switch it on first')
-      setDrag({ kind: 'paint', layerId, from: t, t, how: 'level' })
+      setHoverCell(null)
+      setDrag({ kind: 'paint', layerId, from: t, t, fill: !span })
+      return
     }
+    // The eraser: the cells crossed, or, with no guides, the time crossed.
+    setDrag({ kind: 'grid', fromLayer: layerId, toLayer: layerId, from: t, t, how: 'off' })
   }
 
   const onSectionPointerDown = (e: React.PointerEvent, layerId: string, span: StreamSpan, part: SectionPart) => {
@@ -317,7 +335,7 @@ export function StreamsCanvas({ doc, rows, height, reading }: { doc: StrataDocum
     }
     if (!drag) {
       // Over silence in the grid, light the cell a click would switch on.
-      if (!gridOn) return hoverCell && setHoverCell(null)
+      if (!gridOn && !(painting && paint === 'value')) return hoverCell && setHoverCell(null)
       const row = rowAt(e.clientY)
       const t = timeAt(e.clientX)
       const over = row?.layer.data.spans.some((sp) => sp.startTime <= t && sp.endTime > t)
@@ -327,11 +345,11 @@ export function StreamsCanvas({ doc, rows, height, reading }: { doc: StrataDocum
       return
     }
     if (drag.kind === 'paint') return setDrag({ ...drag, t: timeAt(e.clientX) })
-    if (drag.kind === 'grid') return setDrag({ ...drag, t: timeAt(e.clientX), toLayer: rowAt(e.clientY)?.layer.id ?? drag.toLayer })
+    if (drag.kind === 'grid' || drag.kind === 'select') return setDrag({ ...drag, t: timeAt(e.clientX), toLayer: rowAt(e.clientY)?.layer.id ?? drag.toLayer })
     if (drag.kind === 'move') {
       if (!drag.moved && Math.abs(e.clientX - drag.x0) < DRAG_PX && !(gridOn && rowAt(e.clientY)?.layer.id !== drag.layerId)) return
-      // In the grid, dragging over a section switches the cells it crosses off.
-      if (gridOn) return setDrag({ kind: 'grid', fromLayer: drag.layerId, toLayer: rowAt(e.clientY)?.layer.id ?? drag.layerId, from: drag.t0, t: timeAt(e.clientX), how: 'off' })
+      // In the grid, a drag from a section selects what it crosses; Shift, ⌘ or Ctrl adds to what is selected.
+      if (gridOn) return setDrag({ kind: 'select', fromLayer: drag.layerId, toLayer: rowAt(e.clientY)?.layer.id ?? drag.layerId, from: drag.t0, t: timeAt(e.clientX), keep: drag.mods.shift || drag.mods.toggle ? selectedIds : [] })
       // The strand keeps its length; whichever of its ends lands nearer a moment snaps to it.
       const strand = strandOf(doc, drag.spanId)
       const hit = findStreamSpan(doc, drag.spanId)
@@ -365,7 +383,13 @@ export function StreamsCanvas({ doc, rows, height, reading }: { doc: StrataDocum
     if (d.kind === 'edge') return applyStreams((doc0) => moveSharedEdge(doc0, d.leftId, d.rightId, d.t))
     if (d.kind === 'ramp') return applyStreams((doc0) => updateStreamSpan(doc0, d.spanId, (s) => withRamp(s, d.t)))
     if (d.kind === 'paint') return applyStreams((doc0) => paintResult(doc0, d))
-    if (d.kind === 'grid') return applyStreams((doc0) => gridResult(doc0, d))
+    if (d.kind === 'select') return useUIStore.getState().selectStreamSpans(selectResult(d), d.fromLayer)
+    if (d.kind === 'grid') {
+      // With no guides, a click with the eraser takes the whole section.
+      const clicked = d.how === 'off' && !(showGuides && guideTimes.length) && Math.abs(d.t - d.from) * pps < DRAG_PX
+      const hit = clicked ? rows.flatMap((r) => (r.kind === 'stream' && r.layer.id === d.fromLayer ? r.layer.data.spans : [])).find((s) => s.startTime <= d.from && s.endTime > d.from) : null
+      return applyStreams((doc0) => (clicked ? (hit ? removeSections(doc0, [hit.id]) : null) : gridResult(doc0, d)))
+    }
     if (d.kind === 'move') {
       const hit = findStreamSpan(doc, d.spanId)
       if (!d.moved) {
@@ -467,7 +491,7 @@ export function StreamsCanvas({ doc, rows, height, reading }: { doc: StrataDocum
               canvas="var(--canvas)"
             />
           </svg>
-          <Playhead height={height} opacity={0.5} />
+          <Playhead height={height} />
           {nearMenu && <NearMenu menu={nearMenu} onClose={() => setNearMenu(null)} />}
         </div>
       </ContextMenuTrigger>

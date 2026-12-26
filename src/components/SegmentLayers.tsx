@@ -1054,7 +1054,7 @@ export function SegmentLayers({ layers }: { layers: Layer[] }) {
       </svg>
 
       {/* Playback cursor — mirrors the ruler cursor so the two read as one line */}
-      <Playhead height={svgHeight} opacity={0.5} />
+      <Playhead height={svgHeight} />
 
       {/* Near misses: boundaries just off another layer's line (lib/nearMisses.ts); not while reading. */}
       {!reading && pps > 0 && <NearMissMarks layers={layers} pps={pps} scrollOffset={scrollOffset} />}

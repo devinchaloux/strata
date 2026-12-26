@@ -326,11 +326,11 @@ export function WorkArea() {
           />
         </div>
       </div>
-      {/* Zoom sits in the play bar, which PlayerDock draws; an embed or a phone
-          has no room for it there, so it keeps a row under the ruler, clear of
+      {/* Zoom sits in the play bar, which PlayerDock draws; an embed, a
+          phone or a narrow window has no room for it there, so it keeps a row under the ruler, clear of
           the labels (docs/decisions.md, "Fixes From a First Analysis"). */}
       {zoomSlot && createPortal(<ZoomControls {...zoomProps} />, zoomSlot)}
-      {(embed || phoneReading) && (
+      {!zoomSlot && (
         <div className="flex shrink-0 items-center justify-end pr-1" style={{ height: 22 }}>
           <ZoomControls {...zoomProps} />
         </div>

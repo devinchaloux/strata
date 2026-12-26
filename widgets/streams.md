@@ -237,7 +237,8 @@ guide lines, and silence is a grid to fill. A click on an empty cell
 switches the stream on there; a drag switches on every cell it crosses, and
 down across rows too, so one drag can put the kick, snare and hats in the
 whole of a drop. The empty cell under the pointer is lit. A drag that starts
-on a section switches the cells it crosses off, in every row it covers. A
+on a section selects every section it crosses, in every row it covers; the
+**Eraser** (§5.10) takes cells away. A
 new stretch continues the section it touches (its level, way of playing and
 role) and joins it, so on/off is all there is to decide. Nothing is
 selected, so the Inspector stays shut and the timeline still while you go.
@@ -279,7 +280,7 @@ section's end alone. A free end resizes its section. A press on an edge
 selects nothing, as on Segments. Without guides, **dragging a section's body
 moves its whole strand**, keeping every length, clear of the stream's other
 sections; whichever end of the strand lands near a moment snaps to it (with
-guides, that drag switches cells off, §5.1).
+guides, that drag selects, §5.1).
 
 The moments are every boundary of every Segments layer, and of every other
 stream. A strand end on a moment is **attached**: it moves with it, as
@@ -337,7 +338,8 @@ keeps its 0–1 value and shows at the nearest step.
 
 A click on a section selects it, and, paused, moves the playhead to its
 start; a double-click plays from there. **Shift-click** selects a run of
-sections in the same stream, or adds one in another stream; **⌘ / Ctrl-click**
+sections in the same stream, or adds one in another stream; with guides, **a
+drag** from one section selects all it crosses, down across rows; **⌘ / Ctrl-click**
 adds or takes one away. ← → step along the stream, ↑ ↓ to the stream above
 or below. A click on a stream's name selects the stream (and its section
 under the playhead); Shift-click on names selects several streams, and
@@ -414,12 +416,15 @@ a whole, rather than piece by piece, is open (§9).
 ### 5.10 Painting levels, and the strip
 
 The grid (§5.1) needs no tool. A **prominence step**, pressed in the tool row, sets the
-selected sections. With none selected, it is a brush: dragging
-across a stream paints its level over the sections there, cut at the cells.
+selected sections. With none selected, it is a brush. A drag from blank space
+makes everything it crosses sound at its level; a drag from a section paints
+its level over the sections there, cut at the cells, and leaves the gaps
+silent. The **Eraser** clears the cells a click or drag crosses, down across
+rows too; it cuts back sections across its edges and splits one across it.
+Without guides it clears the time crossed, and a click takes the section.
 Each click or drag is one undo step. While a tool is on, the pointer shows
-it, and a chip at the left of the tool row names it ("Painting Foreground ·
-Esc to stop"); an edge or the ramp handle still drags. A clear (dragging
-off) cuts back sections across its edges and splits one across it.
+it, and a chip in the bar names it ("Painting Foreground"); clicking the chip,
+or Esc, puts it down. An edge or the ramp handle still drags.
 
 **The strip.** A click on a section in the strip goes to its start; a
 double-click plays from there. **Alt-click** switches the selected streams on
@@ -431,7 +436,7 @@ key then paints that level there in each of them.
 **The tools, in the block's name bar, left to right:** + Stream (the instruments browser:
 families down the left, names on the right, search across all of them, Enter
 for the first, and **Add your own stream** at the foot, which asks for a name
-and what it is), the prominence steps, Split ▾ (with a section
+and what it is), the prominence steps (a menu when there are more than five), Eraser, Split ▾ (with a section
 selected), Ramp ▾, Select sections ▾ and Group (with two or more streams selected), the chip or a one-line
 hint, and the Guides chip. A new Streams block goes just under Segments.
 

@@ -1,7 +1,7 @@
 /**
  * The Streams block's main gestures (widgets/streams.md): the grid (with
- * guides, a click or drag in silence switches streams on, a drag over a
- * section switches it off), drawing freely and moving a strand without
+ * guides, a click or drag in silence switches streams on, a drag over
+ * sections selects them, the eraser takes them away), drawing freely and moving a strand without
  * guides, an overlapping section opening a new row, undo, selecting and the
  * Inspector, the strip, grouping, the right-click menu, and the warning
  * before removing the block.
@@ -264,7 +264,7 @@ test('right-click on a section offers Segments’ menu, and its prominence', asy
   await expect(page.getByRole('group', { name: 'Prominence', exact: true }).getByRole('button', { name: 'Background' })).toHaveAttribute('aria-pressed', 'true')
 })
 
-test('the grid: one drag down across rows switches several streams on; a drag over a section switches it off', async ({ page }) => {
+test('the grid: one drag down across rows switches several streams on; the eraser takes cells away', async ({ page }) => {
   await addStream(page, 'Snare')
   await addStream(page, 'Hi-hat')
   const top = await rowY(page, 'Hi-hat')
@@ -278,7 +278,8 @@ test('the grid: one drag down across rows switches several streams on; a drag ov
   for (const n of ['Kick', 'Snare', 'Hi-hat']) expect((await sections(page, n)).length).toBe(1)
   // Nothing was selected, so the Inspector stayed shut and the timeline still.
   await expect(page.getByText(/^Kick · /)).toBeHidden()
-  // A drag across the snare's section from its middle switches those cells off.
+  // The eraser, dragged across the snare's section from its middle, takes those cells away.
+  await page.getByRole('button', { name: 'Eraser' }).click()
   const [[l, r]] = await sections(page, 'Snare')
   await drag(page, (l + r) / 2, r - 2, await rowY(page, 'Snare'))
   const after = await sections(page, 'Snare')
@@ -365,4 +366,53 @@ test('a stream that isn’t in the list is added by name', async ({ page }) => {
   await page.getByLabel('Name', { exact: true }).fill('Foghorn choir')
   await page.getByRole('button', { name: 'Add', exact: true }).click()
   await expect(page.getByText('Foghorn choir', { exact: true })).toBeVisible()
+})
+
+test('a drag from a section selects what it crosses, in several streams, and takes nothing away', async ({ page }) => {
+  await addStream(page, 'Hi-hat')
+  const top = await rowY(page, 'Hi-hat')
+  const bottom = await rowY(page, 'Kick')
+  await page.mouse.move(500, top)
+  await page.mouse.down()
+  await page.mouse.move(700, bottom, { steps: 5 })
+  await page.mouse.up()
+  await page.mouse.move(520, top)
+  await page.mouse.down()
+  await page.mouse.move(680, bottom, { steps: 5 })
+  await page.mouse.up()
+  await expect(page.getByText('2 sections in 2 streams')).toBeVisible()
+  for (const n of ['Kick', 'Hi-hat']) expect((await sections(page, n)).length).toBe(1)
+})
+
+test('the brush starts a section in blank space, and its chip puts it down', async ({ page }) => {
+  const y = await rowY(page, 'Kick')
+  await page.getByRole('group', { name: 'Prominence tools' }).getByRole('button', { name: 'Foreground' }).click()
+  await drag(page, 500, 560, y)
+  expect((await sections(page, 'Kick')).length).toBe(1)
+  await page.locator('[data-in-hand]').click()
+  await expect(page.locator('[data-in-hand]')).toBeHidden()
+  await page.mouse.click(530, y)
+  await expect(page.getByRole('group', { name: 'Prominence', exact: true }).getByRole('button', { name: 'Foreground' })).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('in a small window the bar stays one line, with its tools in a menu', async ({ page }) => {
+  const dots = page.getByRole('button', { name: 'Streams settings' })
+  await dots.click()
+  await page.getByLabel('Mark prominence in').selectOption('custom')
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Expand inspector' }).click()
+  const bar = page.locator('.block-title').filter({ hasText: 'Streams' })
+  for (const width of [1440, 1100, 850, 700]) {
+    await page.setViewportSize({ width, height: 800 })
+    // Nothing spills out of the tools' share of the bar, and the bar doesn't grow.
+    await expect.poll(() => bar.evaluate((el) => el.children[el.children.length - 2].scrollWidth - el.children[el.children.length - 2].clientWidth)).toBeLessThanOrEqual(1)
+    expect((await bar.boundingBox())!.height).toBe(32)
+    // The play bar's last control is still on it, and zoom is somewhere on the page, once.
+    const gear = (await page.getByRole('button', { name: 'Playback settings' }).boundingBox())!
+    expect(gear.x + gear.width).toBeLessThan(width - 288)
+    await expect(page.getByLabel('Zoom level')).toHaveCount(1)
+  }
+  await page.getByRole('button', { name: 'Tools' }).click()
+  await page.getByRole('button', { name: 'Eraser' }).click()
+  await expect(page.locator('[data-in-hand]')).toBeVisible()
 })

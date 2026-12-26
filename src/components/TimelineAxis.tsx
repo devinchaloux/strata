@@ -171,7 +171,7 @@ export function TimelineAxis({
 
             {/* Playback cursor — its own component, so only it redraws per frame */}
             <div className="pointer-events-none absolute inset-x-0" style={{ top: strip }}>
-              <Playhead height={TICK_HEIGHT} head />
+              <Playhead height={RULER_HEIGHT} />
             </div>
           </>
         ) : (

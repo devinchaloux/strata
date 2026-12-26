@@ -1,5 +1,6 @@
 import { Toast } from '@/components/Toast'
 import { registerKeys } from '@/store/keyRouter'
+import { useWidth } from '@/hooks/useWidth'
 import { NamedMenu } from '@/components/NamedMenu'
 import { useCallback, useEffect, useRef, useState, useLayoutEffect } from 'react'
 import { useStore } from 'zustand'
@@ -64,19 +65,6 @@ const TRANSPORT_H = 48
 /** A menu trigger in the app bar: a name and a ▾. */
 /** Narrower than this, "Unsaved" shrinks to its dot. */
 const NARROW_BAR = 760
-
-/** An element's width, kept current as it resizes (0 until measured). */
-function useWidth(ref: React.RefObject<HTMLElement | null>): number {
-  const [width, setWidth] = useState(0)
-  useLayoutEffect(() => {
-    const el = ref.current
-    if (!el) return
-    const ro = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width))
-    ro.observe(el)
-    return () => ro.disconnect()
-  }, [ref])
-  return width
-}
 
 /** Icon-only toolbar button — square, for compact chrome actions (undo, redo, settings). */
 function IconToolbarButton({
