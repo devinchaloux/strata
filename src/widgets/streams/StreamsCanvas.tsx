@@ -521,6 +521,23 @@ function NearMenu({ menu, onClose }: { menu: { spanId: string; end: 'start' | 'e
   )
 }
 
+/** Ramp up, Ramp down and No ramp, for whatever is selected. */
+function RampItems() {
+  return (
+    <>
+      {([['up', 'Ramp up', 'R'], ['down', 'Ramp down', 'Shift+R']] as const).map(([way, name, keys]) => (
+        <ContextMenuItem key={way} onClick={() => ramp(way)}>
+          <span className="flex w-full items-center justify-between gap-4">
+            <span>{name}</span>
+            <kbd className="text-[11px] text-muted-foreground">{keys}</kbd>
+          </span>
+        </ContextMenuItem>
+      ))}
+      <ContextMenuItem onClick={() => ramp(null)}>No ramp</ContextMenuItem>
+    </>
+  )
+}
+
 /** The block's right-click menu: what the tools in the bar do to it, blank or not. */
 function BlockMenu({ steps, lines }: { steps: number; lines: number[] }) {
   return (
@@ -535,8 +552,7 @@ function BlockMenu({ steps, lines }: { steps: number; lines: number[] }) {
         </ContextMenuItem>
       ))}
       <ContextMenuSeparator />
-      <ContextMenuItem onClick={() => ramp((s) => s.startTime, 'Ramped the selection')}>Ramp across it</ContextMenuItem>
-      <ContextMenuItem onClick={() => ramp(() => null, 'No ramp')}>No ramp</ContextMenuItem>
+      <RampItems />
       <ContextMenuItem disabled={!lines.length} onClick={() => splitAt(lines)}>
         Split at every guide line
       </ContextMenuItem>
@@ -631,18 +647,13 @@ function SectionMenu({ doc, spanId, steps, lines, at }: { doc: StrataDocument; s
         </ContextMenuItem>
       ))}
       <ContextMenuSeparator />
+      <RampItems />
+      <ContextMenuSeparator />
       <ContextMenuItem onClick={() => useUIStore.getState().setStreamPickerRequest('playing')}>Playing…</ContextMenuItem>
       <ContextMenuItem onClick={() => useUIStore.getState().setStreamPickerRequest('role')}>Role…</ContextMenuItem>
       {!many && (
         <>
           <ContextMenuSeparator />
-          {rampStart(span) === null ? (
-            <ContextMenuItem onClick={() => applyStreams((d) => updateStreamSpan(d, span.id, (s) => withRamp(s, inside ? now : s.startTime)))}>
-              {inside ? 'Ramp from the playhead' : 'Ramp from the start'}
-            </ContextMenuItem>
-          ) : (
-            <ContextMenuItem onClick={() => applyStreams((d) => updateStreamSpan(d, span.id, (s) => withRamp(s, null)))}>No ramp</ContextMenuItem>
-          )}
           {!prev && (
             <ContextMenuItem onClick={() => applyStreams((d) => updateStreamSpan(d, span.id, (s) => ({ ...s, startApart: !s.startApart || undefined })))}>
               {span.startApart ? '✓ ' : ''}Starts short on purpose

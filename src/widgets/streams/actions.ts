@@ -8,9 +8,9 @@
 import { useDocumentStore } from '@/store/documentStore'
 import { useUIStore } from '@/store/uiStore'
 import { formatClock } from '@/lib/youtube'
-import { blockSteps, findStreamSpan, fromStep, orderedStreams, stepName, streamColor } from '@/lib/streams'
-import { clearBlock, isFlatRamp, mergeInStreams, rampBlock, rampSections, sectionsCrossed, sectionsInside, setBlockLevel, splitBlock, type StreamBlock } from '@/lib/streamBlock'
-import { rampStart, removeSections, setLevels } from '@/lib/streamSections'
+import { blockSteps, findStreamSpan, fromStep, orderedStreams, stepName, streamColor, toStep, touchingSpan } from '@/lib/streams'
+import { clearBlock, mergeInStreams, rampBlock, sectionsCrossed, sectionsInside, setBlockLevel, splitBlock, type StreamBlock } from '@/lib/streamBlock'
+import { fadesOut, rampDirection, rampRuns, rampTarget, removeSections, sectionLevel, setLevels, type RampDirection, type Stretch } from '@/lib/streamSections'
 import { splitStreamSpan } from '@/lib/streamPaint'
 import { groupStreams } from '@/lib/streamGroups'
 import type { StrataDocument, StreamSpan } from '@/types/strata'
@@ -19,7 +19,7 @@ const toast = (text: string, undo = true) => useUIStore.getState().showToast(tex
 const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
 /** Whether a time falls inside a section, clear of its ends. */
-export const holds = (x: StreamSpan, t: number) => t > x.startTime + 0.05 && t < x.endTime - 0.05
+export const holds = (x: Stretch, t: number) => t > x.startTime + 0.05 && t < x.endTime - 0.05
 
 /** The selected block, or null when the selection is sections (or nothing). */
 export function selectedBlock(): StreamBlock | null {
@@ -70,36 +70,55 @@ export function clearSelection() {
   }
 }
 
-/** The selection's sections given a ramp where `at` says (lib/streamBlock.ts rampBlock). `done` is the toast. */
-export function ramp(at: (s: StreamSpan) => number | null | undefined, done: string) {
+/** "Ramp up: Background to Foreground", or where to when it fades out. */
+function rampName(doc: StrataDocument, spans: StreamSpan[], way: RampDirection): string {
+  const steps = blockSteps(doc).prominence
+  const name = (p: number) => stepName('prominence', toStep(p, steps), steps)
+  const last = spans[spans.length - 1]
+  const from = name(sectionLevel(spans[0]))
+  return `Ramp ${way}: ${from} to ${fadesOut(last, touchingSpan(doc, last.id, 'end')) ? 'silence' : name(rampTarget(last) ?? 0)}`
+}
+
+/**
+ * The selection ramped up or down, or held (null). A block ramps from its
+ * start, and is cut at its edges first; sections ramp from the playhead when
+ * it is inside them. `from` starts the ramp somewhere else.
+ */
+export function ramp(way: RampDirection | null, from?: (run: Stretch) => number) {
   const store = useDocumentStore.getState()
   const before = store.document
   if (!before) return
+  const { streamSpanIds: ids, currentTime: t } = useUIStore.getState()
   const block = selectedBlock()
-  const ids = useUIStore.getState().streamSpanIds
   if (!targetSections(before, block, ids).length) return toast(block ? 'Nothing sounds there yet: press a number to fill it' : 'Select a section first', false)
-  store.applyStreams((d) => (block ? rampBlock(d, block, at) : rampSections(d, ids, at)))
+  const start = from ?? (block ? undefined : (run: Stretch) => (holds(run, t) ? t : run.startTime))
+  store.applyStreams((d) => (block ? rampBlock(d, block, way, start) : rampRuns(d, ids, way, start)))
   const after = useDocumentStore.getState().document!
   const now = block ? sectionsInside(after, block) : targetSections(after, null, ids)
-  const ramped = now.filter((s) => at(s) !== undefined && at(s) !== null)
-  // A ramp runs to what follows, so where that is just as prominent there is nothing to see yet.
-  toast(ramped.length && ramped.every(isFlatRamp) ? 'Ramp set, but flat for now: it ends at the prominence it starts from' : done)
+  const what = block ? named(block) : count(now.length, 'section')
+  const streams = new Set(now.map((s) => findStreamSpan(after, s.id)?.layer.id))
+  if (way === null) return toast(now.length > 1 ? `No ramp: ${what}` : 'No ramp')
+  toast(streams.size === 1 && isRun(now) ? rampName(after, [...now].sort((a, b) => a.startTime - b.startTime), way) : `Ramp ${way}: ${what}`)
 }
 
-/** R: a ramp across a block, or from the playhead (else the start) of the selected sections; again takes it away. */
-export function toggleRamp(t: number) {
-  const doc = useDocumentStore.getState().document
-  if (!doc) return
-  const block = selectedBlock()
-  const ids = useUIStore.getState().streamSpanIds
+/** Whether sections follow one another without a gap. */
+function isRun(spans: StreamSpan[]): boolean {
+  const s = [...spans].sort((a, b) => a.startTime - b.startTime)
+  return s.length > 0 && s.every((x, i) => i === 0 || Math.abs(s[i - 1].endTime - x.startTime) < 1e-3)
+}
+
+/** The way the whole selection ramps, or null when some of it holds or goes the other way. */
+export function rampingNow(doc: StrataDocument, block: StreamBlock | null, ids: string[]): RampDirection | null {
   const spans = targetSections(doc, block, ids)
-  // A block that ramps already, all of it, loses its ramps; else the section clicked last says which way the key goes.
-  const inside = block ? sectionsInside(doc, block).length === spans.length : true
-  const off = inside && spans.length > 0 && (block ? spans : spans.slice(-1)).every((s) => rampStart(s) !== null)
-  const what = block ? named(block) : ids.length > 1 ? count(ids.length, 'section') : ''
-  if (off) return ramp(() => null, what ? `No ramp: ${what}` : 'No ramp')
-  const from = (s: StreamSpan) => (!block && holds(s, t) ? t : s.startTime)
-  ramp(from, what ? `Ramp: ${what}` : spans.length ? `Ramp from ${formatClock(from(spans[0]))}` : 'Ramp')
+  if (!spans.length || (block && sectionsInside(doc, block).length !== spans.length)) return null
+  const way = rampDirection(spans[0])
+  return spans.every((s) => rampDirection(s) === way) ? way : null
+}
+
+/** R and Shift+R: a ramp up or down; the same key again takes it away. */
+export function toggleRamp(way: RampDirection) {
+  const doc = useDocumentStore.getState().document
+  if (doc) ramp(rampingNow(doc, selectedBlock(), useUIStore.getState().streamSpanIds) === way ? null : way)
 }
 
 /** The selection's sections cut at each of the times that falls inside them. */

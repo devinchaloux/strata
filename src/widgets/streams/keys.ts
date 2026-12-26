@@ -140,9 +140,9 @@ export function handleStreamsKey(e: KeyboardEvent, now: () => number): boolean {
     return true
   }
 
-  if ((key === 'r' || key === 'R') && !e.shiftKey && (block || hit)) {
+  if ((key === 'r' || key === 'R') && (block || hit)) {
     e.preventDefault()
-    toggleRamp(now())
+    toggleRamp(e.shiftKey ? 'down' : 'up')
     return true
   }
 

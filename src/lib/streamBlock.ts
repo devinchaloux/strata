@@ -8,7 +8,7 @@
  * Everything here is pure: a document in, a document out.
  */
 import { gridBars, clearStream, fillStream, splitStreamSpan, stripLayers } from '@/lib/streamPaint'
-import { mergeSections, paintLevel, rampStart, sectionLevel, updateSections, withRamp } from '@/lib/streamSections'
+import { mergeSections, paintLevel, rampRuns, type RampDirection, type Stretch } from '@/lib/streamSections'
 import { blockSteps, fromStep } from '@/lib/streams'
 import { segmentSpans } from '@/lib/layers'
 import { formatClock } from '@/lib/youtube'
@@ -51,26 +51,12 @@ export function clearBlock(doc: StrataDocument, block: StreamBlock): StrataDocum
   return block.layerIds.reduce((d, id) => clearStream(d, id, block.from, block.to), doc)
 }
 
-/**
- * The block's sections cut at its edges, then given a ramp where `at` says:
- * a time inside the section, null for none, undefined to leave it alone.
- */
-export function rampBlock(doc: StrataDocument, block: StreamBlock, at: (s: StreamSpan) => number | null | undefined): StrataDocument {
+/** The block's sections cut at its edges, then ramped up or down as one, or held (null), in each stream (lib/streamSections.ts rampRuns). */
+export function rampBlock(doc: StrataDocument, block: StreamBlock, way: RampDirection | null, from?: (run: Stretch) => number): StrataDocument {
+  // Taking a ramp away cuts nothing.
+  if (way === null) return rampRuns(doc, sectionsCrossed(doc, block).map((s) => s.id), null)
   const cut = splitBlock(doc, block, [block.from, block.to])
-  return rampSections(cut, sectionsInside(cut, block).map((s) => s.id), at)
-}
-
-/** Sections given a ramp where `at` says, as in `rampBlock`. */
-export function rampSections(doc: StrataDocument, ids: string[], at: (s: StreamSpan) => number | null | undefined): StrataDocument {
-  return updateSections(doc, ids, (s) => {
-    const t = at(s)
-    return t === undefined ? s : withRamp(s, t)
-  })
-}
-
-/** Whether a section has a ramp that goes nowhere yet: what follows it is at the same prominence. */
-export function isFlatRamp(s: StreamSpan): boolean {
-  return rampStart(s) !== null && Math.abs(s.keyframes[s.keyframes.length - 1].prominence - sectionLevel(s)) < 1e-6
+  return rampRuns(cut, sectionsInside(cut, block).map((s) => s.id), way, from)
 }
 
 /**

@@ -20,12 +20,12 @@ import { slugsInUse } from '@/lib/slug'
 import { formatClock } from '@/lib/youtube'
 import { blockSteps, findStreamSpan, fromStep, labelStreamSpan, moments, moveSharedEdge, moveStreamEnd, nearMoment, setStreamsBlock, stepName, stepsNamed, toStep, touchingSpan, updateStreamSpan } from '@/lib/streams'
 import { findStreamTerm, withOwnTerm, type StreamVocabKind } from '@/lib/streamVocab'
-import { rampStart, sectionLevel, setLevels, updateSections, withRamp } from '@/lib/streamSections'
+import { rampDirection, rampStart, rampTarget, sectionLevel, setLevels, updateSections, withRamp } from '@/lib/streamSections'
 import { guideLines, streamEnds } from '@/lib/streamPaint'
 import { widgetBlocks } from '@/lib/widgets'
 import { sectionsCrossed } from '@/lib/streamBlock'
 import { blockForSpan } from '@/widgets/written-analysis/commentary'
-import { blockName, setProminence } from './actions'
+import { blockName, ramp, setProminence } from './actions'
 import { StreamTermPicker, type PickedTerm } from './StreamTermPicker'
 import type { StrataDocument, StreamSpan } from '@/types/strata'
 
@@ -64,7 +64,7 @@ export function StreamSpanPanel({ spanIds }: { spanIds: string[] }) {
 
       <ProminenceField doc={doc} level={level} onPick={(i) => (inBlock ? setProminence(i) : applyStreams((d) => setLevels(d, spanIds, fromStep(i, steps))))} />
 
-      {one ? <RampField span={one.span} doc={doc} /> : <RampAllField spans={spans} />}
+      <RampField doc={doc} spans={spans} />
       {one && <TimesField span={one.span} />}
       {one && <EndsField doc={doc} span={one.span} />}
       {one && <NotesField span={one.span} />}
@@ -216,46 +216,70 @@ function LabelField({ spans }: { spans: StreamSpan[] }) {
 
 // ── Ramp ──
 
-/** A ramp from a point the analyst picks to the end, into what follows: the next section's level, or silence. */
-function RampField({ doc, span }: { doc: StrataDocument; span: StreamSpan }) {
+/**
+ * The ramp: none, up or down, for every selected section (touching ones ramp
+ * as one). For a single section, also the level it ends at and when it starts.
+ */
+function RampField({ doc, spans }: { doc: StrataDocument; spans: StreamSpan[] }) {
   const applyStreams = useDocumentStore((s) => s.applyStreams)
-  const r = rampStart(span)
-  const next = touchingSpan(doc, span.id, 'end')
+  const way = common(spans, rampDirection)
+  const one = spans.length === 1 ? spans[0] : null
+  const start = one && rampStart(one)
   return (
     <div className="flex flex-col gap-1">
-      <label className="flex items-center gap-1.5 text-[12px]" htmlFor={`ramp-${span.id}`}>
-        <input id={`ramp-${span.id}`} type="checkbox" checked={r !== null} onChange={(e) => applyStreams((d) => updateStreamSpan(d, span.id, (s) => withRamp(s, e.target.checked ? s.startTime : null)))} />
-        {next ? 'Ramp into the next section' : 'Fade out at the end'}
-      </label>
-      {r !== null && (
-        <div className="flex items-center gap-1.5 pl-5 text-[12px]">
-          <span className="text-muted-foreground">From</span>
-          <TimeInput value={r} title="Where the ramp starts" onCommit={(t) => applyStreams((d) => updateStreamSpan(d, span.id, (s) => withRamp(s, t)))} />
-          <span className="text-[11px] text-muted-foreground">or drag ◆ on the strand</span>
-        </div>
+      <span className="text-[12px] font-medium text-muted-foreground">Ramp{way === MIXED ? ` · ${MIXED}` : ''}</span>
+      <div className="flex gap-1" role="group" aria-label="Ramp">
+        {([[null, 'None', 'Hold one level'], ['up', 'Up', 'Grow louder (R)'], ['down', 'Down', 'Fade back (Shift+R)']] as const).map(([w, name, title]) => (
+          <button
+            key={name}
+            type="button"
+            aria-pressed={way === w}
+            title={title}
+            className={`flex-1 rounded border px-1.5 py-0.5 text-[11px] ${way === w ? 'border-foreground bg-accent font-medium' : 'border-border hover:bg-accent'}`}
+            onClick={() => ramp(w)}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
+      {one && start !== null && (
+        <>
+          <RampTargetField doc={doc} span={one} start={start} />
+          <div className="flex items-center gap-1.5 text-[12px]">
+            <span className="w-14 text-muted-foreground">Starts at</span>
+            <TimeInput value={start} title="When the ramp starts" onCommit={(t) => applyStreams((d) => updateStreamSpan(d, one.id, (s) => withRamp(s, t)))} />
+            <span className="text-[11px] text-muted-foreground">or drag ◆</span>
+          </div>
+        </>
       )}
     </div>
   )
 }
 
-/** Several sections: one box ramps them all from their starts, or holds them all. */
-function RampAllField({ spans }: { spans: StreamSpan[] }) {
+/** The level a ramp ends at: any but the one it starts from. */
+function RampTargetField({ doc, span, start }: { doc: StrataDocument; span: StreamSpan; start: number }) {
   const applyStreams = useDocumentStore((s) => s.applyStreams)
-  const ramped = spans.filter((s) => rampStart(s) !== null).length
-  const ids = spans.map((s) => s.id)
+  const steps = blockSteps(doc).prominence
+  const target = rampTarget(span) ?? 0
+  const next = touchingSpan(doc, span.id, 'end')
+  const at = toStep(target, steps)
+  const from = toStep(sectionLevel(span), steps)
+  // Before silence, the lowest level is a fade to nothing, which a section at that level can have too.
+  const name = (i: number) => (i === 0 && !next ? 'Silence' : stepName('prominence', i, steps))
+  const offered = Array.from({ length: steps }, (_, i) => i).filter((i) => i === at || i !== from || (i === 0 && !next))
   return (
-    <label className="flex items-center gap-1.5 text-[12px]">
-      <input
-        type="checkbox"
-        ref={(el) => {
-          if (el) el.indeterminate = ramped > 0 && ramped < spans.length
-        }}
-        checked={ramped === spans.length}
-        // A section that already ramps keeps the start it has.
-        onChange={(e) => applyStreams((d) => updateSections(d, ids, (s) => withRamp(s, e.target.checked ? (rampStart(s) ?? s.startTime) : null)))}
-      />
-      Ramp each into what follows it
-    </label>
+    <div className="flex items-center gap-1.5 text-[12px]">
+      <label className="w-14 text-muted-foreground" htmlFor="stream-ramp-end">
+        Ends at
+      </label>
+      <select id="stream-ramp-end" className={`${inputClass} flex-1`} value={at} onChange={(e) => applyStreams((d) => updateStreamSpan(d, span.id, (s) => withRamp(s, start, fromStep(Number(e.target.value), steps))))}>
+        {offered.reverse().map((i) => (
+          <option key={i} value={i}>
+            {name(i)}
+          </option>
+        ))}
+      </select>
+    </div>
   )
 }
 

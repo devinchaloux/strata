@@ -152,12 +152,15 @@ function trimmed(span: StreamSpan, a: number, b: number, id = span.id): StreamSp
   const first: StreamKeyframe = { time: start, ...valueAt(span, start) }
   const inside = normalizeKeyframes(span).filter((k) => k.time > start + EPS && k.time < end - EPS)
   const ramp = normalizeKeyframes(span).filter((k) => k.time <= start + EPS).pop()?.ramp
+  // Cut inside a ramp, each piece carries its part of it.
+  const running = inside.length ? inside[inside.length - 1].ramp : ramp
+  const tail: StreamKeyframe[] = running ? [{ time: end, ...valueAt(span, end) }] : []
   return {
     ...span,
     id,
     startTime: start,
     endTime: end,
-    keyframes: [{ ...first, ...(ramp && inside.length ? { ramp: true } : {}) }, ...inside],
+    keyframes: [{ ...first, ...(ramp ? { ramp: true } : {}) }, ...inside, ...tail],
     ...(start > span.startTime + EPS ? { startApart: false } : {}),
     ...(end < span.endTime - EPS ? { endApart: false } : {}),
   }

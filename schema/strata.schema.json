@@ -548,7 +548,7 @@
             "additionalProperties": false,
             "properties": {
               "time": { "type": "number", "minimum": 0 },
-              "prominence": { "type": "number", "minimum": 0, "maximum": 1, "description": "How much it commands attention: 0 silent, 1 foreground. Drawn as thickness." },
+              "prominence": { "type": "number", "minimum": 0, "maximum": 1, "description": "How much it commands attention: 0 silent, 1 foreground. Drawn as height." },
               "depth": { "type": "number", "minimum": 0, "maximum": 1, "description": "Heard distance: 1 dry and close (front), 0 wet and far (back). Drawn as colour strength." },
               "ramp": { "type": "boolean", "description": "Ramp evenly to the next keyframe. Absent = hold, then step." }
             }

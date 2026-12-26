@@ -5,8 +5,8 @@
 import { describe, it, expect } from 'vitest'
 import { addStream, blockSteps, fromStep, streamLayers } from '@/lib/streams'
 import { fillStream } from '@/lib/streamPaint'
-import { rampStart, sectionLevel, setLevels } from '@/lib/streamSections'
-import { clearBlock, isFlatRamp, mergeInStreams, rampBlock, sectionsCrossed, sectionsInside, setBlockLevel, sharesStream, splitBlock, stretchLabel, type StreamBlock } from '@/lib/streamBlock'
+import { rampDirection, rampStart, sectionLevel, setLevels } from '@/lib/streamSections'
+import { clearBlock, mergeInStreams, rampBlock, sectionsCrossed, sectionsInside, setBlockLevel, sharesStream, splitBlock, stretchLabel, type StreamBlock } from '@/lib/streamBlock'
 import { makeDoc, makeLayer, makeSpan } from './fixtures'
 import type { StrataDocument } from '@/types/strata'
 
@@ -69,34 +69,29 @@ describe('a ramp over a block', () => {
     const both = [kick, hat]
     const d0 = setBlockLevel(setBlockLevel(doc, block(both, 0, 16), 0), block(both, 16, 24), 2)
     // The quiet section starts before the block, so it is cut at the block's edge.
-    const d = rampBlock(d0, block(both, 8, 16), (s) => s.startTime)
+    const d = rampBlock(d0, block(both, 8, 16), 'up')
     for (const id of both) {
       expect(read(d, id)).toEqual([[0, 8, 0], [8, 16, 0], [16, 24, 2]])
       const mid = streamLayers(d).find((l) => l.id === id)!.data.spans[1]
       expect(rampStart(mid)).toBe(8)
-      expect(isFlatRamp(mid)).toBe(false)
       expect(mid.keyframes[mid.keyframes.length - 1].prominence).toBeCloseTo(fromStep(2, 3))
     }
   })
 
-  it('is flat while what follows is as prominent, and rises once the block is quieter', () => {
+  it('goes up or down as asked, even where what follows is as prominent', () => {
     const { doc, kick } = base()
     const b = block([kick], 8, 16)
-    const flat = rampBlock(setBlockLevel(doc, block([kick], 0, 32), 1), b, (s) => s.startTime)
-    expect(isFlatRamp(sectionsInside(flat, b)[0])).toBe(true)
-    const quieter = setBlockLevel(flat, b, 0)
-    const s = sectionsInside(quieter, b)[0]
-    expect(rampStart(s)).toBe(8)
-    expect(isFlatRamp(s)).toBe(false)
+    const held = setBlockLevel(doc, block([kick], 0, 32), 1)
+    expect(rampDirection(sectionsInside(rampBlock(held, b, 'up'), b)[0])).toBe('up')
+    expect(rampDirection(sectionsInside(rampBlock(held, b, 'down'), b)[0])).toBe('down')
   })
 
-  it('leaves alone the sections `at` passes over, and takes a ramp away with null', () => {
+  it('goes away with null, cutting nothing', () => {
     const { doc, kick } = base()
     const b = block([kick], 8, 16)
-    const d = setBlockLevel(doc, b, 1)
-    const ramped = rampBlock(d, b, (s) => s.startTime)
-    expect(rampStart(sectionsInside(rampBlock(ramped, b, () => undefined), b)[0])).toBe(8)
-    expect(rampStart(sectionsInside(rampBlock(ramped, b, () => null), b)[0])).toBeNull()
+    const ramped = rampBlock(setBlockLevel(doc, b, 1), b, 'up')
+    expect(rampStart(sectionsInside(rampBlock(ramped, b, null), b)[0])).toBeNull()
+    expect(read(rampBlock(ramped, block([kick], 10, 12), null), kick)).toHaveLength(1)
   })
 })
 

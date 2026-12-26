@@ -305,7 +305,7 @@ describe('attached ends follow their moment', () => {
 
   it('moves an end on a moved boundary, and stretches its keyframes', () => {
     const { doc, riser } = withPad()
-    const keyed = { ...doc, layers: doc.layers.map((l) => (l.type === 'streams' ? { ...l, data: { ...l.data, spans: l.data.spans.map((s) => (s.id === riser ? withRamp(s, 15) : s)) } } : l)) }
+    const keyed = { ...doc, layers: doc.layers.map((l) => (l.type === 'streams' ? { ...l, data: { ...l.data, spans: l.data.spans.map((s) => (s.id === riser ? withRamp(s, 15, 1) : s)) } } : l)) }
     const moved = { ...keyed, layers: keyed.layers.map((l) => (l.type === 'segmentation' ? { ...l, data: { spans: l.data.spans.map((s) => (s.id === 'p1' ? { ...s, endTime: 22 } : s.id === 'p2' ? { ...s, startTime: 22 } : s)) } } : l)) }
     const after = followMoments(keyed, moved)
     const s = span(after, riser)

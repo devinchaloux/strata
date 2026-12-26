@@ -1,7 +1,8 @@
 /**
  * The look of a block's tool row (docs/decisions.md, "Where Controls Live" and
- * "Round Buttons, and What Sticks"): softly rounded buttons on a faint grey,
- * with no outlines. A menu is the button with a ▾.
+ * "Plain Words in the Bar"): plain words on the bar, with no fill or outline.
+ * The grey behind one shows under the pointer, while its menu is open, and on
+ * the one the selection is at. A menu is the word with a ▾.
  *
  * A greyed tool still answers the pointer, so its tooltip can say what it
  * waits for.
@@ -14,8 +15,8 @@ export const BLOCK_BAR = 'block-title flex h-8 items-center gap-1.5 border-b bor
 export const TOOL_NOTE = 'min-w-0 flex-1 basis-0 truncate pl-1 text-[11px]'
 
 export const TOOL =
-  'flex h-6 shrink-0 items-center gap-1.5 whitespace-nowrap rounded bg-(--guide-faint) px-2 text-[12px] text-foreground transition-colors ' +
-  'hover:bg-border data-[state=open]:bg-border disabled:cursor-default disabled:opacity-40 disabled:hover:bg-(--guide-faint) ' +
+  'flex h-6 shrink-0 items-center gap-1.5 whitespace-nowrap rounded px-2 text-[12px] text-foreground transition-colors ' +
+  'hover:bg-accent data-[state=open]:bg-accent disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent ' +
   'focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring'
 
 export const MENU_TRIGGER = TOOL

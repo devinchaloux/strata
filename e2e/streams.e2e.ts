@@ -101,9 +101,9 @@ test('a click in silence switches the stream on for that section, landing on the
   await page.mouse.click(500, y)
   const range = await inspectedRange(page, 'Kick')
   expect(range).toMatch(/^\d+:\d\d–\d+:\d\d$/)
-  // One section has no guide line inside it, so Split ▾ can't cut it at the guides.
-  await page.getByRole('button', { name: /^Split/ }).click()
-  await expect(page.getByRole('menuitem', { name: /At every guide line \(0\)/ })).toBeVisible()
+  // One section has no guide line inside it, so Edit ▾ can't split it at the guides.
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  await expect(page.getByRole('menuitem', { name: /Split at the guide lines \(0\)/ })).toBeVisible()
 })
 
 /** The left and right edges of the stream span in a row, from its body's hit area. */
@@ -165,8 +165,8 @@ test('a right-click splits a section at the guide line nearest the pointer', asy
 test('the edge two touching pieces share drags for both, as a Segments boundary does', async ({ page }) => {
   await fill(page, 420, 700, await rowY(page, 'Kick'))
   await page.mouse.click(560, await rowY(page, 'Kick'))
-  await page.getByRole('button', { name: /^Split/ }).click()
-  await page.getByRole('menuitem', { name: /At every guide line/ }).click()
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  await page.getByRole('menuitem', { name: /Split at the guide lines/ }).click()
   await page.waitForTimeout(300)
   const y = await rowY(page, 'Kick')
   const bodies = () =>
@@ -235,8 +235,8 @@ test('Split at every guide line, then ⌘J merges the pieces back', async ({ pag
   const [[l, r]] = await sections(page, 'Kick')
   await page.mouse.click((l + r) / 2, await rowY(page, 'Kick'))
   const n0 = (await sections(page, 'Kick')).length
-  await page.getByRole('button', { name: /^Split/ }).click()
-  const at = page.getByRole('menuitem', { name: /At every guide line/ })
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  const at = page.getByRole('menuitem', { name: /Split at the guide lines/ })
   await at.click()
   const n1 = (await sections(page, 'Kick')).length
   expect(n1).toBeGreaterThan(n0)
@@ -257,7 +257,7 @@ test('Shift-click stream names and ⌘G puts them in a group', async ({ page }) 
   await addStream(page, 'Snare')
   await page.locator('[data-stream-row]').filter({ hasText: 'Kick' }).getByRole('button').first().click()
   await page.locator('[data-stream-row]').filter({ hasText: 'Snare' }).getByRole('button').first().click({ modifiers: ['Shift'] })
-  await expect(page.getByRole('button', { name: 'Group', exact: true })).toBeEnabled()
+  await expect(page.getByRole('button', { name: 'Edit', exact: true })).toBeEnabled()
   await page.keyboard.press('Control+g')
   // Both are drums, so the group takes the family's name.
   await expect(page.locator('[data-group-row]')).toContainText('Drums')
@@ -277,6 +277,9 @@ test('right-click on a section offers Segments’ menu, and its prominence', asy
   await expect(page.getByRole('group', { name: 'Prominence', exact: true }).getByRole('button', { name: 'Background' })).toHaveAttribute('aria-pressed', 'true')
 })
 
+/** One of the Inspector's three Ramp buttons. */
+const rampIs = (page: Page, name: string) => page.getByRole('group', { name: 'Ramp', exact: true }).getByRole('button', { name, exact: true })
+
 test('a drag selects a block across streams, on the guide lines, and the keys act on all of it', async ({ page }) => {
   for (const n of ['Snare', 'Hi-hat']) await addStream(page, n)
   const all = ['Kick', 'Snare', 'Hi-hat']
@@ -293,7 +296,9 @@ test('a drag selects a block across streams, on the guide lines, and the keys ac
   for (const n of all) expect((await sections(page, n)).length).toBe(1)
   await expect(page.getByText('3 sections in 3 streams')).toBeVisible()
   await page.keyboard.press('r')
-  await expect(page.getByLabel('Ramp each into what follows it')).toBeChecked()
+  await expect(rampIs(page, 'Up')).toHaveAttribute('aria-pressed', 'true')
+  await page.keyboard.press('Shift+R')
+  await expect(rampIs(page, 'Down')).toHaveAttribute('aria-pressed', 'true')
   await page.keyboard.press('Delete')
   await expect(page.locator('svg rect[data-section-body]')).toHaveCount(0)
   await expect(page.locator('[data-in-hand]')).toContainText('in 3 streams')
@@ -314,7 +319,8 @@ test('a block over part of a section changes only that part', async ({ page }) =
   expect((await sections(page, 'Kick')).length).toBe(1)
   await page.getByRole('group', { name: 'Prominence tools' }).getByRole('button', { name: 'Foreground' }).click()
   expect((await sections(page, 'Kick')).length).toBe(3)
-  await page.getByRole('button', { name: 'Clear', exact: true }).click()
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  await page.getByRole('menuitem', { name: /^Clear/ }).click()
   const left = await sections(page, 'Kick')
   expect(left.length).toBe(2)
   expect(left[1][0] - left[0][1]).toBeGreaterThan(5)
@@ -350,8 +356,8 @@ test('selecting moves none of the tools: they wait, greyed, in their places', as
   await page.setViewportSize({ width: 1440, height: 800 })
   // The Inspector stays open, so only the tools themselves could move anything.
   await page.getByRole('button', { name: 'Expand inspector' }).click()
-  const names = ['Clear', 'Split', 'Ramp', 'Merge', 'Group']
-  const tool = (n: string) => page.getByRole('button', { name: n, exact: true })
+  const names = ['Background', 'Middle', 'Foreground', 'Ramp', 'Edit']
+  const tool = (n: string) => page.getByRole('button', { name: n, exact: true }).first()
   const spots = () => Promise.all(names.map(async (n) => (await tool(n).boundingBox())!.x))
   for (const n of names) await expect(tool(n)).toBeDisabled()
   const before = await spots()
@@ -427,8 +433,34 @@ test('two streams ramp together from the tool row', async ({ page }) => {
   await page.mouse.click(700, await rowY(page, 'Hi-hat'))
   await dragAcross(page, 690, await rowY(page, 'Hi-hat'), 700, await rowY(page, 'Kick'))
   await page.getByRole('button', { name: 'Ramp', exact: true }).click()
-  await page.getByRole('menuitem', { name: 'Across the whole selection' }).click()
-  await expect(page.getByLabel('Ramp each into what follows it')).toBeChecked()
+  await page.getByRole('menuitem', { name: /^Up/ }).click()
+  await expect(rampIs(page, 'Up')).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('a ramp goes the way chosen, turns round, and ends at the level set', async ({ page }) => {
+  // The first click switches the stream on there; the second selects it.
+  await page.mouse.click(700, await rowY(page, 'Kick'))
+  await page.mouse.click(700, await rowY(page, 'Kick'))
+  // The height of the strand's line at each end, read off the drawing.
+  const heights = async () => {
+    const points = (await page.locator('[data-section] polyline').first().getAttribute('points'))!.split(' ').map((p) => Number(p.split(',')[1]))
+    return { from: points[0], to: points[points.length - 1] }
+  }
+  await page.getByRole('button', { name: 'Ramp', exact: true }).click()
+  await page.getByRole('menuitem', { name: /^Up/ }).click()
+  const up = await heights()
+  // Higher on the screen is a smaller y.
+  expect(up.to).toBeLessThan(up.from)
+  await rampIs(page, 'Down').click()
+  const down = await heights()
+  expect(down.to).toBeGreaterThan(down.from)
+  await page.getByLabel('Ends at').selectOption({ label: 'Silence' })
+  expect((await heights()).to).toBeGreaterThan(down.to)
+  // A fade out slopes all the way to the floor, with no step at its end.
+  const ends = (await page.locator('[data-section] polyline').first().getAttribute('points'))!.split(' ').slice(1)
+  expect(new Set(ends).size).toBe(1)
+  await rampIs(page, 'None').click()
+  await expect(page.getByLabel('Ends at')).toBeHidden()
 })
 
 test('a stream that isn’t in the list is added by name', async ({ page }) => {
@@ -457,6 +489,6 @@ test('in a small window the bar stays one line, with its tools in a menu', async
     await expect(page.getByLabel('Zoom level')).toHaveCount(1)
   }
   await page.getByRole('button', { name: 'Tools' }).click()
-  await expect(page.getByRole('button', { name: 'Clear', exact: true })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Ramp', exact: true })).toBeDisabled()
   await expect(page.getByRole('button', { name: 'Stream', exact: true })).toBeVisible()
 })

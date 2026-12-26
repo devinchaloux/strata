@@ -26,7 +26,8 @@ export interface BlockTools {
   view?: (short: boolean) => ReactNode
 }
 
-const Rule = () => <span aria-hidden className="mx-1 h-4 w-px shrink-0 bg-(--ruler)" />
+/** The hairline between two groups of tools. */
+export const Rule = () => <span aria-hidden className="mx-1 h-4 w-px shrink-0 bg-(--ruler)" />
 
 export function BlockBar({
   name,

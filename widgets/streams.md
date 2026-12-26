@@ -81,7 +81,7 @@ interface StreamSpan {
 
 interface StreamKeyframe {
   time: number               // seconds, within the section
-  /** How much it stands out: 0 (the lowest step) to 1 (foreground). Drawn as thickness. */
+  /** How much it stands out: 0 (the lowest step) to 1 (foreground). Drawn as height. */
   prominence: number
   /** How far forward it sits in the mix: 0 (far back) to 1 (front). Set aside for now (§4). */
   depth: number
@@ -92,10 +92,9 @@ interface StreamKeyframe {
 
 **A section's keyframes** take one of two shapes. A held section has one,
 its level, at its start. A ramped one adds a keyframe where the ramp starts
-(`ramp: true`, at the level) and one at its end with the level it ramps to:
-the next touching section's level, or 0 at the end of a strand (a fade). The
-app keeps the end value true after every edit, so a ramp always runs into
-what follows. A file from before sections, with changes of prominence inside
+(`ramp: true`, at the level) and one at its end with the level it ramps up or
+down to, which the analyst chooses (§5.4). One that ends at 0 with silence
+after it is a fade out. A file from before sections, with changes of prominence inside
 one span, is cut into sections when it opens: a section at each change, the
 first keeping the span's id, so its label, link and commentary stay with it
 (lib/streamSections.ts `sectionize`). What it sounds like doesn't change.
@@ -186,16 +185,18 @@ the timeline (widgets/streams/figure.tsx).
 
 - **A strand.** Touching sections join into one strand, with a hairline
   where one ends and the next begins. A gap is silence.
-- **Thickness is prominence**, from 3.5 px at the lowest step to 20 px in the
-  foreground: a section is sound, so even the lowest step is plainly there.
+- **Height is prominence.** A strand stands on its row's floor, a pale shape
+  under a strong line, and the line runs from 5 px up at the lowest step to
+  20 px in the foreground: a section is sound, so even the lowest step is
+  plainly there. Silence is the bare floor.
 - **Names above.** Each section's label, way of playing and role are written
   small above it ("Pizzicato · Countermelody"), cut to fit; a stream that
   names any section gets a slightly taller row for them.
 - **Patterns.** A way of playing can carry a fill pattern (set in the
   Inspector, §5.5), and every section played that way shows it, so a switch
   from pizzicato to arco can be seen.
-- **A ramp tapers** from where it starts to the section's end, into what
-  follows; at the end of a strand, to silence.
+- **A ramp climbs or falls:** its line rises or drops from where it starts to
+  the section's end. A fade out comes right down to the floor.
 - **Colour strength is depth:** heard distance, dry and close against wet
   and far. **Set aside since 2026-11-29:** streams draw at full strength and
   no control offers depth, until analyses show what it should stand for
@@ -215,8 +216,8 @@ the timeline (widgets/streams/figure.tsx).
   one can be clicked (§5.10). With no guide layer, the coarsest named layer
   that isn't the bar layer.
 - **While editing only:** the selected sections outlined, with their edges
-  and ramp handle (◆) showing; a dot on each strand end attached to a
-  moment; the near-miss mark (§5.3); and the selected block (§5.10).
+  and ramp handle (◆, on the line) showing, and a dot on each of their ends
+  attached to a moment; the near-miss mark (§5.3); and the selected block (§5.10).
 
 The reading view, embeds and exports show the streams without the editing
 marks, names and patterns included. Export adds Streams as a part of the
@@ -320,15 +321,28 @@ step over part of a section cuts it there; neighbours that end up the same in
 everything (level, way of playing, role, no words on the later one) join
 into one, so a stretch at one level is one section.
 
-**A ramp** starts where the analyst chooses inside a section and runs to its
-end, into the next section's level, or to silence at the end of a strand. R
-starts one at the playhead (or at the section's start) and takes it away, in
-every selected section; on a block, it ramps each section across the block.
-**Ramp ▾** in the bar starts it at the section's start, at the playhead, or
-at the last guide line inside the section. Where what follows is just as
-prominent the ramp is flat, and a message says so; the
-Inspector has it as a checkbox with a typed start; the ◆ on a selected
-section's strand drags it, snapping to the guides.
+**A ramp** starts where the analyst chooses inside a section and runs **up**
+or **down** to the section's end. R ramps the selection up and Shift+R down;
+the same key again takes the ramp away. **Ramp ▾** in the bar and the
+right-click menu do the same. The levels it runs between, to begin with
+(`rampEnds`):
+
+- *Up* goes to what follows when that is louder, else to the foreground.
+- *Down* goes to what follows when that is quieter, else to the lowest step,
+  or to silence at the end of a strand.
+- When what follows is just as prominent, or the section is already as loud
+  or quiet as it goes, the ramp arrives at that level from the far side.
+
+Turning a ramp round swaps its two levels. The Inspector sets the level it
+**Ends at** and the time it **Starts at**; the ◆ on a selected section drags the
+start, snapping to the guides, and Ramp ▾ starts it at the playhead or the
+last guide line. Touching sections selected together, and a block, are one
+ramp from start to end in each stream.
+
+The end level stays when what follows is cut or moved. If the ramp led
+exactly into the next section and that section changes level, the ramp
+follows it, unless that would turn it round. Setting a section to the level
+its ramp was going to, or past it, takes the ramp away.
 
 **How finely:** the block's ⋯ sets it, as **Mark prominence in** 3 steps, 5,
 or Other, a number from 2 to 11 (7 until one is typed). Changing it moves no value: each section
@@ -347,8 +361,8 @@ or for a stretch picked in the strip.
 The Inspector (widgets/streams/StreamSpanPanel.tsx), as Segments' is:
 **Playing** and **Role**, from the same browser as + Stream (with the
 **Pattern for every … section** under a way of playing), **Label**,
-**Prominence** as named steps, the **ramp** (with several selected, one checkbox ramps
-each from its start), **Start** and
+**Prominence** as named steps, the **Ramp** (None, Up or Down; for one section, also
+where it ends and starts), **Start** and
 **End** as typed times (a shared edge moves for both), **Ends** (only for an
 end the amber mark flags, or one left short), **Notes** behind "Add a note",
 and **Commentary**. With several sections selected, each field sets them all
@@ -368,7 +382,7 @@ Widget You're Editing"). While Streams is the one:
 | 1 2 3 (to 9) | The selection's prominence; in a block, blank time starts to sound at it |
 | ← / → | Previous / next section in the stream; Shift adds it to the selection |
 | ↑ / ↓ | The stream above / below, at the same time |
-| R | A ramp across the block, or from the playhead in every selected section; again, none |
+| R / Shift+R | A ramp up / down: across the block, or in the selected sections, from the playhead when it is inside; again, none |
 | S | Splits the selected sections at the playhead |
 | Delete | Clears the block, or removes the selected sections |
 | ⌘J | Merges the selected sections within each stream (they must touch) |
@@ -377,7 +391,7 @@ Widget You're Editing"). While Streams is the one:
 
 ### 5.7 Groups
 
-Drag across streams or Shift-click their names, then **Group** in the bar (or ⌘G): the
+Drag across streams or Shift-click their names, then **Edit ▾ › Group the streams** (or ⌘G): the
 streams go into a new group, in their order, named after their family when
 they share one ("Synths"), else "Group 1". **Group by family**, in the block's
 ⋯, puts every stream with a family into a group named after it; streams
@@ -395,15 +409,14 @@ onto another to reorder groups.
 
 ### 5.8 The right-click menu
 
-On a block: **Prominence**, **Ramp across it**, **No ramp**, **Split at every
+On a block: **Prominence**, **Ramp up**, **Ramp down**, **No ramp**, **Split at every
 guide line** and **Clear**.
 
 On a section, as on a Segments span: **Split at the playhead**, **Split at the
 guide line here** (the one nearest the pointer), **Merge with
-the previous / next**, the **Prominence** steps (with their keys), **Playing…**
-and **Role…** (opening the Inspector's picker), **Ramp from the playhead** or
-**No ramp**, **Starts / Ends short on purpose** (at a strand end), and
-**Delete**. With several selected: **Merge**, Prominence, Playing, Role and
+the previous / next**, the **Prominence** steps (with their keys), **Ramp up**, **Ramp down** and
+**No ramp**, **Playing…** and **Role…** (opening the Inspector's picker), **Starts / Ends short on purpose** (at a strand end), and
+**Delete**. With several selected: **Merge**, Prominence, Ramp, Playing, Role and
 Delete, for all of them. A merge keeps the first section's id and words, and
 moves the one piece of commentary onto it; it is refused when the sections
 don't touch one after another in one stream, or when more than one has
@@ -444,8 +457,8 @@ View"): **+ Stream** (the instruments browser: families down the left, names
 on the right, search across all of them, Enter for the first, and **Add your
 own stream** at the foot, which asks for a name and what it is); then what
 changes the selection, always there and greyed while there is none:
-prominence (a menu when there are more than five steps), **Clear**, **Split
-▾**, **Ramp ▾**, **Merge** and **Group**; then the chip or a one-line hint;
+prominence (a menu when there are more than five steps), **Ramp ▾**, and
+**Edit ▾**, which holds Split, Merge, Group and Clear; then the chip or a one-line hint;
 and **Guides** at the right end. A new Streams block goes just under Segments.
 
 ## 6. Queries this makes possible
@@ -486,6 +499,7 @@ Settled 2026-11-29: depth is heard distance (wet and dry); prominence takes
 the same 3, 5 or custom steps as depth; the guides come from a layer the
 analyst picks, starting near phrase length. Settled 2026-11-30: a stream is
 made of sections; a section has a way of playing and a role, in two fields;
-the three lists of names; a ramp starts where the analyst picks. Settled
+the three lists of names; a ramp starts where the analyst picks (and, since 2026-12-26, goes up or
+down as they choose). Settled
 2026-12-02: what prominence means (§5.4), and names for 5 steps (docs/decisions.md,
 "Four Default Calls").
