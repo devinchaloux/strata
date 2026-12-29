@@ -470,4 +470,13 @@ test('in a small window the bar stays one line and the quick picker stays inside
     expect(gear.x + gear.width).toBeLessThan(width - 288)
     await expect(page.getByLabel('Zoom level')).toHaveCount(1)
   }
+  // Still so when the video won't play, which adds a warning to the bar. Set
+  // here, since whether YouTube answers depends on where the tests run.
+  await page.evaluate(async (path) => {
+    const { useUIStore } = await import(path)
+    useUIStore.setState({ playerStatus: 'error', playerError: 'The video could not be played.' })
+  }, '/src/store/uiStore.ts')
+  await expect(page.getByText('Playback error')).toBeAttached()
+  const gear = page.getByRole('button', { name: 'Playback settings' })
+  await expect.poll(async () => { const b = (await gear.boundingBox())!; return b.x + b.width }).toBeLessThan(700 - 288)
 })
