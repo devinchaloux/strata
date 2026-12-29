@@ -317,7 +317,7 @@ export function openJoins(spans: Span[]): Map<string, { start: boolean; end: boo
 // overflowing. Above-shape labels live in negative space and are left intact.
 // ---------------------------------------------------------------------------
 
-// Average glyph advance as a fraction of font size for Inter at small sizes.
+// Average glyph advance as a fraction of font size for the app's typefaces at small sizes.
 // Deliberately a touch generous so estimates never under-shoot real width.
 const AVG_CHAR_ADVANCE = 0.58
 const ELLIPSIS = '…'
@@ -633,7 +633,7 @@ export function contrast(a: string, b: string): number {
   return (hi + 0.05) / (lo + 0.05)
 }
 
-/** The darkest ink the diagram uses (slate 900): never plain black (spec §6). */
+/** The darkest ink the diagram uses (a blue-black): never plain black (spec §6). */
 const DEEP_INK = '#0f172a'
 
 /**
@@ -645,7 +645,7 @@ const DEEP_INK = '#0f172a'
 export function textOnFill(fill: string, ink: string): string {
   // The editor passes its ink as a CSS variable (var(--ink-primary)); it is
   // measured as the ink it stands for.
-  const measured = parseHex(ink) ? ink : '#334155'
+  const measured = parseHex(ink) ? ink : '#28282b'
   if (contrast(fill, measured) >= 4.5) return ink
   return contrast(fill, DEEP_INK) >= contrast(fill, '#ffffff') ? DEEP_INK : '#ffffff'
 }

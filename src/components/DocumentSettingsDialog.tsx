@@ -21,6 +21,7 @@
 import { useRef, useState } from 'react'
 import { ChevronRight, Info } from 'lucide-react'
 import { useDocumentStore } from '@/store/documentStore'
+import { FACES, INKS } from '@/lib/appearance'
 import { useUIStore } from '@/store/uiStore'
 import { formatClock } from '@/lib/youtube'
 import { parseTimecode } from '@/lib/timecode'
@@ -56,6 +57,8 @@ function Segmented<T extends string>({
         return (
           <button
             key={o.value}
+            type="button"
+            aria-pressed={active}
             onClick={() => onChange(o.value)}
             className="flex-1 rounded px-1.5 py-0.5 text-xs transition-colors"
             style={{
@@ -170,6 +173,10 @@ export function DocumentSettingsDialog({
   const updateMeta = useDocumentStore((s) => s.updateMeta)
   const colorblindSafe = useUIStore((s) => s.colorblindSafe)
   const setColorblindSafe = useUIStore((s) => s.setColorblindSafe)
+  const ink = useUIStore((s) => s.ink)
+  const setInk = useUIStore((s) => s.setInk)
+  const face = useUIStore((s) => s.face)
+  const setFace = useUIStore((s) => s.setFace)
   const titleRef = useRef<HTMLInputElement>(null)
 
   // Local text-input mirrors for fields that need free typing before commit
@@ -368,6 +375,22 @@ export function DocumentSettingsDialog({
               </span>
               <Switch checked={colorblindSafe} onCheckedChange={setColorblindSafe} aria-label="Color-blind safe colors" />
             </label>
+          )}
+
+          {/* The app's own look, also the viewer's (lib/appearance.ts). */}
+          {!isNew && (
+            <div className="mb-3 flex flex-col gap-2 rounded border border-border px-2 py-1.5">
+              <span className="flex flex-col">
+                <span className="text-xs text-foreground">How Strata looks</span>
+                <span className="text-[11px] text-muted-foreground">Only in this browser. Your files and exports stay as they are.</span>
+              </span>
+              <div role="group" aria-label="App color">
+                <Segmented options={[...INKS]} value={ink} onChange={setInk} />
+              </div>
+              <div role="group" aria-label="App font">
+                <Segmented options={[...FACES]} value={face} onChange={setFace} />
+              </div>
+            </div>
           )}
 
           <button

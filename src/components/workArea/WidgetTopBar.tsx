@@ -40,8 +40,8 @@ export function WidgetTopBar({
   // own one-row bar.
   return (
     <div className="flex flex-col">
-    <div className="flex items-center gap-1 pl-2 pr-2" style={{ height: TOP_BAR_HEIGHT }}>
-      <span className="mr-1 text-[12px] font-medium" style={{ color: 'var(--ink-primary)' }}>
+    <div className="block-title flex items-center gap-1 pl-2 pr-2" style={{ height: TOP_BAR_HEIGHT }}>
+      <span className="ink-heading mr-1">
         Segments
       </span>
       {editing && <EditingTag />}

@@ -33,14 +33,14 @@ export const EDITOR_THEME: FigureTheme = {
 
 /** For export: literal colours, since a standalone SVG has no app stylesheet. */
 export const PRINT_THEME: FigureTheme = {
-  ink: '#334155',
+  ink: '#28282b',
   inkSecondary: '#475569',
-  inkFaint: '#94a3b8',
+  inkFaint: '#949499',
   canvas: '#ffffff',
-  marker: '#334155',
+  marker: '#28282b',
   markerFlagged: '#dc2626',
-  ring: '#334155',
-  caption: '#64748b',
-  captionSelected: '#334155',
+  ring: '#28282b',
+  caption: '#626267',
+  captionSelected: '#28282b',
 }
 

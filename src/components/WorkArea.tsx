@@ -19,6 +19,7 @@
  * zoom controls, each block's own controls, and the widget strip.
  */
 
+import { useEffect, useState } from 'react'
 import { ChevronsLeft, ChevronsRight, EyeOff } from 'lucide-react'
 import { TempoBlock } from '@/widgets/tempo/TempoBlock'
 import { StreamsBlock, StreamsSettings } from '@/widgets/streams/StreamsBlock'
@@ -55,7 +56,28 @@ const PHONE_STACK_MAX = '35dvh'
 // WorkArea
 // ---------------------------------------------------------------------------
 
+/**
+ * The names' column is measured in the app's typeface (lib/layerHeader.ts), so
+ * draw again once a newly chosen one has loaded.
+ */
+function useRedrawOnFont() {
+  const face = useUIStore((s) => s.face)
+  const [, redraw] = useState(0)
+  useEffect(() => {
+    let live = true
+    // Absent in jsdom.
+    void document.fonts
+      ?.load(`500 12px ${getComputedStyle(document.body).fontFamily}`)
+      .then(() => live && redraw((n) => n + 1))
+      .catch(() => {}) // Offline: the fallback face was measured already.
+    return () => {
+      live = false
+    }
+  }, [face])
+}
+
 export function WorkArea() {
+  useRedrawOnFont()
   const doc = useDocumentStore((s) => s.document)
   const collapsed = useUIStore((s) => s.headersCollapsed)
   const toggleCollapsed = useUIStore((s) => s.toggleHeadersCollapsed)

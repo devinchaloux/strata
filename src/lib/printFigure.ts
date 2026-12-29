@@ -5,9 +5,9 @@
  * analyst asks for it, follows the figure.
  */
 
-// The same Inter the app loads (index.html). The exported SVG names Inter
-// first in its font stack, so the PDF matches the editor when this loads.
-const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500&display=swap'
+// The app's default typeface (index.html), whichever the reader has picked.
+// The exported SVG names it first in its font stack, so the PDF matches the editor when this loads.
+const FONT_CSS = 'https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500&display=swap'
 
 // How long to wait for the font before printing anyway, with the fallback face.
 const FONT_WAIT_MS = 2000

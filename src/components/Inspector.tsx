@@ -83,7 +83,7 @@ export function Inspector({ collapsed, onToggle }: { collapsed: boolean; onToggl
         >
           <PanelRightClose size={16} />
         </button>
-        <span className="text-xs font-medium text-foreground">{title}</span>
+        <span className="ink-heading">{title}</span>
         <span className="flex-1" />
         {hasSelection && (
           <button

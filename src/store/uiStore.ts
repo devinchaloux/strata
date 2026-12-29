@@ -1,6 +1,7 @@
 import { LATEST } from '@/lib/releases'
 import type { SaveBackTarget } from '@/lib/saveBack'
 import { clampDelayMs } from '@/lib/listeningDelay'
+import { readFace, readInk, type Face, type Ink } from '@/lib/appearance'
 import { create } from 'zustand'
 import type { YTPlayerState } from '@/lib/youtube'
 import type { BlockType, Span } from '@/types/strata'
@@ -133,6 +134,10 @@ export interface UIState {
   // (lib/palette.ts safeFill). A viewer's preference, remembered in this
   // browser, never in the file.
   colorblindSafe: boolean
+  // The app's own ink and typeface (lib/appearance.ts): the reader's, remembered
+  // in this browser, never in the file.
+  ink: Ink
+  face: Face
   // Listening delay (lib/listeningDelay.ts): how far behind the player these
   // headphones play, in ms, and whether it is taken off. The listener's, not
   // the analysis's: remembered in this browser, never in the file
@@ -306,6 +311,8 @@ export interface UIState {
   setClickOn: (on: boolean) => void
   setClickVolume: (volume: number) => void
   setColorblindSafe: (on: boolean) => void
+  setInk: (ink: Ink) => void
+  setFace: (face: Face) => void
   setListeningDelayMs: (ms: number) => void
   setListeningDelayOn: (on: boolean) => void
   setKeepPitch: (on: boolean) => void
@@ -418,6 +425,8 @@ const GRID_SHOWN_KEY = 'strata:gridShown'
 const STREAM_GUIDES_KEY = 'strata:streamGuides'
 const CLICK_VOLUME_KEY = 'strata:clickVolume'
 const COLORBLIND_KEY = 'strata:colorblindSafe'
+const INK_KEY = 'strata:ink'
+const FACE_KEY = 'strata:face'
 const LYRICS_KEY = 'strata:showLyrics'
 const PACKS_KEY = 'strata:packs'
 const QUICK_KEY = 'strata:quickEntry'
@@ -529,6 +538,8 @@ const useUIStore = create<UIState>()((set, get) => ({
   clickOn: false,
   clickVolume: readClickVolume(),
   colorblindSafe: readPreference(COLORBLIND_KEY) === 'on',
+  ink: readInk(readPreference(INK_KEY)),
+  face: readFace(readPreference(FACE_KEY)),
   listeningDelayMs: clampDelayMs(Number(readPreference(DELAY_MS_KEY) ?? 0)),
   listeningDelayOn: readPreference(DELAY_ON_KEY) === 'on',
   keepPitch: readPreference(KEEP_PITCH_KEY) !== 'off',
@@ -741,6 +752,14 @@ const useUIStore = create<UIState>()((set, get) => ({
   setColorblindSafe: (on) => {
     writePreference(COLORBLIND_KEY, on ? 'on' : 'off')
     set({ colorblindSafe: on })
+  },
+  setInk: (ink) => {
+    writePreference(INK_KEY, ink)
+    set({ ink })
+  },
+  setFace: (face) => {
+    writePreference(FACE_KEY, face)
+    set({ face })
   },
   setListeningDelayMs: (ms) => {
     const v = clampDelayMs(ms)

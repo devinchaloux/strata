@@ -16,7 +16,7 @@ import type { FigurePart } from '../segmentation/exportSvg'
 import type { StrataDocument, TempoLayer } from '@/types/strata'
 
 const ROW_GAP = 3
-const LABEL_COLOR = '#64748b'
+const LABEL_COLOR = '#626267'
 
 /** The tempo layers an export can draw: the chosen ones (by default the visible ones), top row first. */
 export function exportTempoLayers(doc: StrataDocument, layerIds?: string[]): TempoLayer[] {
@@ -27,7 +27,7 @@ export function exportTempoLayers(doc: StrataDocument, layerIds?: string[]): Tem
 
 /** A scale label on a white tab, as the editor shows it over the drawing. */
 function label(text: string, x: number, top: number): string {
-  // Inter at 10px is about 5.6px a character; the tab only has to cover the guide line.
+  // IBM Plex Sans at 10px is under 5.6px a character; the tab only has to cover the guide line.
   const w = text.length * 5.6 + 4
   return (
     `<rect x="${x}" y="${top}" width="${w}" height="12" fill="#ffffff"/>` +

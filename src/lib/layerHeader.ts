@@ -31,13 +31,13 @@ export function layerHeaderWidth(labels: string[], measure: (text: string) => nu
 
 let canvas: HTMLCanvasElement | null = null
 /**
- * A name's width at the column's type: 12px (text-xs) Inter, at the active
+ * A name's width at the column's type: 12px (text-xs) in the app's typeface, at the active
  * row's weight of 500, so the active name never needs more than was measured.
  */
 export function measureLabel(text: string): number {
   canvas ??= document.createElement('canvas')
   const ctx = canvas.getContext('2d')
   if (!ctx) return text.length * 7
-  ctx.font = "500 12px Inter, ui-sans-serif, system-ui, -apple-system, sans-serif"
+  ctx.font = `500 12px ${getComputedStyle(document.body).fontFamily}`
   return ctx.measureText(text).width
 }

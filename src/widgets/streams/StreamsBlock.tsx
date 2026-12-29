@@ -84,8 +84,8 @@ export function StreamsBlock({ headerWidth, reading, controls }: { headerWidth: 
       style={{ marginBottom: 4 }}
       onPointerDownCapture={() => !reading && setActiveWidget('streams')}
     >
-      <div className="flex items-center gap-1.5 border-b pl-2 pr-2" style={{ height: TOP_BAR_HEIGHT, borderColor: 'var(--hairline)' }}>
-        <span className="text-[12px] font-medium" style={{ color: 'var(--ink-primary)' }}>
+      <div className="block-title flex items-center gap-1.5 border-b pl-2 pr-2" style={{ height: TOP_BAR_HEIGHT, borderBottomColor: 'var(--hairline)' }}>
+        <span className="ink-heading">
           Streams
         </span>
         {!reading && <PreviewTag />}

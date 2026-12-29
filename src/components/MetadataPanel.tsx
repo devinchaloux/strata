@@ -391,8 +391,8 @@ function InspectorBlock({
     if (reveal?.section === id) ref.current?.scrollIntoView({ block: 'start' })
   }, [reveal, id])
   return (
-    // A white group on the panel's tinted ground ("Where Controls Live").
-    <section ref={ref} className="mx-2 mb-2 rounded-lg bg-card" style={{ boxShadow: '0 0 0 1px var(--hairline)' }}>
+    // Ruled off above, as a journal sets a table (docs/decisions.md, "One Ink and IBM Plex").
+    <section ref={ref} className="mx-3 mb-2 border-t-2 border-t-(--head) bg-card">
       <button
         type="button"
         aria-expanded={open}
@@ -404,14 +404,14 @@ function InspectorBlock({
           requestAnimationFrame(() => ref.current?.parentElement?.scrollTo({ top: 0 }))
         }}
         title="Click to open or close. Double-click to open this one alone."
-        className={`sticky top-0 z-10 flex w-full select-none items-center gap-2 bg-card px-3 py-2 text-left text-[13px] font-semibold text-foreground transition-colors hover:bg-accent ${open ? 'rounded-t-lg' : 'rounded-lg'}`}
+        className="ink-heading sticky top-0 z-10 flex w-full select-none items-center gap-2 bg-card py-2 text-left transition-colors hover:bg-accent"
       >
-        <ChevronRight aria-hidden size={14} className={`shrink-0 text-muted-foreground transition-transform ${open ? 'rotate-90' : ''}`} />
+        <ChevronRight aria-hidden size={14} className={`shrink-0 transition-transform ${open ? 'rotate-90' : ''}`} />
         {title}
         {!open && summary && <span className="ml-auto min-w-0 truncate text-xs font-normal text-muted-foreground">{summary}</span>}
       </button>
       {open && (
-        <div id={bodyId} className="px-3 pb-2 pt-1">
+        <div id={bodyId} className="pb-2 pt-1">
           {children}
         </div>
       )}
@@ -650,7 +650,7 @@ function SingleSpanPanel({ layer, span }: { layer: Layer; span: Span }) {
           opened or closed on its own (InspectorBlock). Only the actions stay
           fixed, so a short screen scrolls the whole panel rather than a sliver. */}
       <div className="min-h-0 flex-1 overflow-y-auto">
-      <div className="m-2 flex flex-col gap-1.5 rounded-lg bg-card p-3" style={{ boxShadow: '0 0 0 1px var(--hairline)' }}>
+      <div className="flex flex-col gap-1.5 bg-card px-3 pb-4 pt-3">
         {/* Where this span is, and stepping to its neighbours. */}
         <div className="flex items-center justify-between text-xs text-muted-foreground">
           <span>
@@ -1086,7 +1086,7 @@ function MultiSpanPanel({ entries }: { entries: SpanEntry[] }) {
 
   return (
     <div className="flex flex-col">
-      <div className="m-2 rounded-lg bg-card p-3" style={{ boxShadow: '0 0 0 1px var(--hairline)' }}>
+      <div className="bg-card p-3">
         {/* Merge — primary multi-select action */}
         <button
           onClick={() => performMerge()}

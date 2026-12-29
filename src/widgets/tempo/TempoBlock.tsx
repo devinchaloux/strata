@@ -51,8 +51,8 @@ export function TempoBlock({
   if (!doc || !layers.length) return null
   return (
     <div data-keeps-selection data-touch-pan data-diagram-top className="relative shrink-0 overflow-hidden rounded-md bg-(--canvas)" style={{ marginBottom: 4 }}>
-      <div className="flex items-center gap-1 border-b pl-2 pr-2" style={{ height: TOP_BAR_HEIGHT, borderColor: 'var(--hairline)' }}>
-        <span className="text-[12px] font-medium" style={{ color: 'var(--ink-primary)' }}>
+      <div className="block-title flex items-center gap-1 border-b pl-2 pr-2" style={{ height: TOP_BAR_HEIGHT, borderBottomColor: 'var(--hairline)' }}>
+        <span className="ink-heading">
           Tempo
         </span>
         {editing && !reading && <EditingTag />}
