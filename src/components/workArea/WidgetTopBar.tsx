@@ -92,7 +92,7 @@ export function WidgetTopBar({
       }
       controls={blockControls}
     />
-    {showTools && <NormalizeMode />}
+    <NormalizeMode block="segmentation" />
     </div>
   )
 }

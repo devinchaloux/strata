@@ -12,8 +12,8 @@
  * marked. Hovering a bar shows its tempo; clicking it
  * selects that bar. The block's top bar carries the controls WorkArea
  * hands it (move, hide, remove) and, while editing,
- * View ▾ and Scale ▾ (./TempoMenus.tsx); each row's ⋯ holds its settings, its
- * name and the layer it reads.
+ * Normalize, View ▾ and Scale ▾ (./TempoMenus.tsx); each row's ⋯ holds its
+ * settings, its name and the layer it reads.
  */
 import { useMemo, useState, type ReactNode } from 'react'
 import { MoreHorizontal } from 'lucide-react'
@@ -26,7 +26,8 @@ import { EDITOR_TEMPO_THEME, bandTops, tempoRowHeight, viewHasLines } from './th
 import { segmentSpans } from '@/lib/layers'
 import { Playhead } from '@/components/Playhead'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { TempoScaleMenu, TempoViewMenu } from './TempoMenus'
+import { NormalizeButton, TempoScaleMenu, TempoViewMenu } from './TempoMenus'
+import { NormalizeMode } from '@/components/NormalizePanel'
 import { EditingTag } from '@/components/EditingTag'
 import { BlockBar } from '@/components/workArea/BlockBar'
 import type { StrataDocument, TempoLayer } from '@/types/strata'
@@ -58,6 +59,7 @@ export function TempoBlock({
         tools={
           editing && !reading
             ? {
+                change: () => <NormalizeButton doc={doc} />,
                 view: () => (
                   <>
                     <TempoViewMenu layers={layers} />
@@ -70,6 +72,7 @@ export function TempoBlock({
         toolsKey={String(editing)}
         controls={controls}
       />
+      {!reading && <NormalizeMode block="tempo" />}
       {layers.map((layer) => (
         <TempoRow key={layer.id} doc={doc} layer={layer} headerWidth={headerWidth} reading={reading} />
       ))}

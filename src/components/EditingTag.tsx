@@ -7,7 +7,7 @@ export function EditingTag() {
     <span
       className="rounded px-1.5 text-[10px] font-semibold uppercase tracking-wide"
       style={{ background: 'var(--ink-primary)', color: 'var(--canvas)', lineHeight: '16px' }}
-      title="This widget's keys work while you edit it. Click another block to edit that one."
+      title="This block's keys come first while you edit it. Click another block's name to edit that one."
     >
       Editing
     </span>

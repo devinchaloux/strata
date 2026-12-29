@@ -14,6 +14,10 @@
  * - S splits the selection at the playhead; Delete clears it; ⌘J merges its
  *   sections; ⌘G groups the selected streams.
  *
+ * A key that isn't here goes on to Segments (docs/decisions.md, "Tools Reach
+ * Across Widgets"). B, R, S, the arrows and Delete are always Streams'; 0 to 9
+ * and ⌘J go to whichever block has the selection.
+ *
  * What each does to the selection is in ./actions.ts, which the pictures and
  * menus share. A tapped end lands on a column's line or another stream's end
  * within reach. The player passes its own clock, so a tap lands where it was
@@ -39,15 +43,16 @@ const NUDGE = 0.01
 const NUDGE_FAR = 0.1
 
 /**
- * Handle a key for Streams. Returns true when it was Streams' key and was
- * handled, so the caller stops there.
+ * Handle a key for Streams. Returns true when the key is Streams' own, or
+ * belongs to the field or menu that has the keyboard, so it goes no further;
+ * false lets it go on to Segments (store/keyRouter.ts).
  */
 export function handleStreamsKey(e: KeyboardEvent, now: () => number): boolean {
   const ui = useUIStore.getState()
   if (ui.activeWidget !== 'streams' || ui.readingView) return false
-  if (isInputFocused()) return false
+  if (isInputFocused()) return true
   const el = e.target as HTMLElement | null
-  if (el?.closest('[role="menu"], [role="dialog"], [role="alertdialog"], [role="listbox"]')) return false
+  if (el?.closest('[role="menu"], [role="dialog"], [role="alertdialog"], [role="listbox"]')) return true
   const store = useDocumentStore.getState()
   const doc = store.document
   if (!doc) return false
@@ -108,10 +113,15 @@ export function handleStreamsKey(e: KeyboardEvent, now: () => number): boolean {
   const hit = ui.streamSpanId ? findStreamSpan(doc, ui.streamSpanId) : null
   const ids = ui.streamSpanIds
   const block = selectedBlock()
+  // Sections are selected in Segments and nothing is in Streams, so the keys both use on a selection are Segments'.
+  const segmentsHasIt = ui.selectedSpanIds.length > 0 && !ids.length && !ui.streamRange
 
   // ⌘ / Ctrl keys first: merge and group, as on Segments.
   if ((e.metaKey || e.ctrlKey) && !e.altKey) {
-    if (key === 'j' || key === 'J') mergeSelection()
+    if (key === 'j' || key === 'J') {
+      if (segmentsHasIt) return false
+      mergeSelection()
+    }
     else if (key === 'g' || key === 'G') groupSelection()
     else return false
     e.preventDefault()
@@ -143,6 +153,8 @@ export function handleStreamsKey(e: KeyboardEvent, now: () => number): boolean {
     else if (hit) goInside(hit.span.startTime, hit.span.endTime)
     return true
   }
+
+  if (/^[0-9]$/.test(key) && segmentsHasIt) return false
 
   if (key === '0' && !e.shiftKey) {
     e.preventDefault()
@@ -204,6 +216,9 @@ export function handleStreamsKey(e: KeyboardEvent, now: () => number): boolean {
     else ui.selectStream(layer.id, null)
     return true
   }
+
+  // Delete never reaches across: say so, rather than seem broken beside a selected Segments section.
+  if (key === 'Delete' && segmentsHasIt) ui.showToast('Delete works in Streams now. Double-click the section to edit Segments', { undo: false })
 
   // These belong to Streams while it is being edited, even with nothing
   // selected, so they never reach Segments behind it.

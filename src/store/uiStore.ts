@@ -265,7 +265,9 @@ export interface UIState {
   snapOnFirstGrid: () => void
   /**
    * The widget being edited (docs/decisions.md, "The Widget You're Editing"):
-   * its block shows it, and its keys work. A click in a block makes it the one.
+   * its block shows it, and its keys come first. A click in a block makes it the
+   * one, except a click on a Segments section while Streams is ("Tools Reach
+   * Across Widgets").
    */
   activeWidget: BlockType
   setActiveWidget: (type: BlockType) => void
@@ -394,7 +396,13 @@ export interface UIState {
   requestNormalizeCornerMove: (i: number, to: number) => void
   /** Normalize's mode (docs/decisions.md, "Where Controls Live"): the bars it is open on, or null when closed. */
   normalizing: string[] | null
-  setNormalizing: (spanIds: string[] | null) => void
+  /**
+   * The block Normalize was opened from, whose tool row it sits under until it
+   * is left, whichever block is clicked meanwhile (its corners drag on the
+   * diagram, in Segments).
+   */
+  normalizingIn: 'segmentation' | 'tempo'
+  setNormalizing: (spanIds: string[] | null, from?: 'segmentation' | 'tempo') => void
   /**
    * A short message at the foot of the screen after an action from a menu
    * changes the document, with Undo (docs/decisions.md, "Menus Are Names").
@@ -505,10 +513,21 @@ function readCopyFields(): CopyField[] {
 }
 
 const NO_PICKER_REQUEST = { typePickerPending: false, fillPickerPending: false, copyPickerPending: false }
-// Selecting in Segments makes it the widget being edited, and lets go of Streams' span.
 /** A new selection in Streams: the quick picker comes back, and the last edge is let go of. */
 const FRESH_SELECTION = { streamEdge: null as StreamEdge | null, streamPicker: true }
-const SEGMENTS_ACTIVE = { activeWidget: 'segmentation' as BlockType, streamSpanId: null, streamSpanIds: [] as string[], streamLayerIds: [] as string[], streamRange: null, streamEdge: null as StreamEdge | null, streamPendingStart: null }
+/**
+ * What selecting in Segments does to the widget being edited (docs/decisions.md,
+ * "Tools Reach Across Widgets"). While Streams is being edited it stays so: only
+ * its selected boxes and edge are let go, and the stream in hand, and a section
+ * B has started, carry on. Otherwise Segments becomes the one.
+ */
+const segmentsSelected = (s: { activeWidget: BlockType }) => ({
+  streamSpanId: null,
+  streamSpanIds: [] as string[],
+  streamRange: null,
+  streamEdge: null as StreamEdge | null,
+  ...(s.activeWidget === 'streams' ? {} : { activeWidget: 'segmentation' as BlockType, streamLayerIds: [] as string[], streamPendingStart: null }),
+})
 
 const useUIStore = create<UIState>()((set, get) => ({
   currentTime: 0,
@@ -607,13 +626,13 @@ const useUIStore = create<UIState>()((set, get) => ({
   // A new selection drops any picker request not yet taken up (typePickerPending,
   // fillPickerPending), so one can't open a picker on a later span.
   selectSpan: (id) =>
-    set({
+    set((s) => ({
       selectedSpanIds: id ? [id] : [],
       selectionAnchorId: id,
       selectedPointMarkerId: null,
       ...NO_PICKER_REQUEST,
-      ...(id ? SEGMENTS_ACTIVE : {}),
-    }),
+      ...(id ? segmentsSelected(s) : {}),
+    })),
   toggleSpan: (id) =>
     set((s) => ({
       selectedSpanIds: s.selectedSpanIds.includes(id)
@@ -622,16 +641,16 @@ const useUIStore = create<UIState>()((set, get) => ({
       selectionAnchorId: id,
       selectedPointMarkerId: null,
       ...NO_PICKER_REQUEST,
-      ...SEGMENTS_ACTIVE,
+      ...segmentsSelected(s),
     })),
   setSelection: (ids, anchorId) =>
-    set({
+    set((s) => ({
       selectedSpanIds: ids,
       selectionAnchorId: anchorId !== undefined ? anchorId : ids[ids.length - 1] ?? null,
       selectedPointMarkerId: null,
       ...NO_PICKER_REQUEST,
-      ...(ids.length ? SEGMENTS_ACTIVE : {}),
-    }),
+      ...(ids.length ? segmentsSelected(s) : {}),
+    })),
   clearSelection: () =>
     set({ selectedSpanIds: [], selectionAnchorId: null, selectedPointMarkerId: null, streamSpanId: null, streamSpanIds: [], streamLayerIds: [], streamRange: null, streamEdge: null, ...NO_PICKER_REQUEST }),
   hoverSpan: (id) => set({ hoveredSpanId: id }),
@@ -680,7 +699,8 @@ const useUIStore = create<UIState>()((set, get) => ({
   tempoOffer: null,
   setTempoOffer: (tempoOffer) => set({ tempoOffer }),
   normalizing: null,
-  setNormalizing: (normalizing) => set(normalizing ? { normalizing } : { normalizing: null, normalizePreview: null }),
+  normalizingIn: 'segmentation',
+  setNormalizing: (normalizing, normalizingIn = 'segmentation') => set(normalizing ? { normalizing, normalizingIn } : { normalizing: null, normalizePreview: null }),
   followHoldUntil: 0,
   holdFollow: (ms) => set({ followHoldUntil: Date.now() + ms }),
   playRequest: null,

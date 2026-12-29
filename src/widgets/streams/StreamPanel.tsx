@@ -208,6 +208,8 @@ function TermField({ doc, kind, spans }: { doc: StrataDocument; kind: Exclude<St
     })
   const patterns = widgetBlocks(doc).find((w) => w.type === 'streams')?.patterns ?? {}
   const playingId = kind === 'playing' && value !== MIXED ? value : null
+  // An empty Pattern field waits behind a link; a pattern already set shows, and stays while it is being changed.
+  const [patternOpen, setPatternOpen] = useState(false)
   return (
     <div className="flex flex-col gap-1">
       <span className="text-[12px] font-medium text-muted-foreground">{kind === 'playing' ? 'Playing' : 'Role'}</span>
@@ -228,21 +230,27 @@ function TermField({ doc, kind, spans }: { doc: StrataDocument; kind: Exclude<St
       />
       {kind === 'playing' && !value && <span className="text-[11px] text-muted-foreground">How it plays here: pizzicato, open, a fill…</span>}
       {kind === 'role' && !value && <span className="text-[11px] text-muted-foreground">What it does: melody, riff, pedal point…</span>}
-      {playingId && (
+      {playingId && !patterns[playingId] && !patternOpen && (
+        <button type="button" className={`${quietClass} self-start`} onClick={() => setPatternOpen(true)}>
+          Add a pattern
+        </button>
+      )}
+      {playingId && (patterns[playingId] || patternOpen) && (
         // A pattern belongs to the way of playing, so every section played this way shows it.
         <div className="flex flex-col gap-1">
           <span className="text-[11px] text-muted-foreground">Pattern for every {findStreamTerm('playing', playingId, own)?.label ?? playingId} section</span>
           <PatternPicker
             value={patterns[playingId]}
             fill="#64748b"
-            onChange={(p) =>
+            onChange={(p) => {
+              setPatternOpen(true)
               applyStreams((d) => {
                 const now = { ...(widgetBlocks(d).find((w) => w.type === 'streams')?.patterns ?? {}) }
                 if (p) now[playingId] = p
                 else delete now[playingId]
                 return setStreamsBlock(d, { patterns: Object.keys(now).length ? now : undefined })
               })
-            }
+            }}
           />
         </div>
       )}
