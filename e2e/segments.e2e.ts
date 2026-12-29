@@ -23,12 +23,10 @@ test('Delete removes the selected span, and undo brings it back', async ({ page 
 test('only the block being edited shows its tools', async ({ page }) => {
   await addStreamsWith(page, 'Kick')
   // Adding Streams makes it the block being edited.
-  await expect(page.getByRole('button', { name: 'Stream', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: /^Boundary/ })).toBeHidden()
 
   await page.getByText('Segments', { exact: true }).click()
   await expect(page.getByRole('button', { name: /^Boundary/ })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Stream', exact: true })).toBeHidden()
 })
 
 test('hiding the names hides them in every block', async ({ page }) => {

@@ -1,12 +1,13 @@
 /**
- * What the tools do to a block of time across streams (lib/streamBlock.ts;
- * docs/decisions.md, "Drag Selects, Then You Act").
+ * What is done to boxes, or a block of time, across streams
+ * (lib/streamBlock.ts; docs/decisions.md, "Drag Selects, Then You Act" and
+ * "Streams Is a Chart You Fill In").
  */
 import { describe, it, expect } from 'vitest'
 import { addStream, blockSteps, fromStep, streamLayers } from '@/lib/streams'
 import { fillStream } from '@/lib/streamPaint'
-import { rampDirection, rampStart, sectionLevel, setLevels } from '@/lib/streamSections'
-import { clearBlock, mergeInStreams, rampBlock, sectionsCrossed, sectionsInside, setBlockLevel, sharesStream, splitBlock, stretchLabel, type StreamBlock } from '@/lib/streamBlock'
+import { rampDirection, rampStart, sectionLevel } from '@/lib/streamSections'
+import { clearBlock, copyBlock, edgeAfter, edgesAt, mergeInStreams, moveEdges, rampBlock, reach, sectionsCrossed, sectionsInside, setBlockLevel, splitBlock, type StreamBlock } from '@/lib/streamBlock'
 import { makeDoc, makeLayer, makeSpan } from './fixtures'
 import type { StrataDocument } from '@/types/strata'
 
@@ -100,7 +101,6 @@ describe('merging a selection', () => {
     const { doc, kick, hat } = base()
     const full = fillStream(splitBlock(setBlockLevel(doc, block([kick], 0, 32), 1), block([kick], 0, 32), [8, 16]), hat, 0, 8)
     const ids = streamLayers(full).flatMap((l) => l.data.spans.map((s) => s.id))
-    expect(sharesStream(full, ids)).toBe(true)
     const r = mergeInStreams(full, ids)!
     expect(r.merged).toBe(3)
     expect(r.kept).toHaveLength(1)
@@ -113,15 +113,81 @@ describe('merging a selection', () => {
     const d = setBlockLevel(setBlockLevel(doc, block([kick], 0, 8), 1), block([kick], 16, 24), 1)
     const ids = streamLayers(d).flatMap((l) => l.data.spans.map((s) => s.id))
     expect(mergeInStreams(d, ids)).toBeNull()
-    expect(sharesStream(setLevels(d, ids, 1), ids.slice(0, 1))).toBe(false)
   })
 })
 
-describe('a stretch’s name', () => {
-  it('is the sections it runs over, or its times', () => {
-    const { doc } = base()
-    expect(stretchLabel(doc, 8, 16, null)).toBe('Buildup')
-    expect(stretchLabel(doc, 8, 24, null)).toBe('Buildup–Drop')
-    expect(stretchLabel(doc, 9, 24, null)).toBe('0:09–0:24')
+describe('boxes', () => {
+  const boxes = (layerIds: string[], from: number, to: number, cuts: number[] = []): StreamBlock => ({ layerIds, from, to, cuts })
+  const layerOf = (doc: StrataDocument, id: string) => streamLayers(doc).find((l) => l.id === id)!
+
+  it('keep an entrance placed just off the line when they are filled again', () => {
+    const { doc, kick } = base()
+    const filled = setBlockLevel(doc, boxes([kick], 8, 16), 1)
+    const early = moveEdges(filled, [kick], 8, 7.88)
+    expect(read(early, kick)).toEqual([[7.88, 16, 1]])
+    expect(reach(layerOf(early, kick), boxes([kick], 8, 16))).toEqual([7.88, 16])
+    expect(read(setBlockLevel(early, boxes([kick], 8, 16), 2), kick)).toEqual([[7.88, 16, 2]])
+    // Selected without columns, the block is exactly the time asked for.
+    expect(reach(layerOf(early, kick), block([kick], 8, 16))).toEqual([8, 16])
+  })
+
+  it('fill the silent ones and set the level of the others where they sound', () => {
+    const { doc, kick } = base()
+    const late = moveEdges(setBlockLevel(doc, boxes([kick], 8, 16), 1), [kick], 8, 10)
+    // The first box is silent; the second comes in late, and stays late.
+    expect(read(setBlockLevel(late, boxes([kick], 0, 16, [8]), 2), kick)).toEqual([[0, 8, 2], [10, 16, 2]])
+  })
+
+  it('fill up to a neighbour that starts early, without cutting it', () => {
+    const { doc, kick } = base()
+    const early = moveEdges(setBlockLevel(doc, boxes([kick], 16, 24), 1), [kick], 16, 15.9)
+    expect(read(setBlockLevel(early, boxes([kick], 8, 16), 0), kick)).toEqual([[8, 15.9, 0], [15.9, 24, 1]])
+  })
+
+  it('copy to other sections with their offsets to the millisecond', () => {
+    const { doc, kick, hat } = base()
+    const source = moveEdges(setBlockLevel(setBlockLevel(doc, boxes([kick], 0, 8), 1), boxes([kick], 8, 16), 2), [kick], 8, 7.88)
+    const copied = copyBlock(source, boxes([kick], 8, 16), [[24, 32]])
+    expect(read(copied, kick)).toEqual([[0, 7.88, 1], [7.88, 16, 2], [23.88, 32, 2]])
+    expect(read(copied, hat)).toEqual([])
+  })
+
+  it('copy silence too, and keep the words already written there', () => {
+    const { doc, kick } = base()
+    const two = setBlockLevel(setBlockLevel(doc, boxes([kick], 8, 16), 2), boxes([kick], 24, 32), 0)
+    const there = streamLayers(two).find((l) => l.id === kick)!.data.spans[1]
+    const named = { ...two, layers: two.layers.map((l) => (l.type === 'streams' && l.id === kick ? { ...l, data: { ...l.data, spans: l.data.spans.map((s) => (s.id === there.id ? { ...s, label: 'Last' } : s)) } } : l)) }
+    const copied = copyBlock(named, boxes([kick], 8, 16), [[24, 32]])
+    const last = streamLayers(copied).find((l) => l.id === kick)!.data.spans[1]
+    expect([last.id, last.label]).toEqual([there.id, 'Last'])
+    expect(read(copied, kick)).toEqual([[8, 16, 2], [24, 32, 2]])
+    expect(read(copyBlock(named, boxes([kick], 0, 8), [[24, 32]]), kick)).toEqual([[8, 16, 2]])
+  })
+})
+
+describe('an edge', () => {
+  it('moves in every stream that has one there, and only there', () => {
+    const { doc, kick, hat } = base()
+    const d = setBlockLevel(setBlockLevel(doc, block([kick], 8, 24), 1), block([hat], 8, 16), 1)
+    expect(edgesAt(d, [kick, hat], 8)).toEqual([kick, hat])
+    expect(edgesAt(d, [kick, hat], 16)).toEqual([hat])
+    const moved = moveEdges(d, [kick, hat], 8, 8.12)
+    expect(read(moved, kick)).toEqual([[8.12, 24, 1]])
+    expect(read(moved, hat)).toEqual([[8.12, 16, 1]])
+    expect(edgeAfter(d, moved, kick, 8)).toBe(8.12)
+  })
+
+  it('moves for both sections that touch there, or pulls them apart', () => {
+    const { doc, kick } = base()
+    const d = setBlockLevel(setBlockLevel(doc, block([kick], 8, 16), 1), block([kick], 16, 24), 2)
+    expect(read(moveEdges(d, [kick], 16, 17), kick)).toEqual([[8, 17, 1], [17, 24, 2]])
+    expect(read(moveEdges(d, [kick], 16, 17, true), kick)).toEqual([[8, 16, 1], [17, 24, 2]])
+    expect(read(moveEdges(d, [kick], 16, 15, true), kick)).toEqual([[8, 15, 1], [16, 24, 2]])
+  })
+
+  it('takes a ramp that starts there with it', () => {
+    const { doc, kick } = base()
+    const d = rampBlock(setBlockLevel(doc, block([kick], 8, 16), 0), block([kick], 8, 16), 'up')
+    for (const t of [7.88, 8.12]) expect(rampStart(streamLayers(moveEdges(d, [kick], 8, t)).find((l) => l.id === kick)!.data.spans[0])).toBe(t)
   })
 })

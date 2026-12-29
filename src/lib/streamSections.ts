@@ -205,6 +205,8 @@ function alike(doc: StrataDocument, a: StreamSpan, b: StreamSpan): boolean {
     Math.abs(sectionLevel(a) - sectionLevel(b)) < 1e-6 &&
     (a.type ?? null) === (b.type ?? null) &&
     (a.role ?? null) === (b.role ?? null) &&
+    // A label names its own section: it doesn't spread over the next one.
+    !a.label &&
     !hasWords(doc, b)
   )
 }

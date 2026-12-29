@@ -1,135 +1,23 @@
 /**
- * Setting up streams from the form already marked, without listening through
- * once per stream (docs/decisions.md, "Streams From the Sections"):
- *
- * - Guides: the lines of one or more Segments layers, chosen by the analyst.
- *   With Guides on, a stream's ends snap to those lines and to other streams'
- *   ends, not to every bar line ("snapTargets").
- * - Painting: the stretch between two guide lines is a cell. Painting a cell
- *   in a stream fills it (joining the spans it touches) or clears it; painting
- *   a value sets prominence for exactly that cell inside a span.
- * - Splitting: a span cut at the playhead, or at every guide line inside it.
+ * What filling, silencing and cutting do to one stream (docs/decisions.md,
+ * "Streams From the Sections" and "Streams Are Made of Sections"). Filling a
+ * stretch joins the sections it touches; clearing one cuts back whatever
+ * crosses its edges; a section can be cut at any times inside it. What a
+ * selection of boxes does with them is in ./streamBlock.ts.
  *
  * Pure functions; the store's applyStreams applies a result as one undo step.
  */
-import type { Layer, StrataDocument, StreamKeyframe, StreamSpan, StreamsLayer } from '@/types/strata'
-import { segmentSpans } from '@/lib/layers'
-import { gridLines, sortedSegments } from '@/lib/beatGrid'
-import { defaultGuideLayer, fromStep, normalizeKeyframes, streamLayers, valueAt, DEFAULT_STEPS } from '@/lib/streams'
+import type { StrataDocument, StreamKeyframe, StreamSpan, StreamsLayer } from '@/types/strata'
+import { fromStep, normalizeKeyframes, streamLayers, valueAt, DEFAULT_STEPS } from '@/lib/streams'
 
 const EPS = 1e-3
 const newId = (): string => crypto.randomUUID()
 
-// ── Guides ──
-
-/**
- * The beat grid as a guide source (docs/decisions.md, "Streams UI Pass"): its
- * bar lines, or every beat. They sit in the same list of chosen guide ids as
- * the Segments layers, under these two ids.
- */
-export const GRID_BARS = 'grid:bars'
-export const GRID_BEATS = 'grid:beats'
-
-/** Whether the document has a beat grid to take guides from. */
-export function hasGrid(doc: StrataDocument): boolean {
-  return sortedSegments(doc.beatGrid).length > 0
-}
-
-/** Which grid lines the chosen ids ask for, if the grid exists: 'beats' covers the bars too. */
-function gridChoice(doc: StrataDocument, ids: string[] | null): 'bars' | 'beats' | null {
-  if (!ids || !hasGrid(doc)) return null
-  return ids.includes(GRID_BEATS) ? 'beats' : ids.includes(GRID_BARS) ? 'bars' : null
-}
-
-/**
- * The layers the guides come from: the chosen ones that still have spans, in
- * display order. Never chosen (null), or every chosen one gone, the default:
- * the layer nearest phrase length. Chosen as none (an empty list), none
- * (docs/decisions.md, "Streams Are Made of Sections").
- */
-export function guideLayers(doc: StrataDocument, ids: string[] | null): Layer[] {
-  if (ids && ids.length === 0) return []
-  const usable = doc.layers.filter((l) => l.type === 'segmentation' && segmentSpans(l).length > 0)
-  const chosen = ids ? usable.filter((l) => ids.includes(l.id)) : []
-  if (chosen.length) return chosen.sort((a, b) => b.displayOrder - a.displayOrder)
-  if (gridChoice(doc, ids)) return []
-  const d = defaultGuideLayer(doc)
-  return d ? [d] : []
-}
-
-/** Every guide line, once, in time order: the chosen layers' boundaries and the chosen grid lines. */
-export function guideLines(doc: StrataDocument, ids: string[] | null): number[] {
-  const out = new Set<number>()
-  for (const l of guideLayers(doc, ids)) for (const s of segmentSpans(l)) out.add(s.startTime).add(s.endTime)
-  const grid = gridChoice(doc, ids)
-  if (grid) {
-    for (const g of gridLines(sortedSegments(doc.beatGrid), doc.duration, 0, doc.duration, Infinity)) if (grid === 'beats' || g.bar !== null) out.add(g.time)
-  }
-  return [...out].sort((a, b) => a - b)
-}
-
-/** The guide ids that name the grid, for the Guides chip's label. */
-export function chosenGrid(doc: StrataDocument, ids: string[] | null): 'bars' | 'beats' | null {
-  return gridChoice(doc, ids)
-}
-
-/** The guide line nearest `t` strictly inside a span, or null: where a click splits it. */
-export function guideInside(lines: number[], span: Pick<StreamSpan, 'startTime' | 'endTime'>, t: number): number | null {
-  let best: number | null = null
-  for (const x of lines) {
-    if (x <= span.startTime + 0.05 || x >= span.endTime - 0.05) continue
-    if (best === null || Math.abs(x - t) < Math.abs(best - t)) best = x
-  }
-  return best
-}
-
-/** Every stream span's ends but one span's own: what a stream can line up with besides the guides. */
+/** Every stream span's ends but one span's own: what a stream can line up with besides the columns. */
 export function streamEnds(doc: StrataDocument, exceptSpanId?: string): number[] {
   const out = new Set<number>()
   for (const l of streamLayers(doc)) for (const s of l.data.spans) if (s.id !== exceptSpanId) out.add(s.startTime).add(s.endTime)
   return [...out]
-}
-
-/** The cell `t` falls in: from the guide line at or before it to the next, the track's start and end closing the first and last. */
-export function cellAt(lines: number[], t: number, duration: number): [number, number] {
-  const all = [0, ...lines.filter((x) => x > EPS && x < duration - EPS), duration]
-  let i = 0
-  while (i + 1 < all.length - 1 && all[i + 1] <= t) i++
-  return [all[i], all[i + 1]]
-}
-
-/** The stretch from the cell holding `a` to the cell holding `b`, whichever comes first. */
-export function cellsBetween(lines: number[], a: number, b: number, duration: number): [number, number] {
-  const ca = cellAt(lines, Math.min(a, b), duration)
-  const cb = cellAt(lines, Math.max(a, b), duration)
-  return [ca[0], cb[1]]
-}
-
-/**
- * The layers whose sections run along the top of Streams while it is being
- * edited, one clickable row each (docs/decisions.md, "Streams Are Made of
- * Sections"): every guide layer, named or not, top to bottom as Segments
- * shows them. With no guide layer (none chosen, or only the grid), the
- * coarsest Segments layer with names on most of its spans that isn't the bar
- * layer, so the strip still says where you are; else none.
- */
-export function stripLayers(doc: StrataDocument, guideIds: string[] | null): Layer[] {
-  const fromGuides = guideLayers(doc, guideIds)
-  if (fromGuides.length) return fromGuides
-  // Named means most of it is: a layer with one stray label would leave its row nearly empty.
-  const named = (l: Layer) => {
-    const spans = segmentSpans(l)
-    return spans.length > 0 && spans.filter((s) => (s.label ?? '').trim()).length * 2 >= spans.length
-  }
-  const coarsest = doc.layers.filter((l) => l.type === 'segmentation' && l.role !== 'bars' && named(l)).sort((a, b) => segmentSpans(a).length - segmentSpans(b).length)[0]
-  return coarsest ? [coarsest] : []
-}
-
-/** The beat grid's bars, numbered, when the grid is a guide: the strip's row for it. */
-export function gridBars(doc: StrataDocument, ids: string[] | null): Array<{ from: number; to: number; bar: number }> {
-  if (!gridChoice(doc, ids)) return []
-  const lines = gridLines(sortedSegments(doc.beatGrid), doc.duration, 0, doc.duration, Infinity).filter((g) => g.bar !== null)
-  return lines.map((g, i) => ({ from: g.time, to: lines[i + 1]?.time ?? doc.duration, bar: g.bar! }))
 }
 
 // ── Painting spans ──
@@ -228,19 +116,6 @@ export function clearStream(doc: StrataDocument, layerId: string, from: number, 
     }
   }
   return setSpans(doc, layerId, out)
-}
-
-/** Whether [from, to] in a stream is already wholly covered by spans: then painting it clears, else it fills. */
-export function isCovered(doc: StrataDocument, layerId: string, from: number, to: number): boolean {
-  const layer = streamLayers(doc).find((l) => l.id === layerId)
-  if (!layer) return false
-  let cursor = from
-  for (const s of [...layer.data.spans].sort((a, b) => a.startTime - b.startTime)) {
-    if (s.startTime > cursor + EPS) break
-    cursor = Math.max(cursor, s.endTime)
-    if (cursor >= to - EPS) return true
-  }
-  return false
 }
 
 // ── Splitting ──

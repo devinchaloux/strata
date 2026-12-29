@@ -7,6 +7,7 @@ import type { YTPlayerState } from '@/lib/youtube'
 import type { BlockType, Span } from '@/types/strata'
 import type { MergeConflict } from '@/lib/mergeSpans'
 import type { SnapMode } from '@/lib/beatGrid'
+import type { ColumnChoice } from '@/lib/streamChart'
 import { COPY_FIELDS, DEFAULT_COPY_FIELDS, type CopyField } from '@/lib/groupSpans'
 
 /** The span Inspector's collapsible sections, top to bottom. */
@@ -64,11 +65,18 @@ export interface AppMessage {
   lines: string[]
 }
 
-/** A block's stretch of time, and what to call it ("Buildup", "0:42–0:58"). */
+/** A block's stretch of time, and what to call it ("Buildup", "0:42–0:58"). `cuts` are the column edges inside it, when it was selected by columns (lib/streamBlock.ts). */
 export interface StreamRange {
   from: number
   to: number
   label: string
+  cuts?: number[]
+}
+
+/** An edge of the Streams chart picked for ← and →: where it is, and the streams it moves in. */
+export interface StreamEdge {
+  t: number
+  layerIds: string[]
 }
 
 export interface UIState {
@@ -215,6 +223,9 @@ export interface UIState {
 
   // Actions — timeline view
   setZoom: (zoom: number) => void
+  /** Whether the timeline is fitted to the window, so it follows the window's width. An explicit zoom ends it (hooks/useTimeline.ts). */
+  fitted: boolean
+  setFitted: (fitted: boolean) => void
   setScrollOffset: (offset: number) => void
   setViewportWidth: (width: number) => void
 
@@ -261,32 +272,27 @@ export interface UIState {
   /**
    * Streams: the selected stream (row) and section. Selecting one clears
    * Segments' selection, and back. `streamSpanIds` holds every selected
-   * section (shift-click adds, in any stream), `streamSpanId` the one clicked
-   * last; `streamLayerIds` every selected stream (shift-click on names), for
-   * grouping and for a stretch picked in the strip.
+   * section, `streamSpanId` the last of them; `streamLayerIds` every selected
+   * stream, for grouping and for the boxes below.
    */
   streamLayerId: string | null
   streamSpanId: string | null
   streamSpanIds: string[]
   streamLayerIds: string[]
   selectStream: (layerId: string | null, spanId?: string | null) => void
-  /** Shift-click on a section: add it to the selection, or take it out. */
-  toggleStreamSpan: (layerId: string, spanId: string) => void
-  /** Several sections selected at once (a stretch from the strip, ← → with Shift). */
+  /** Several sections selected at once, such as the ones a merge kept. */
   selectStreamSpans: (ids: string[], layerId?: string | null) => void
   /** Shift-click on a stream's name: add it to the selected streams, or take it out. */
   toggleStreamLayer: (layerId: string) => void
   /**
-   * A block of time across the selected streams (docs/decisions.md, "Drag
-   * Selects, Then You Act"): what a drag in Streams, or a pick in the section
-   * strip, selected. The tools and keys act on all of it, blank or not, and
-   * `streamSpanIds` holds the sections wholly inside it. Null when the
+   * The selected boxes of the Streams chart (docs/decisions.md, "Streams Is a
+   * Chart You Fill In"): a stretch of time across the selected streams, silent
+   * or not. `streamSpanIds` holds the sections it crosses. Null when the
    * selection is sections, or nothing.
    */
   streamRange: StreamRange | null
-  setStreamRange: (range: StreamRange | null) => void
   selectStreamBlock: (range: StreamRange, layerIds: string[], layerId: string) => void
-  /** The sections inside the block, worked out again after a change (StreamsBlock). */
+  /** The sections the boxes cross, worked out again after a change (StreamsBlock). */
   setStreamBlockSpans: (ids: string[]) => void
   /** The right-click menu asking the Inspector to open a section's picker. */
   streamPickerRequest: 'playing' | 'role' | null
@@ -297,15 +303,15 @@ export interface UIState {
   /** Streams: where B started a span that a second B will end; null when none is open. */
   streamPendingStart: number | null
   setStreamPendingStart: (t: number | null) => void
-  /**
-   * Streams: guides from one or more Segments layers (null = the default, the
-   * layer nearest phrase length; lib/streamPaint.ts guideLayers). The switch
-   * is remembered in the browser. With it on, stream ends snap to the guides.
-   */
-  streamGuides: boolean
-  setStreamGuides: (on: boolean) => void
-  streamGuideLayerIds: string[] | null
-  setStreamGuideLayerIds: (ids: string[] | null) => void
+  /** Streams: what the chart's columns are (lib/streamChart.ts columnsAt). They follow the zoom until the analyst picks one division. */
+  streamColumns: ColumnChoice
+  setStreamColumns: (choice: ColumnChoice) => void
+  /** Streams: the edge last clicked or dragged, which ← and → move. A new selection lets go of it. */
+  streamEdge: StreamEdge | null
+  setStreamEdge: (edge: StreamEdge | null) => void
+  /** Streams: the quick picker beside the selection. Esc puts it away until the next selection. */
+  streamPicker: boolean
+  setStreamPicker: (shown: boolean) => void
   /** The play bar's place for the zoom controls, which WorkArea fills: it owns the timeline, and PlayerDock the bar. */
   zoomSlot: HTMLElement | null
   setZoomSlot: (el: HTMLElement | null) => void
@@ -431,7 +437,6 @@ export interface UIState {
 
 const SNAP_KEY = 'strata:snapMode'
 const GRID_SHOWN_KEY = 'strata:gridShown'
-const STREAM_GUIDES_KEY = 'strata:streamGuides'
 const CLICK_VOLUME_KEY = 'strata:clickVolume'
 const COLORBLIND_KEY = 'strata:colorblindSafe'
 const INK_KEY = 'strata:ink'
@@ -501,7 +506,9 @@ function readCopyFields(): CopyField[] {
 
 const NO_PICKER_REQUEST = { typePickerPending: false, fillPickerPending: false, copyPickerPending: false }
 // Selecting in Segments makes it the widget being edited, and lets go of Streams' span.
-const SEGMENTS_ACTIVE = { activeWidget: 'segmentation' as BlockType, streamSpanId: null, streamSpanIds: [] as string[], streamLayerIds: [] as string[], streamRange: null, streamPendingStart: null }
+/** A new selection in Streams: the quick picker comes back, and the last edge is let go of. */
+const FRESH_SELECTION = { streamEdge: null as StreamEdge | null, streamPicker: true }
+const SEGMENTS_ACTIVE = { activeWidget: 'segmentation' as BlockType, streamSpanId: null, streamSpanIds: [] as string[], streamLayerIds: [] as string[], streamRange: null, streamEdge: null as StreamEdge | null, streamPendingStart: null }
 
 const useUIStore = create<UIState>()((set, get) => ({
   currentTime: 0,
@@ -514,6 +521,7 @@ const useUIStore = create<UIState>()((set, get) => ({
   zoom: 1,
   scrollOffset: 0,
   viewportWidth: 0,
+  fitted: true,
 
 
   selectedSpanIds: [],
@@ -545,8 +553,9 @@ const useUIStore = create<UIState>()((set, get) => ({
   streamPickerRequest: null,
   dialogOpen: false,
   streamPendingStart: null,
-  streamGuides: readPreference(STREAM_GUIDES_KEY) !== 'false',
-  streamGuideLayerIds: null,
+  streamColumns: 'zoom',
+  streamEdge: null,
+  streamPicker: true,
   clickOn: false,
   clickVolume: readClickVolume(),
   colorblindSafe: readPreference(COLORBLIND_KEY) === 'on',
@@ -590,6 +599,7 @@ const useUIStore = create<UIState>()((set, get) => ({
   setAudioFile: (file) => set({ audioFile: file }),
 
   setZoom: (zoom) => set({ zoom }),
+  setFitted: (fitted) => set({ fitted }),
   setScrollOffset: (offset) => set({ scrollOffset: offset }),
   setViewportWidth: (width) => set({ viewportWidth: width }),
 
@@ -623,7 +633,7 @@ const useUIStore = create<UIState>()((set, get) => ({
       ...(ids.length ? SEGMENTS_ACTIVE : {}),
     }),
   clearSelection: () =>
-    set({ selectedSpanIds: [], selectionAnchorId: null, selectedPointMarkerId: null, streamSpanId: null, streamSpanIds: [], streamLayerIds: [], streamRange: null, ...NO_PICKER_REQUEST }),
+    set({ selectedSpanIds: [], selectionAnchorId: null, selectedPointMarkerId: null, streamSpanId: null, streamSpanIds: [], streamLayerIds: [], streamRange: null, streamEdge: null, ...NO_PICKER_REQUEST }),
   hoverSpan: (id) => set({ hoveredSpanId: id }),
   setActiveLayer: (id) => set({ activeLayerId: id }),
 
@@ -710,28 +720,12 @@ const useUIStore = create<UIState>()((set, get) => ({
       streamSpanIds: spanId ? [spanId] : [],
       streamLayerIds: streamLayerId ? [streamLayerId] : [],
       streamRange: null,
+      ...FRESH_SELECTION,
       activeWidget: 'streams',
       selectedSpanIds: [],
       selectionAnchorId: null,
       selectedPointMarkerId: null,
       ...NO_PICKER_REQUEST,
-    }),
-  toggleStreamSpan: (layerId, spanId) =>
-    set((s) => {
-      const has = s.streamSpanIds.includes(spanId)
-      const ids = has ? s.streamSpanIds.filter((x) => x !== spanId) : [...s.streamSpanIds, spanId]
-      return {
-        streamLayerId: layerId,
-        streamSpanId: has ? (ids[ids.length - 1] ?? null) : spanId,
-        streamSpanIds: ids,
-        streamLayerIds: s.streamLayerIds.includes(layerId) ? s.streamLayerIds : [...s.streamLayerIds, layerId],
-        streamRange: null,
-        activeWidget: 'streams',
-        selectedSpanIds: [],
-        selectionAnchorId: null,
-        selectedPointMarkerId: null,
-        ...NO_PICKER_REQUEST,
-      }
     }),
   selectStreamSpans: (ids, layerId) =>
     set((s) => ({
@@ -739,6 +733,7 @@ const useUIStore = create<UIState>()((set, get) => ({
       streamSpanId: ids[ids.length - 1] ?? null,
       streamSpanIds: ids,
       streamRange: null,
+      ...FRESH_SELECTION,
       activeWidget: 'streams',
       selectedSpanIds: [],
       selectionAnchorId: null,
@@ -749,10 +744,9 @@ const useUIStore = create<UIState>()((set, get) => ({
     set((s) => {
       const has = s.streamLayerIds.includes(layerId)
       const ids = has ? s.streamLayerIds.filter((x) => x !== layerId) : [...s.streamLayerIds, layerId]
-      return { ...(ids.length ? {} : { streamRange: null }), streamLayerIds: ids, streamLayerId: has ? (ids[ids.length - 1] ?? null) : layerId, streamSpanId: null, streamSpanIds: [], activeWidget: 'streams', selectedSpanIds: [], selectionAnchorId: null, selectedPointMarkerId: null }
+      return { ...(ids.length ? {} : { streamRange: null }), streamLayerIds: ids, streamLayerId: has ? (ids[ids.length - 1] ?? null) : layerId, streamSpanId: null, streamSpanIds: [], ...FRESH_SELECTION, activeWidget: 'streams', selectedSpanIds: [], selectionAnchorId: null, selectedPointMarkerId: null }
     }),
   setStreamPendingStart: (streamPendingStart) => set({ streamPendingStart }),
-  setStreamRange: (streamRange) => set({ streamRange }),
   selectStreamBlock: (streamRange, streamLayerIds, streamLayerId) =>
     set({
       streamRange,
@@ -760,6 +754,7 @@ const useUIStore = create<UIState>()((set, get) => ({
       streamLayerId,
       streamSpanId: null,
       streamSpanIds: [],
+      ...FRESH_SELECTION,
       activeWidget: 'streams',
       selectedSpanIds: [],
       selectionAnchorId: null,
@@ -769,11 +764,9 @@ const useUIStore = create<UIState>()((set, get) => ({
   setStreamBlockSpans: (ids) => set({ streamSpanIds: ids, streamSpanId: ids[ids.length - 1] ?? null }),
   setStreamPickerRequest: (streamPickerRequest) => set({ streamPickerRequest }),
   setDialogOpen: (dialogOpen) => set({ dialogOpen }),
-  setStreamGuides: (streamGuides) => {
-    writePreference(STREAM_GUIDES_KEY, String(streamGuides))
-    set({ streamGuides })
-  },
-  setStreamGuideLayerIds: (streamGuideLayerIds) => set({ streamGuideLayerIds }),
+  setStreamColumns: (streamColumns) => set({ streamColumns }),
+  setStreamEdge: (streamEdge) => set({ streamEdge }),
+  setStreamPicker: (streamPicker) => set({ streamPicker }),
   setGridShown: (gridShown) => {
     writePreference(GRID_SHOWN_KEY, String(gridShown))
     set({ gridShown })

@@ -8,7 +8,7 @@ import {
   addGroup,
   addStream,
   addStreamSpan,
-  defaultGuideLayer,
+  defaultColumnLayer,
   findStreamSpan,
   followMoments,
   setStreamType,
@@ -23,11 +23,9 @@ import {
   losesData,
   updateStreamSpan,
   fromStep,
-  isAttached,
   labelStreamSpan,
   moments,
   moveStreamEnd,
-  nearMoment,
   nextName,
   normalizeKeyframes,
   orderedStreams,
@@ -121,13 +119,6 @@ describe('moments and ends', () => {
     expect(moments(doc)).toContain(10)
   })
 
-  it('tells an attached end from a near miss', () => {
-    expect(isAttached(20, [0, 20])).toBe(true)
-    expect(nearMoment(19.7, [0, 20])).toBe(20)
-    expect(nearMoment(19, [0, 20])).toBeNull()
-    expect(nearMoment(20, [0, 20])).toBeNull()
-  })
-
   it('moves an end within its neighbours and drops keyframes past it', () => {
     const { doc, spanId } = base()
     // A ramp from 12 to the end, whose end keyframe sits at 20.
@@ -142,7 +133,7 @@ describe('moments and ends', () => {
     const bars = makeLayer('B', Array.from({ length: 30 }, (_, i) => makeSpan(`b${i}`, i * 2, i * 2 + 2)))
     const sections = makeLayer('S', [makeSpan('s1', 0, 60)])
     const phrases = makeLayer('P', [makeSpan('p1', 0, 15), makeSpan('p2', 15, 30), makeSpan('p3', 30, 45), makeSpan('p4', 45, 60)])
-    expect(defaultGuideLayer(makeDoc([bars, sections, phrases]))?.id).toBe('P')
+    expect(defaultColumnLayer(makeDoc([bars, sections, phrases]))?.id).toBe('P')
   })
 })
 

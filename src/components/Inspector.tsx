@@ -15,7 +15,7 @@ import { PanelRightClose, PanelRightOpen, X } from 'lucide-react'
 import { INSPECTOR_RANGE, INSPECTOR_WIDTH, useUIStore } from '@/store/uiStore'
 import { MetadataPanel } from './MetadataPanel'
 import { PointMarkerPanel } from './PointMarkerPanel'
-import { StreamBlockPanel, StreamSpanPanel } from '@/widgets/streams/StreamSpanPanel'
+import { StreamPanel, StreamPanelTitle } from '@/widgets/streams/StreamPanel'
 
 const RAIL_WIDTH = 32
 
@@ -69,20 +69,12 @@ export function Inspector({ collapsed, onToggle }: { collapsed: boolean; onToggl
   const selectPointMarker = useUIStore((s) => s.selectPointMarker)
   const width = useUIStore((s) => s.inspectorWidth)
   const hasMarkerSelection = selectedMarkerId !== null
-  // A stream span, while Streams is the widget being edited.
-  const streamSpanId = useUIStore((s) => (s.activeWidget === 'streams' ? s.streamSpanId : null))
-  const streamCount = useUIStore((s) => (s.activeWidget === 'streams' ? s.streamSpanIds.length : 0))
-  const streamIds = useUIStore((s) => s.streamSpanIds)
   const streamsActive = useUIStore((s) => s.activeWidget === 'streams')
-  // A block of time across streams, which may hold no whole section yet.
-  const streamBlock = useUIStore((s) => s.activeWidget === 'streams' && !!s.streamRange)
-  const hasSelection = count > 0 || hasMarkerSelection || !!streamSpanId || streamBlock
-  const title = streamBlock && !streamSpanId
-    ? 'Selection'
-    : streamSpanId
-    ? streamCount > 1
-      ? `${streamCount} sections`
-      : 'Section'
+  // Boxes of the Streams chart, silent ones too, or sections chosen some other way.
+  const inStreams = useUIStore((s) => s.activeWidget === 'streams' && (s.streamSpanIds.length > 0 || (!!s.streamRange && s.streamLayerIds.length > 0)))
+  const hasSelection = count > 0 || hasMarkerSelection || inStreams
+  const title = inStreams
+    ? <StreamPanelTitle />
     : hasMarkerSelection
     ? 'Marker'
     : count === 0
@@ -131,8 +123,7 @@ export function Inspector({ collapsed, onToggle }: { collapsed: boolean; onToggl
         >
           <PanelRightClose size={16} />
         </button>
-        <span className="ink-heading">{title}</span>
-        <span className="flex-1" />
+        <span className="ink-heading min-w-0 flex-1 truncate">{title}</span>
         {hasSelection && (
           <button
             onClick={() => {
@@ -151,10 +142,8 @@ export function Inspector({ collapsed, onToggle }: { collapsed: boolean; onToggl
 
       {/* Contextual content — owns the scroll so it can be arbitrarily long. */}
       <div className="min-h-0 flex-1 overflow-y-auto">
-        {streamSpanId ? (
-          <StreamSpanPanel key={streamIds.join(',')} spanIds={streamIds.length ? streamIds : [streamSpanId]} />
-        ) : streamBlock ? (
-          <StreamBlockPanel />
+        {inStreams ? (
+          <StreamPanel />
         ) : hasMarkerSelection ? (
           <PointMarkerPanel />
         ) : hasSelection ? (
@@ -162,7 +151,7 @@ export function Inspector({ collapsed, onToggle }: { collapsed: boolean; onToggl
         ) : (
           <div className="flex h-full items-center justify-center px-6 text-center">
             <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-muted)' }}>
-              {streamsActive ? 'Select a section of a stream to see and edit it.' : 'Select a span to see and edit its details.'}
+              {streamsActive ? 'Click a box in Streams to see and edit it.' : 'Select a span to see and edit its details.'}
             </p>
           </div>
         )}

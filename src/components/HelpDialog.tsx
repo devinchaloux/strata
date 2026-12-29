@@ -21,7 +21,7 @@ import { X } from 'lucide-react'
 import { useUIStore } from '@/store/uiStore'
 import { versionLabel } from '@/lib/version'
 import { feedbackUrl } from '@/lib/issues'
-import { ALT, KEY, MOD } from '@/lib/platform'
+import { ALT, MOD } from '@/lib/platform'
 import { RELEASES } from '@/lib/releases'
 
 
@@ -32,7 +32,7 @@ const STEPS: [string, string][] = [
   ['Grid', 'Optional: tap T on the beat, or set a tempo in the Grid menu, to number bars and snap to beats. After four taps the grid appears; each further tap fine-tunes the tempo. Type a selected span’s length in bars, or step it with − and +: the spans after it move too. The Metronome in the play bar clicks the grid over the track. To match it, line up the first beats, then listen further in. If the click pulls ahead, lower the tempo. If it lags, raise it. For the exact tempo, pause on a downbeat far into the track and press Downbeat is here (D). To hide the grid without losing it, turn off Show in the Grid menu.'],
   ['Layers', `Add a layer (+ above the layer names) for another level of form, or another framework. Group into (several spans) builds the level above from the one below; Copy to layer (one span) copies it to any other layer, up or down. Boundaries at the same moment in different layers move together. Hold ${ALT} while dragging to move one alone. An amber mark shows a boundary just off another layer’s line. Click it to move the boundary onto that line, or that line onto the boundary.`],
   ['Bars', 'Optional: to work bar by bar, turn on Bar layer in the ⋯ menu of the layer that marks them. Its spans are bars, numbered above and counted inside. Use Bars, in the Segments tool row, to number and count them, elide a bar, make phrases or the beat grid from them, and even out hand-marked timing. Select some bars to work on those, or none to work on all of them. To make bars from phrases, select the phrases and choose Split into bars.'],
-  ['Streams', `Optional: Add widget › Streams shows what sounds when. Streams is a preview: it may still change, and files you make with it will keep opening, upgraded if they need to be.\n\nAdd a stream with + Stream (what plays: an instrument, a voice, an effect). If yours isn’t listed, choose Add your own. First, say where each stream sounds: with guides from your Segments, each row is a grid of sections. Click a blank cell to switch the stream on there. To do more at once, drag to select a block of time, down across as many streams as you like, then press 1, 2 or 3 to fill it. Delete clears it. Shift-drag stretches it, and Esc lets go. Select streams (click a name, Shift-click more) and ${ALT}-click a section’s name in the strip to switch them on in every section like it (every Drop). Or press B where a stream starts and again where it stops, as it plays.\n\nThen shape it. A stream is made of sections, as a Segments layer is: each has its own prominence, and can say how the stream plays there (Playing: pizzicato, open, a fill) and what it does (Role: melody, riff, pedal point). Click a section to select it; Shift-click selects more, in any stream; the Inspector sets them all. A block you drag over can take in part of a section: what you do to it changes only that part. Prominence is named (Background, Middle, Foreground): press 1, 2 or 3, or a name in the bar, to set what is selected. B splits a section at the playhead, and an edge two sections share drags for both (${ALT} moves one alone). A ramp goes up (R) or down (Shift+R), and the Inspector sets the level it ends at. To ramp several streams into a drop, drag across them over the buildup and press R; drag a ramp’s ◆ to start it later. ${ALT}-drag draws a section freehand, or moves one by its body.\n\nThe Guides chip picks the Segments layers (or the beat grid) the guides come from, or none; each gets a row above the streams. Click a section there to go to it; Shift-click one to select its time in the selected streams. Drag across streams, or Shift-click their names, and choose Edit › Group the streams (${KEY}G), or use Group by family in the block’s ⋯. A way of playing can show a pattern, set in the Inspector. Right-click a section for Split, Merge, Prominence, Playing, Role and more. The height of a stream’s line is its prominence: how much a stream stands out, by its level and how much it draws the ear.`],
+  ['Streams', `Optional: Add widget › Streams shows what sounds when. Streams is a preview: it may still change, and files you make with it will keep opening, upgraded if they need to be.\n\nStreams is a chart. Each row is a stream: an instrument, a voice, an effect. Add one with Add stream, under the last row; if yours isn’t listed, choose Add your own. The columns are your sections from Segments. Zoom in, and they become phrases, then bars, then beats.\n\nClick a silent box to fill it. Click a full one to select it, or drag to select several, across streams too. Shift-click stretches the selection. ${MOD}+click a box or a name adds that stream or drops it, so you can change the kick and the hi-hat and leave the snare alone. Click a column’s heading to take in every stream. Then choose from the quick picker beside the selection, or press a key: 0 is silent, 1, 2 and 3 are Background, Middle and Foreground, R grows and Shift+R fades. The Inspector has the same choices by name, and Copy to every Drop (or whatever section you selected).\n\nFor finer timing, drag the edge of a box. It moves freely, and catches on a line only when it’s right beside it (${ALT}: never). Hold still while you drag to zoom in until one pixel is 10 milliseconds; let go to zoom back out. Click an edge, then press ← or → to move it 10 milliseconds, or 100 with Shift. Streams selected together that come in together move together. Where two sections touch, the edge moves for both; hold Shift to pull them apart. You can also type a time in the Inspector. A box keeps its timing when you fill or copy it again.\n\nDouble-click a box, or press Enter, to go inside it, and press Esc to come back out. ${ALT}-drag marks a stretch anywhere, whatever the columns. As a track plays, press B where a stream starts and again where it stops.\n\nA section can also say how the stream plays there (Playing: pizzicato, open, a fill) and what it does (Role: melody, riff, pedal point). Set both in the Inspector, where a way of playing can also show a pattern. Right-click for Split, Merge, Group and the rest. In the block’s ⋯, choose what the columns are, how many steps of prominence you work in, and Group by family. The thickness of a stream is its prominence: how much it stands out, by its level and how much it draws the ear.`],
   ['Write', 'You write commentary above the diagram: hover a span’s level and press Edit, or press Write commentary in the Inspector. Markdown works, with a toolbar for bold, lists, headings, and links. The link button names a span or marker; type your own words over its label. Commentary appears while that passage plays.'],
   ['Keep', `File › Save as… keeps the analysis on your computer as a .strata file; after that, Save (${MOD}+S) writes to it. Where the menu shows Download instead, each download is a fresh copy. Open brings a file back. Or Export a figure (SVG, PNG, or PDF) or a commentary page (HTML). Click the analysis’s title for its settings.`],
   ['Read', 'Open Reading view to read or teach from the video, commentary, and diagram, with editing off. Choose what it shows from View. Zoom the diagram with − and +, or press Fit to see the whole track. Use Share to make a link to a copy you’ve put online (Dropbox, OneDrive, Google Drive, GitHub, or your own site). Press Esc to go back.'],
@@ -86,20 +86,24 @@ const KEYS: [string, [string, string][]][] = [
   [
     'Streams (while you’re editing it)',
     [
+      ['Click', 'Select a box, and fill it if it is silent (Shift stretches the selection to it)'],
+      ['Drag', 'Select boxes, across streams too'],
+      [`${MOD}+click`, 'Add a stream to the selection, or drop it'],
+      ['0', 'Silent (Delete does the same)'],
+      ['1 2 3', 'Prominence of the selection; a silent box starts to sound'],
+      ['R / Shift+R', 'The selection grows / fades; again, steady'],
+      ['← → ↑ ↓', 'The next box that way (Shift takes it in)'],
+      ['← → on an edge', 'Move the edge you clicked 10 ms (Shift: 100 ms)'],
+      ['Double-click, Enter', 'Go inside the box'],
+      ['Esc', 'Step back: let go of the edge, close the quick picker, come back out, deselect'],
+      [`${ALT}-drag`, 'Mark a stretch anywhere; on an edge, ignore the lines'],
+      [`Shift+${ALT}-drag`, 'Move a stream’s sections that touch, all together'],
+      ['Shift-drag an edge', 'Pull two touching sections apart'],
       ['B', 'Split the section at the playhead; in a silent stretch, start one, and B again ends it'],
       ['Shift+B', 'End the section at the playhead'],
-      ['1 2 3', 'Prominence of the selection; blank time in it starts to sound'],
-      ['← →', 'Previous / next section (Shift adds to the selection)'],
-      ['↑ ↓', 'The stream above / below'],
-      ['R / Shift+R', 'Ramp the selection up / down (sections from the playhead, when it is inside); again, no ramp'],
       ['S', 'Split the selection at the playhead'],
-      ['Delete', 'Clear the selected block, or remove the selected sections'],
       [`${MOD}+J`, 'Merge the selected sections'],
       [`${MOD}+G`, 'Group the selected streams'],
-      ['Esc', 'Let go of the selection'],
-      ['Drag', 'Select a block of time across streams (Shift stretches it)'],
-      [`${ALT}-drag`, 'Draw a section freehand, or move one by its body'],
-      [`${ALT}-drag an edge`, 'Move one section’s end alone, or leave it free of the nearest moment'],
     ],
   ],
   [

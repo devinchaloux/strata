@@ -18,7 +18,6 @@ import type {
   WidgetBlock,
 } from '@/types/strata'
 import { segmentSpans } from '@/lib/layers'
-import { NEAR_MISS_SEC } from '@/lib/nearMisses'
 import { slugify, uniqueSlug } from '@/lib/slug'
 import { widgetBlocks } from '@/lib/widgets'
 import { findStreamTerm, searchStreamVocab, type StreamTerm } from '@/lib/streamVocab'
@@ -166,21 +165,6 @@ export function moments(doc: StrataDocument, exceptSpanId?: string): number[] {
 
 const ON_EPS = 1e-3
 
-/** Whether `t` sits on a moment. */
-export function isAttached(t: number, at: number[]): boolean {
-  return at.some((m) => Math.abs(m - t) < ON_EPS)
-}
-
-/** The moment `t` nearly sits on (within half a second, not on it), or null. */
-export function nearMoment(t: number, at: number[]): number | null {
-  let best: number | null = null
-  for (const m of at) {
-    const d = Math.abs(m - t)
-    if (d >= ON_EPS && d <= NEAR_MISS_SEC && (best === null || d < Math.abs(best - t))) best = m
-  }
-  return best
-}
-
 /** `t` moved onto the nearest moment within `within` seconds, or left where it is. */
 export function snapToMoment(t: number, at: number[], within: number): number {
   // The nearest moment so far, measured from `t`; none until one is in reach.
@@ -189,14 +173,14 @@ export function snapToMoment(t: number, at: number[], within: number): number {
   return best ?? t
 }
 
-// ── Guides ──
+// ── The layer the chart starts on ──
 
 /**
- * The Segments layer the guides start on: the visible one whose spans are
- * nearest phrase length (median about 15 s), as bars are finer than quick
- * entry needs and sections coarser. Null when there is no Segments span.
+ * The Segments layer the Streams chart's columns start on: the visible one whose spans are
+ * nearest 15 seconds long, a short section or a long phrase, as bars are finer
+ * than a quick fill needs and large sections coarser. Null when there is no Segments span.
  */
-export function defaultGuideLayer(doc: StrataDocument): Layer | null {
+export function defaultColumnLayer(doc: StrataDocument): Layer | null {
   let best: { l: Layer; d: number } | null = null
   for (const l of doc.layers) {
     const spans = segmentSpans(l)
@@ -379,10 +363,12 @@ export function moveStreamEnd(doc: StrataDocument, spanId: string, end: 'start' 
     if (end === 'start') {
       const floor = Math.max(0, ...others.filter((o) => o.endTime <= s.startTime + ON_EPS).map((o) => o.endTime))
       const time = Math.max(floor, Math.min(t, s.endTime - 0.1))
-      const kept = s.keyframes.filter((k) => k.time > time)
+      // What was at the old start goes with it: a ramp that set off there still sets off at the new one.
+      const past = Math.max(time, s.startTime + ON_EPS)
+      const kept = s.keyframes.filter((k) => k.time > past)
       // A ramp the new start falls inside starts there, from the section's level.
-      const ramped = s.keyframes.some((k) => k.ramp && k.time <= time)
-      const first = { ...(ramped ? valueAt(s, s.startTime) : valueAt(s, time)), time, ramp: ramped }
+      const ramped = s.keyframes.some((k) => k.ramp && k.time <= past)
+      const first = { ...(ramped ? valueAt(s, s.startTime) : valueAt(s, Math.max(time, s.startTime))), time, ramp: ramped }
       return { ...s, startTime: time, keyframes: [first, ...kept], startApart: false }
     }
     const ceil = Math.min(doc.duration || Infinity, ...others.filter((o) => o.startTime >= s.endTime - ON_EPS).map((o) => o.startTime))
@@ -459,7 +445,7 @@ export function removeGroup(doc: StrataDocument, groupId: string): StrataDocumen
 
 /**
  * The document after an edit, with each stream end that sat on a Segments
- * boundary moved where that boundary went (widgets/streams.md §5.2). A
+ * boundary moved where that boundary went (widgets/streams.md §5.3). A
  * boundary "went" when a span that kept its id has a new start or end; the
  * end follows only if no Segments boundary is left at the old time. Keyframes
  * stretch with the span. An end whose move would make its span too short or

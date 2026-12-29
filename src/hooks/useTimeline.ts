@@ -71,17 +71,16 @@ export function useTimeline() {
   // different one of identical duration (keying on duration alone missed both).
   // A window resize does NOT re-fit (loadId is unchanged → the analyst's zoom is kept).
   // ---------------------------------------------------------------------------
-  // fitMode: while true, the timeline tracks the viewport width (fit-to-window).
+  // `fitted` (uiStore): while true, the timeline tracks the viewport width (fit-to-window).
   // It is set on load and when the user picks Fit, and cleared the moment they
   // zoom explicitly. This is what lets "Fit" stay fitted when the layer panel is
   // collapsed/expanded (which changes the ruler width) — Devin's side note.
-  const fitModeRef = useRef(true)
   const fittedForLoadId = useRef<number | null>(null)
   useEffect(() => {
     if (duration <= 0 || viewportWidth <= 0) return
     if (fittedForLoadId.current === loadId) return
     fittedForLoadId.current = loadId
-    fitModeRef.current = true
+    useUIStore.getState().setFitted(true)
     setZoom(clampZoom(computeFitZoom(duration, viewportWidth), duration, viewportWidth))
     setScrollOffset(0)
   }, [loadId, duration, viewportWidth, setZoom, setScrollOffset])
@@ -90,7 +89,7 @@ export function useTimeline() {
   // panel collapses, widening the ruler). When the analyst has zoomed away from
   // fit, width changes leave their zoom untouched.
   useEffect(() => {
-    if (!fitModeRef.current) return
+    if (!useUIStore.getState().fitted) return
     if (duration <= 0 || viewportWidth <= 0) return
     setZoom(clampZoom(computeFitZoom(duration, viewportWidth), duration, viewportWidth))
     setScrollOffset(0)
@@ -107,7 +106,7 @@ export function useTimeline() {
     if (!viewRequest || appliedView.current === viewRequest.n) return
     if (duration <= 0 || viewportWidth <= 0) return
     appliedView.current = viewRequest.n
-    fitModeRef.current = false
+    useUIStore.getState().setFitted(false)
     const { start, end } = viewRequest
     const newZoom =
       end == null ? clampZoom(1, duration, viewportWidth) : clampZoom(viewportWidth / ((end - start) * BASE_PPS), duration, viewportWidth)
@@ -165,7 +164,7 @@ export function useTimeline() {
 
       if (e.ctrlKey || e.metaKey) {
         // Zoom: keep the time under the cursor fixed.
-        fitModeRef.current = false // explicit zoom leaves fit mode
+        useUIStore.getState().setFitted(false) // explicit zoom leaves fit mode
         const rect = el!.getBoundingClientRect()
         const cursorX = e.clientX - rect.left
         const timeUnderCursor = pps > 0 ? (scrollOffset + cursorX) / pps : 0
@@ -201,7 +200,7 @@ export function useTimeline() {
   // ---------------------------------------------------------------------------
   const zoomTo = useCallback(
     (targetZoom: number, anchorX?: number) => {
-      fitModeRef.current = false // an explicit zoom level leaves fit mode
+      useUIStore.getState().setFitted(false) // an explicit zoom level leaves fit mode
       const { scrollOffset, pps, viewportWidth, duration } = snap.current
       const ax = anchorX ?? viewportWidth / 2
       const anchorTime = pps > 0 ? (scrollOffset + ax) / pps : 0
@@ -221,7 +220,7 @@ export function useTimeline() {
   // Fit-to-window: show the whole track. resetTo100: snap to the standard 100%
   // scale, keeping the viewport-centered time in view.
   const fitToWindow = useCallback(() => {
-    fitModeRef.current = true // re-enter fit mode; width changes will track
+    useUIStore.getState().setFitted(true) // re-enter fit mode; width changes will track
     const { duration, viewportWidth } = snap.current
     setZoom(clampZoom(computeFitZoom(duration, viewportWidth), duration, viewportWidth))
     setScrollOffset(0)
