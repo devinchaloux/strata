@@ -16,6 +16,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
+import { KEY } from '@/lib/platform'
 import type { RemovalCost } from '@/lib/streams'
 
 const n = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`
@@ -53,7 +54,7 @@ export function RemoveWarning({
                   {n(cost.commentary, 'piece', 'pieces')} of commentary on them stay, attached to the same stretch of time.
                 </p>
               )}
-              <p>Undo (Ctrl+Z or ⌘Z) brings it back. Saved copies of the file keep it until you save over them.</p>
+              <p>Undo ({KEY}Z) brings it back. Saved copies of the file keep it until you save over them.</p>
             </div>
           </AlertDialogDescription>
         </AlertDialogHeader>

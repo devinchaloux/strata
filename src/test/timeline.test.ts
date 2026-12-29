@@ -12,6 +12,8 @@ import {
   computeFitZoom,
   minZoom,
   clampZoom,
+  fineTicks,
+  measureLine,
   clampScrollOffset,
   scrollbarMetrics,
   scrollOffsetFromThumbX,
@@ -186,5 +188,50 @@ describe('wheelPixels', () => {
     expect(wheelPixels({ deltaX: 0, deltaY: 40, deltaMode: 0 }, 800)).toEqual({ dx: 0, dy: 40 })
     expect(wheelPixels({ deltaX: 0, deltaY: 3, deltaMode: 1 }, 800)).toEqual({ dx: 0, dy: 48 })
     expect(wheelPixels({ deltaX: 1, deltaY: 0, deltaMode: 2 }, 800)).toEqual({ dx: 800, dy: 0 })
+  })
+})
+
+describe('fineTicks', () => {
+  it('divides 30-second labels into 5-second ticks, leaving out the labelled ones', () => {
+    // 4 px/s: 30-second labels, 120 px apart.
+    expect(fineTicks(60, 4, 0, 240)).toEqual([20, 40, 60, 80, 100, 140, 160, 180, 200, 220])
+  })
+
+  it('draws only what is in view, and nothing past the end of the track', () => {
+    const xs = fineTicks(70, 4, 200, 400)
+    expect(Math.min(...xs)).toBe(200)
+    expect(Math.max(...xs)).toBeLessThanOrEqual(280)
+  })
+
+  it('never crowds: ticks stay at least 7 px apart at any zoom', () => {
+    for (let pps = 0.3; pps < 500; pps *= 1.3) {
+      const xs = fineTicks(3600, pps, 0, 1000)
+      for (let i = 1; i < xs.length; i++) expect(xs[i] - xs[i - 1]).toBeGreaterThanOrEqual(7 - 1e-6)
+    }
+  })
+
+  it('is empty without a track or a view', () => {
+    expect(fineTicks(0, 4, 0, 240)).toEqual([])
+    expect(fineTicks(60, 4, 0, 0)).toEqual([])
+  })
+})
+
+describe('measureLine', () => {
+  it('runs from start to end with the length inside', () => {
+    expect(measureLine(10, 40, 10, 50, 1000)).toEqual({ x1: 50, x2: 350, startShown: true, endShown: true, words: 'inside' })
+  })
+
+  it('is cut to the view, with no stop at an end that is out of it', () => {
+    expect(measureLine(0, 200, 10, 500, 1000)).toEqual({ x1: 0, x2: 1000, startShown: false, endShown: false, words: 'inside' })
+  })
+
+  it('puts the length beside a short span, on whichever side has room', () => {
+    expect(measureLine(10, 12, 10, 0, 1000)?.words).toBe('right')
+    expect(measureLine(97, 99, 10, 0, 1000)?.words).toBe('left')
+  })
+
+  it('is null out of view', () => {
+    expect(measureLine(0, 10, 10, 500, 1000)).toBeNull()
+    expect(measureLine(200, 210, 10, 0, 1000)).toBeNull()
   })
 })

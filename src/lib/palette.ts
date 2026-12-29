@@ -45,3 +45,6 @@ const SAFE = new Map(QUICK_FILLS.map((c, i) => [c, SAFE_FILLS[i]]))
 export function safeFill(color: string): string {
   return SAFE.get(color.toLowerCase()) ?? color
 }
+
+/** What is selected, outlined, in Segments and Streams alike: a blue no quick fill uses. */
+export const SELECT_BLUE = '#2563eb'

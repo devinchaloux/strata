@@ -49,8 +49,8 @@ export function MetronomePopover({ disabled }: { disabled: boolean }) {
           disabled={disabled}
           title="A click on every beat of the grid, for matching it to the track"
           aria-pressed={clickOn}
-          className={`flex h-7 shrink-0 items-center gap-1.5 rounded border px-2 text-xs transition-colors hover:bg-accent disabled:opacity-40 ${
-            clickOn ? 'border-primary text-foreground' : 'border-border text-muted-foreground'
+          className={`flex h-7 shrink-0 items-center gap-1.5 rounded px-2 text-xs transition-colors hover:bg-accent disabled:opacity-40 ${
+            clickOn ? 'font-medium text-foreground' : 'text-muted-foreground'
           }`}
         >
           <span

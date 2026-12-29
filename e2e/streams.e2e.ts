@@ -1,62 +1,403 @@
 /**
- * The Streams block's main gestures (widgets/streams.md): the grid (with
- * guides, a click or drag in silence switches streams on, a drag over a
- * section switches it off), drawing freely and moving a strand without
- * guides, an overlapping section opening a new row, undo, selecting and the
- * Inspector, the strip, grouping, the right-click menu, and the warning
- * before removing the block.
+ * The Streams chart's main gestures (widgets/streams.md; docs/decisions.md,
+ * "Streams Is a Chart You Fill In"): clicking and dragging boxes, adding
+ * streams to the selection, dragging an edge freely and closing in on it, the
+ * quick picker, the keys and the right-click menu, copying to sections of the
+ * same kind, going inside a box, and the block's settings.
  */
 import { test, expect, type Page } from '@playwright/test'
-import { addStream, addStreamsWith, drag, inspectedRange, openDemo, rowY } from './helpers'
+import { addStream, addStreamsWith, drag, openDemo, rowY } from './helpers'
 
 test.beforeEach(async ({ page }) => {
   await openDemo(page)
   await addStreamsWith(page, 'Kick')
+  // Open from the start, so selecting doesn't narrow the timeline under a test's measurements.
+  await page.getByRole('button', { name: 'Expand inspector' }).click()
 })
 
-/** Guides off: no grid, so a drag in a row draws a section freely. */
-async function guidesOff(page: Page): Promise<void> {
-  await page.getByRole('button', { name: /^Guides:/ }).click()
-  await page.getByRole('checkbox', { name: 'Show guides' }).uncheck()
-  await page.keyboard.press('Escape')
+// ── Finding things on the chart ──
+
+interface Box {
+  x: number
+  y: number
+  left: number
+  right: number
 }
 
-test('with guides off, dragging in a row draws a section, and its body moves it', async ({ page }) => {
-  await guidesOff(page)
-  await drag(page, 400, 560, await rowY(page, 'Kick'))
-  const drawn = await inspectedRange(page, 'Kick')
-  expect(drawn).toMatch(/^\d+:\d\d–\d+:\d\d$/)
+/** A stream's box in a named column, such as Kick in the first Drop. */
+async function boxAt(page: Page, stream: string, column: string, nth = 0): Promise<Box> {
+  const heading = (await page.locator(`[data-column-heading="${column}"]`).nth(nth).boundingBox())!
+  return { left: heading.x, right: heading.x + heading.width, x: heading.x + heading.width / 2, y: await rowY(page, stream) }
+}
 
-  // The inspector opened beside the timeline, so find the span again.
-  const y = await rowY(page, 'Kick')
-  await drag(page, 420, 500, y)
-  const moved = await inspectedRange(page, 'Kick')
-  expect(moved).not.toBe(drawn)
-})
+async function click(page: Page, stream: string, column: string, nth = 0, key?: 'Shift' | 'Control'): Promise<void> {
+  const b = await boxAt(page, stream, column, nth)
+  if (key) await page.keyboard.down(key)
+  await page.mouse.click(b.x, b.y)
+  if (key) await page.keyboard.up(key)
+}
 
-test('a section drawn over another goes on a new row of the same stream', async ({ page }) => {
-  await guidesOff(page)
-  await drag(page, 400, 560, await rowY(page, 'Kick'))
-  // Drawn from empty space before the first span, across it.
-  const y = await rowY(page, 'Kick')
-  const span = await page.locator('svg rect[data-section-body]').filter({ visible: true }).evaluateAll((rects, rowMid) => {
-    const hit = rects.map((r) => r.getBoundingClientRect()).find((b) => b.top < rowMid && b.bottom > rowMid)
-    return hit ? { left: hit.left, right: hit.right } : null
-  }, y)
-  expect(span).not.toBeNull()
-  await drag(page, span!.left - 40, span!.right - 10, y)
-  await expect(page.getByText('It overlapped, so it went on a new row')).toBeVisible()
-})
+/** The left and right of each section drawn in a stream's row, left to right. */
+async function sections(page: Page, stream: string): Promise<Array<[number, number]>> {
+  const y = await rowY(page, stream)
+  return page.locator('[data-section] polygon:first-child').evaluateAll(
+    (shapes, mid) => shapes.map((s) => s.getBoundingClientRect()).filter((b) => b.top < mid && b.bottom > mid).map((b) => [b.left, b.right] as [number, number]).sort((a, b) => a[0] - b[0]),
+    y,
+  )
+}
 
-test('undo takes back what a drag switched on', async ({ page }) => {
-  await drag(page, 400, 560, await rowY(page, 'Kick'))
-  await expect(page.locator('svg rect[data-section-body]')).toHaveCount(1)
+/** How tall a stream's section is drawn, at its tallest. */
+async function thickness(page: Page, stream: string): Promise<number> {
+  const y = await rowY(page, stream)
+  return page.locator('[data-section] polygon:first-child').evaluateAll((shapes, mid) => Math.max(0, ...shapes.map((s) => s.getBoundingClientRect()).filter((b) => b.top < mid && b.bottom > mid).map((b) => b.height)), y)
+}
+
+const inspector = (page: Page) => page.locator('aside')
+const level = (page: Page, name: string) => inspector(page).getByRole('group', { name: 'Prominence' }).getByRole('button', { name, exact: false })
+const shape = (page: Page, name: string) => inspector(page).getByRole('group', { name: 'Shape' }).getByRole('button', { name })
+const picker = (page: Page) => page.getByRole('group', { name: 'Quick picker' })
+const starts = (page: Page) => page.getByRole('textbox', { name: 'Starts' })
+
+/** The time in the Inspector's Starts field, in seconds. */
+async function startTime(page: Page): Promise<number> {
+  const [m, s] = (await starts(page).inputValue()).split(':').map(Number)
+  return m * 60 + s
+}
+
+// ── Selecting and filling ──
+
+test('a click fills a silent box and selects it, and a click on a full one only selects', async ({ page }) => {
+  await click(page, 'Kick', 'Drop')
+  const drop = await boxAt(page, 'Kick', 'Drop')
+  const [[left, right]] = await sections(page, 'Kick')
+  expect(Math.abs(left - drop.left)).toBeLessThan(1.5)
+  expect(Math.abs(right - drop.right)).toBeLessThan(1.5)
+  await expect(level(page, 'Middle')).toHaveAttribute('aria-pressed', 'true')
+  await page.keyboard.press('3')
+  await click(page, 'Kick', 'Chorus')
+  await click(page, 'Kick', 'Drop')
+  await expect(level(page, 'Foreground')).toHaveAttribute('aria-pressed', 'true')
+  expect(await sections(page, 'Kick')).toHaveLength(2)
   await page.keyboard.press('Control+z')
-  await expect(page.locator('svg rect[data-section-body]')).toHaveCount(0)
+  await page.keyboard.press('Control+z')
+  await page.keyboard.press('Control+z')
+  expect(await sections(page, 'Kick')).toHaveLength(0)
 })
+
+test('a drag selects boxes across streams, and the keys act on all of them', async ({ page }) => {
+  for (const n of ['Snare', 'Hi-hat']) await addStream(page, n)
+  const all = ['Kick', 'Snare', 'Hi-hat']
+  const from = await boxAt(page, 'Hi-hat', 'Chorus')
+  const to = await boxAt(page, 'Kick', 'Drop')
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  await page.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2, { steps: 4 })
+  await page.mouse.move(to.x, to.y, { steps: 4 })
+  await page.mouse.up()
+  // Selecting fills nothing. The selection starts and ends on the columns.
+  await expect(page.locator('[data-section]')).toHaveCount(0)
+  const band = (await page.locator('[data-selection]').boundingBox())!
+  expect(Math.abs(band.x - from.left)).toBeLessThan(1.5)
+  expect(Math.abs(band.x + band.width - to.right)).toBeLessThan(1.5)
+  await expect(inspector(page).getByText('3 streams')).toBeVisible()
+
+  await page.keyboard.press('1')
+  for (const n of all) expect(await sections(page, n)).toHaveLength(1)
+  await page.keyboard.press('r')
+  await expect(shape(page, 'Grows')).toHaveAttribute('aria-pressed', 'true')
+  await page.keyboard.press('Shift+R')
+  await expect(shape(page, 'Fades')).toHaveAttribute('aria-pressed', 'true')
+  await page.keyboard.press('0')
+  await expect(page.locator('[data-section]')).toHaveCount(0)
+  await expect(level(page, 'Silent')).toHaveAttribute('aria-pressed', 'true')
+  await page.keyboard.press('Control+z')
+  for (const n of all) expect(await sections(page, n)).toHaveLength(1)
+})
+
+test('Ctrl+click adds and drops a stream, next to the others or not', async ({ page }) => {
+  for (const n of ['Snare', 'Hi-hat']) await addStream(page, n)
+  await click(page, 'Kick', 'Drop')
+  await click(page, 'Hi-hat', 'Drop', 0, 'Control')
+  await expect(inspector(page).getByText('Kick and Hi-hat')).toBeVisible()
+  await expect(page.locator('[data-selection]')).toHaveCount(2)
+  await page.keyboard.press('3')
+  expect(await thickness(page, 'Kick')).toBeGreaterThan(18)
+  expect(await thickness(page, 'Hi-hat')).toBeGreaterThan(18)
+  expect(await sections(page, 'Snare')).toHaveLength(0)
+  // The quick picker steps aside while Ctrl is down, so it covers no stream to add.
+  await expect(picker(page)).toBeVisible()
+  await page.keyboard.down('Control')
+  await expect(picker(page)).toBeHidden()
+  await page.keyboard.up('Control')
+  await expect(picker(page)).toBeVisible()
+  // A name does the same, and Ctrl+click on a selected one drops it.
+  await page.getByRole('button', { name: 'Snare', exact: true }).click({ modifiers: ['Control'] })
+  await expect(inspector(page).getByText('3 streams')).toBeVisible()
+  await click(page, 'Hi-hat', 'Drop', 0, 'Control')
+  await expect(inspector(page).getByText(/Kick and Snare|Snare and Kick/)).toBeVisible()
+})
+
+test('Shift-click stretches the selection, a name moves it, and a heading takes in every stream', async ({ page }) => {
+  await addStream(page, 'Snare')
+  await click(page, 'Kick', 'Chorus')
+  await click(page, 'Snare', 'Drop', 0, 'Shift')
+  const chorus = await boxAt(page, 'Kick', 'Chorus')
+  const drop = await boxAt(page, 'Kick', 'Drop')
+  const band = (await page.locator('[data-selection]').boundingBox())!
+  expect(Math.abs(band.x - chorus.left) + Math.abs(band.x + band.width - drop.right)).toBeLessThan(3)
+  await expect(inspector(page).getByText(/2 streams|Snare and Kick|Kick and Snare/)).toBeVisible()
+
+  await page.getByRole('button', { name: 'Snare', exact: true }).click()
+  await expect(inspector(page).getByText('Snare', { exact: true })).toBeVisible()
+  expect(Math.abs((await page.locator('[data-selection]').boundingBox())!.width - band.width)).toBeLessThan(1)
+
+  await page.locator('[data-column-heading="Drop"]').first().click()
+  await page.keyboard.press('2')
+  for (const n of ['Kick', 'Snare']) expect(await sections(page, n)).toHaveLength(1 + (n === 'Kick' ? 1 : 0))
+})
+
+test('the arrows move from box to box, and Shift takes more in', async ({ page }) => {
+  await addStream(page, 'Snare')
+  await click(page, 'Kick', 'Chorus')
+  await page.keyboard.press('ArrowRight')
+  await expect(inspector(page).getByText(/^Buildup · /)).toBeVisible()
+  await page.keyboard.press('Shift+ArrowRight')
+  await expect(inspector(page).getByText(/^Buildup–Drop · /)).toBeVisible()
+  await page.keyboard.press('ArrowUp')
+  await expect(inspector(page).getByText('Snare', { exact: true })).toBeVisible()
+})
+
+test('undo takes back a fill, and Delete silences a box', async ({ page }) => {
+  await click(page, 'Kick', 'Drop')
+  await page.keyboard.press('Delete')
+  expect(await sections(page, 'Kick')).toHaveLength(0)
+  await page.keyboard.press('Control+z')
+  expect(await sections(page, 'Kick')).toHaveLength(1)
+})
+
+// ── Edges ──
+
+test('an edge drags freely, catches on a line beside it, and moves 10 ms by ←', async ({ page }) => {
+  await click(page, 'Kick', 'Drop')
+  const drop = await boxAt(page, 'Kick', 'Drop')
+  const line = await startTime(page)
+  await drag(page, drop.left, drop.left - 8, drop.y)
+  await expect(page.locator('[data-edge-readout]')).toContainText('before the line')
+  const [[left]] = await sections(page, 'Kick')
+  expect(Math.abs(left - (drop.left - 8))).toBeLessThan(2)
+  // Close to the line again, it lands on it.
+  await drag(page, left, drop.left - 2, drop.y)
+  await expect(page.locator('[data-edge-readout]')).toContainText('on the line')
+  expect(await startTime(page)).toBeCloseTo(line, 3)
+  await page.keyboard.press('ArrowLeft')
+  await expect(page.locator('[data-edge-readout]')).toContainText('10 ms before the line')
+  await page.keyboard.press('Shift+ArrowLeft')
+  await expect(page.locator('[data-edge-readout]')).toContainText('110 ms before the line')
+  // Filling the box again keeps the early entrance.
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('3')
+  expect(await startTime(page)).toBeCloseTo(line - 0.11, 3)
+})
+
+test('holding an edge still closes in on it, and letting go comes back', async ({ page }) => {
+  await click(page, 'Kick', 'Drop')
+  const drop = await boxAt(page, 'Kick', 'Drop')
+  const zoom = page.getByLabel('Zoom level')
+  const before = await zoom.innerText()
+  await page.mouse.move(drop.left, drop.y)
+  await page.mouse.down()
+  await page.mouse.move(drop.left - 8, drop.y, { steps: 4 })
+  await expect(page.locator('[data-edge-readout]')).toContainText('Hold still to zoom in')
+  await expect(page.locator('[data-edge-readout]')).not.toContainText('Hold still', { timeout: 3000 })
+  // Close in, one pixel is 10 ms.
+  await page.waitForTimeout(300)
+  const at = async () => Number((await page.locator('[data-edge-readout]').innerText()).match(/:([\d.]+)/)![1])
+  const t0 = await at()
+  await page.mouse.move(drop.left - 8 + 20, drop.y, { steps: 5 })
+  await expect.poll(async () => Math.round((await at() - t0) * 100)).toBe(20)
+  await page.mouse.up()
+  await expect(zoom).toHaveText(before)
+})
+
+test('streams that come in together move together', async ({ page }) => {
+  await addStream(page, 'Hi-hat')
+  await click(page, 'Kick', 'Drop')
+  await click(page, 'Hi-hat', 'Drop')
+  await click(page, 'Kick', 'Drop', 0, 'Shift')
+  const drop = await boxAt(page, 'Kick', 'Drop')
+  await drag(page, drop.left, drop.left + 14, drop.y)
+  const [[kick]] = await sections(page, 'Kick')
+  const [[hat]] = await sections(page, 'Hi-hat')
+  expect(Math.abs(kick - (drop.left + 14))).toBeLessThan(2)
+  expect(Math.abs(kick - hat)).toBeLessThan(0.5)
+})
+
+test('the edge two touching sections share drags for both, and Shift pulls them apart', async ({ page }) => {
+  await click(page, 'Kick', 'Buildup')
+  await click(page, 'Kick', 'Drop')
+  await page.keyboard.press('3')
+  const drop = await boxAt(page, 'Kick', 'Drop')
+  await drag(page, drop.left, drop.left + 20, drop.y)
+  const together = await sections(page, 'Kick')
+  expect(together).toHaveLength(2)
+  expect(Math.abs(together[0][1] - (drop.left + 20))).toBeLessThan(2)
+  expect(Math.abs(together[0][1] - together[1][0])).toBeLessThan(1)
+  await page.keyboard.down('Shift')
+  await drag(page, drop.left + 20, drop.left + 40, drop.y)
+  await page.keyboard.up('Shift')
+  const apart = await sections(page, 'Kick')
+  expect(apart[1][0] - apart[0][1]).toBeGreaterThan(15)
+})
+
+test('a copy to the sections of the same kind keeps an entrance just off the line', async ({ page }) => {
+  await click(page, 'Kick', 'Drop')
+  await starts(page).fill('')
+  const drop = await boxAt(page, 'Kick', 'Drop')
+  await starts(page).press('Escape')
+  await page.mouse.click(drop.left, drop.y)
+  await page.keyboard.press('Shift+ArrowLeft')
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Copy to every Drop' }).click()
+  const drops = await page.locator('[data-column-heading="Drop"]').count()
+  expect(await sections(page, 'Kick')).toHaveLength(drops)
+  await click(page, 'Kick', 'Drop', drops - 1)
+  await expect(inspector(page).getByText('100 ms before the line')).toBeVisible()
+})
+
+// ── The quick picker, going inside, freehand ──
+
+test('the quick picker sits beside the selection, and Esc puts it away before deselecting', async ({ page }) => {
+  await click(page, 'Kick', 'Drop')
+  await picker(page).getByRole('button', { name: 'Foreground' }).click()
+  expect(await thickness(page, 'Kick')).toBeGreaterThan(18)
+  await picker(page).getByRole('button', { name: 'Fades' }).click()
+  await expect(shape(page, 'Fades')).toHaveAttribute('aria-pressed', 'true')
+  await picker(page).getByRole('button', { name: 'Silent' }).click()
+  expect(await sections(page, 'Kick')).toHaveLength(0)
+  await page.keyboard.press('Escape')
+  await expect(picker(page)).toBeHidden()
+  await expect(page.locator('[data-selection]')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('[data-selection]')).toBeHidden()
+})
+
+test('the quick picker leaves the next box down the column free to click', async ({ page }) => {
+  await addStream(page, 'Snare')
+  // Snare is above Kick, so its picker sits level with Kick's row.
+  for (const n of ['Snare', 'Kick']) await click(page, n, 'Drop')
+  for (const n of ['Snare', 'Kick']) expect(await sections(page, n)).toHaveLength(1)
+})
+
+test('a double-click goes inside a box without filling it, and Esc comes back out', async ({ page }) => {
+  // Closed, so the first click opens it and moves the boxes under the second.
+  await page.getByRole('button', { name: 'Collapse inspector' }).click()
+  const drop = await boxAt(page, 'Kick', 'Drop')
+  await page.mouse.dblclick(drop.x, drop.y)
+  await expect(inspector(page).getByText(/^Drop · /)).toBeVisible()
+  await expect.poll(async () => (await boxAt(page, 'Kick', 'Drop')).right - (await boxAt(page, 'Kick', 'Drop')).left).toBeGreaterThan(500)
+  expect(await sections(page, 'Kick')).toHaveLength(0)
+  // Inside, the columns are the phrases: a click fills one of them.
+  await click(page, 'Kick', 'D', 2)
+  const drops = await boxAt(page, 'Kick', 'Drop')
+  const [[l, r]] = await sections(page, 'Kick')
+  expect(r - l).toBeLessThan((drops.right - drops.left) / 2)
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+  await expect.poll(async () => (await boxAt(page, 'Kick', 'Drop')).right - (await boxAt(page, 'Kick', 'Drop')).left).toBeLessThan(200)
+})
+
+test('Enter goes inside after adding a stream, rather than opening the list of streams again', async ({ page }) => {
+  await addStream(page, 'Snare')
+  await page.locator('[data-column-heading="Drop"]').first().click()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('textbox', { name: 'Search stream names' })).toBeHidden()
+  await expect.poll(async () => (await boxAt(page, 'Kick', 'Drop')).right - (await boxAt(page, 'Kick', 'Drop')).left).toBeGreaterThan(500)
+})
+
+test('Alt-drag marks a stretch anywhere, and Shift+Alt-drag moves it', async ({ page }) => {
+  const drop = await boxAt(page, 'Kick', 'Drop')
+  await page.keyboard.down('Alt')
+  await drag(page, drop.left + 10, drop.left + 40, drop.y)
+  await page.keyboard.up('Alt')
+  const [[left, right]] = await sections(page, 'Kick')
+  expect(Math.abs(left - drop.left - 10) + Math.abs(right - drop.left - 40)).toBeLessThan(3)
+  await page.keyboard.down('Shift')
+  await page.keyboard.down('Alt')
+  await drag(page, drop.left + 25, drop.left - 35, drop.y)
+  await page.keyboard.up('Alt')
+  await page.keyboard.up('Shift')
+  const [[moved]] = await sections(page, 'Kick')
+  expect(Math.abs(moved - (left - 60))).toBeLessThan(8)
+})
+
+test('with Columns at None, a drag selects exact times', async ({ page }) => {
+  await page.getByRole('button', { name: 'Streams settings' }).click()
+  await page.getByRole('combobox', { name: 'Columns' }).selectOption('none')
+  await page.keyboard.press('Escape')
+  await expect(page.locator('[data-column-line]')).toHaveCount(0)
+  const drop = await boxAt(page, 'Kick', 'Drop')
+  await drag(page, drop.left + 10, drop.left + 36, drop.y)
+  await page.keyboard.press('2')
+  const [[left, right]] = await sections(page, 'Kick')
+  expect(Math.abs(left - drop.left - 10) + Math.abs(right - drop.left - 36)).toBeLessThan(3)
+})
+
+// ── The right-click menu and ramps ──
+
+test('right-click splits a selection at the finer lines, and Ctrl+J merges it back', async ({ page }) => {
+  await click(page, 'Kick', 'Drop')
+  await page.getByRole('button', { name: 'Streams settings' }).click()
+  await page.getByRole('combobox', { name: 'Columns' }).selectOption({ label: 'Phrases' })
+  await page.keyboard.press('Escape')
+  const drop = await boxAt(page, 'Kick', 'Drop')
+  await page.mouse.click(drop.x, drop.y, { button: 'right' })
+  // The menu keeps clear of the play bar along the bottom of the window (48 px).
+  const menu = (await page.getByRole('menu').boundingBox())!
+  expect(menu.y + menu.height).toBeLessThanOrEqual(page.viewportSize()!.height - 48)
+  await page.getByRole('menuitem', { name: /^Split at “Phrases” lines/ }).click()
+  expect(await sections(page, 'Kick')).toHaveLength(4)
+  await expect(page.getByRole('menu')).toBeHidden()
+  await page.keyboard.press('Control+j')
+  await expect(page.getByText('Merged 4 sections')).toBeVisible()
+  expect(await sections(page, 'Kick')).toHaveLength(1)
+  await page.mouse.click(drop.x, drop.y, { button: 'right' })
+  await page.getByRole('menuitem', { name: /^Background/ }).click()
+  await expect(level(page, 'Background')).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('two selected streams go in a group with Ctrl+G', async ({ page }) => {
+  await addStream(page, 'Snare')
+  await click(page, 'Kick', 'Drop')
+  await click(page, 'Snare', 'Drop', 0, 'Control')
+  await page.keyboard.press('Control+g')
+  // Both are drums, so the group takes the family's name.
+  await expect(page.locator('[data-group-row]')).toContainText('Drums')
+})
+
+test('a section grows or fades, and ends at the level set', async ({ page }) => {
+  await click(page, 'Kick', 'Drop')
+  // How tall the strand is at each end, read off its outline.
+  const heights = async () => {
+    const points = (await page.locator('[data-section] polygon').first().getAttribute('points'))!.split(' ').map((p) => Number(p.split(',')[1]))
+    const half = points.length / 2
+    return { from: points[points.length - 1] - points[0], to: points[half] - points[half - 1] }
+  }
+  await shape(page, 'Grows').click()
+  const up = await heights()
+  expect(up.to).toBeGreaterThan(up.from)
+  await shape(page, 'Fades').click()
+  const down = await heights()
+  expect(down.to).toBeLessThan(down.from)
+  await page.getByLabel('Ends up at').selectOption({ label: 'Silence' })
+  expect((await heights()).to).toBe(0)
+  await shape(page, 'Steady').click()
+  await expect(page.getByLabel('Ends up at')).toBeHidden()
+})
+
+// ── The block ──
 
 test('removing a block that holds analysis warns first, and Keep it keeps it', async ({ page }) => {
-  await drag(page, 400, 560, await rowY(page, 'Kick'))
+  await click(page, 'Kick', 'Drop')
   await page.getByRole('button', { name: 'Streams settings' }).click()
   await page.getByRole('button', { name: 'Remove Streams' }).click()
   await expect(page.getByText('Remove Streams? This deletes analysis.')).toBeVisible()
@@ -69,233 +410,64 @@ test('removing a block that holds analysis warns first, and Keep it keeps it', a
   await expect(page.getByText('Kick', { exact: true })).toHaveCount(0)
 })
 
-test('a click in silence switches the stream on for that section, landing on the guide lines', async ({ page }) => {
-  const y = await rowY(page, 'Kick')
-  await page.mouse.click(500, y)
-  // Then select it: it starts and ends on guide lines, not where the click was.
-  await page.mouse.click(500, y)
-  const range = await inspectedRange(page, 'Kick')
-  expect(range).toMatch(/^\d+:\d\d–\d+:\d\d$/)
-  // One section has no guide line inside it, so Split ▾ can't cut it at the guides.
-  await page.getByRole('button', { name: /^Split/ }).click()
-  await expect(page.getByRole('menuitem', { name: /At every guide line \(0\)/ })).toBeVisible()
-})
-
-/** The left and right edges of the stream span in a row, from its body's hit area. */
-async function spanEdges(page: Page, y: number): Promise<[number, number]> {
-  const edges = await page.locator('svg rect[data-section-body]').evaluateAll((rects, rowMid) => {
-    const hit = rects.map((r) => r.getBoundingClientRect()).find((b) => b.top < rowMid && b.bottom > rowMid && b.width > 3)
-    return hit ? [hit.left, hit.right] : null
-  }, y)
-  if (!edges) throw new Error('No span in that row')
-  return edges as [number, number]
-}
-
-/** Where the guide lines are, across the page. */
-async function guideXs(page: Page): Promise<number[]> {
-  return page.locator('svg line[stroke-dasharray="2 3"]').evaluateAll((ls) => ls.map((l) => l.getBoundingClientRect().left))
-}
-
-test('a dragged end snaps onto a guide line', async ({ page }) => {
-  const y = await rowY(page, 'Kick')
-  await drag(page, 400, 560, y)
-  const [, right] = await spanEdges(page, await rowY(page, 'Kick'))
-  // Pull the end most of the way to the next guide line, but not onto it.
-  const next = (await guideXs(page)).filter((x) => x > right + 8).sort((a, b) => a - b)[0]
-  await drag(page, right - 1, next - 6, await rowY(page, 'Kick'))
-  const [, landed] = await spanEdges(page, await rowY(page, 'Kick'))
-  expect(Math.abs(landed - next)).toBeLessThan(1.5)
-})
-
-test('in the grid, a section’s end still drags instead of switching cells', async ({ page }) => {
-  await page.mouse.click(500, await rowY(page, 'Kick'))
-  // Select it, so the side panel opens and the timeline settles.
-  await page.mouse.click(500, await rowY(page, 'Kick'))
-  const before = await inspectedRange(page, 'Kick')
-  const y = await rowY(page, 'Kick')
-  const [, right] = await spanEdges(page, y)
-  await drag(page, right - 1, right + 40, y)
-  const after = await inspectedRange(page, 'Kick')
-  // Same start, later end: the end moved, and nothing was painted.
-  expect(after.split('–')[0]).toBe(before.split('–')[0])
-  expect(after.split('–')[1]).not.toBe(before.split('–')[1])
-})
-
-test('Split at a guide line I click cuts the span at the line nearest the click', async ({ page }) => {
-  // Fill several sections, so a guide line falls inside the span.
-  const y = await rowY(page, 'Kick')
-  await drag(page, 420, 700, y)
+test('Mark prominence in Other stays, at the number typed', async ({ page }) => {
+  const open = () => page.getByRole('button', { name: 'Streams settings' }).click()
+  await open()
+  await page.getByLabel('Mark prominence in').selectOption('custom')
   await page.keyboard.press('Escape')
-  await page.mouse.click(560, await rowY(page, 'Kick'))
-  await page.getByRole('button', { name: /^Split/ }).click()
-  await page.getByRole('menuitem', { name: /At a guide line I click/ }).click()
-  // Measure only once split mode is on and the side panel has settled the timeline.
-  await expect(page.getByText(/Splitting at a guide line/)).toBeVisible()
-  await page.waitForTimeout(300)
-  const y2 = await rowY(page, 'Kick')
-  const [left, right] = await spanEdges(page, y2)
-  const inside = (await guideXs(page)).filter((x) => x > left + 4 && x < right - 4)
-  expect(inside.length).toBeGreaterThan(0)
-  await page.mouse.move(inside[0] - 20, y2)
-  await page.mouse.move(inside[0] + 3, y2, { steps: 5 })
-  await expect(page.locator('[data-split-target]')).toHaveCount(1)
-  await page.mouse.click(inside[0] + 3, y2)
-  await expect(page.getByText(/^Split at /)).toBeVisible()
-  const pieces = await page.locator('svg rect[data-section-body]').evaluateAll((rects, rowMid) => rects.map((r) => r.getBoundingClientRect()).filter((b) => b.top < rowMid && b.bottom > rowMid && b.width > 3).length, y2)
-  expect(pieces).toBe(2)
+  await open()
+  await expect(page.getByLabel('Mark prominence in')).toHaveValue('custom')
+  const steps = page.getByLabel('How many steps')
+  await expect(steps).toHaveValue('7')
+  await steps.fill('')
+  await steps.pressSequentially('10')
+  await steps.press('Enter')
+  await page.keyboard.press('Escape')
+  await open()
+  await expect(page.getByLabel('How many steps')).toHaveValue('10')
 })
 
-test('the edge two touching pieces share drags for both, as a Segments boundary does', async ({ page }) => {
-  await drag(page, 420, 700, await rowY(page, 'Kick'))
-  await page.keyboard.press('Escape')
-  await page.mouse.click(560, await rowY(page, 'Kick'))
-  await page.getByRole('button', { name: /^Split/ }).click()
-  await page.getByRole('menuitem', { name: /At every guide line/ }).click()
-  await page.waitForTimeout(300)
-  const y = await rowY(page, 'Kick')
-  const bodies = () =>
-    page.locator('svg rect[data-section-body]').evaluateAll(
-      (rects, rowMid) => rects.map((r) => r.getBoundingClientRect()).filter((b) => b.top < rowMid && b.bottom > rowMid && b.width > 3).map((b) => [b.left, b.right]).sort((a, b) => a[0] - b[0]),
-      y,
-    )
-  const before = await bodies()
-  expect(before.length).toBeGreaterThan(1)
-  const edge = before[0][1]
-  await drag(page, edge, edge + 30, y)
-  const after = await bodies()
-  // Still touching: the first piece's end and the second's start moved together.
-  expect(after.length).toBe(before.length)
-  expect(Math.abs(after[0][1] - after[1][0])).toBeLessThan(1)
-  expect(after[0][1]).toBeGreaterThan(edge + 5)
-  // Alt moves one end alone, as on Segments: the pieces part.
-  const moved = after[0][1]
-  await page.keyboard.down('Alt')
-  await drag(page, moved, moved + 20, y)
-  await page.keyboard.up('Alt')
-  const apart = await bodies()
-  expect(apart[1][0] - apart[0][1]).toBeGreaterThan(10)
-})
-
-/** The left and right edges of every section in a row, left to right. */
-async function sections(page: Page, name: string): Promise<Array<[number, number]>> {
-  const y = await rowY(page, name)
-  return page.locator('svg rect[data-section-body]').evaluateAll(
-    (rects, rowMid) => rects.map((r) => r.getBoundingClientRect()).filter((b) => b.top < rowMid && b.bottom > rowMid && b.width > 3).map((b) => [b.left, b.right] as [number, number]).sort((a, b) => a[0] - b[0]),
-    y,
-  )
-}
-
-test('Shift-click selects sections in two streams, and the Inspector sets both', async ({ page }) => {
-  await addStream(page, 'Snare')
-  for (const n of ['Kick', 'Snare']) await drag(page, 420, 700, await rowY(page, n))
-  await page.keyboard.press('Escape')
-  await page.mouse.click(500, await rowY(page, 'Kick'))
-  // mouse.click takes no modifiers: hold Shift on the keyboard.
-  await page.keyboard.down('Shift')
-  await page.mouse.click(500, await rowY(page, 'Snare'))
-  await page.keyboard.up('Shift')
-  await expect(page.getByText('2 sections', { exact: true })).toBeVisible()
-  await page.getByRole('group', { name: 'Prominence', exact: true }).getByRole('button', { name: 'Foreground' }).click()
-  // Both strands are now the thickest: 20 px tall.
-  for (const n of ['Kick', 'Snare']) {
-    const h = await page.locator('[data-section] polygon').evaluateAll((ps, rowMid) => ps.map((p) => p.getBoundingClientRect()).filter((b) => b.top < rowMid && b.bottom > rowMid).map((b) => b.height), await rowY(page, n))
-    expect(Math.max(...h)).toBeGreaterThan(18)
+test('nothing moves when another widget becomes the one being edited', async ({ page }) => {
+  // The buttons at the right of each widget's bar, and the ruler under them all.
+  const spots = async () => {
+    const boxes = [page.getByRole('button', { name: 'Streams settings' }), page.getByRole('button', { name: 'Segments settings' }), page.getByRole('button', { name: 'Hide the names in every block' })]
+    return Promise.all(boxes.map((b) => b.boundingBox()))
   }
+  const streamsTag = page.locator('.block-title').filter({ hasText: 'Streams' }).getByText('Editing', { exact: true })
+  await expect(streamsTag).toBeVisible()
+  const before = await spots()
+  await page.getByText('Segments', { exact: true }).first().click()
+  await expect(streamsTag).toBeHidden()
+  expect(await spots()).toEqual(before)
+
+  // A widget's own ⋯ doesn't make it the one being edited.
+  await page.getByRole('button', { name: 'Streams settings' }).click()
+  await page.getByLabel('Mark prominence in').selectOption('5')
+  await expect(streamsTag).toBeHidden()
+  expect(await spots()).toEqual(before)
 })
 
-test('a stretch picked in the strip, then a number, sets the selected streams there', async ({ page }) => {
-  await drag(page, 300, 900, await rowY(page, 'Kick'))
-  await page.keyboard.press('Escape')
-  const before = (await sections(page, 'Kick')).length
-  await page.locator('[data-stream-row]').filter({ hasText: 'Kick' }).getByRole('button').first().click()
-  await page.locator('[data-strip-cell]').nth(4).click({ modifiers: ['Shift'] })
-  await expect(page.locator('[data-in-hand]')).toContainText('in 1 stream')
-  await page.keyboard.press('3')
-  await expect(page.getByText(/^Foreground in /)).toBeVisible()
-  // Cut where the stretch begins and ends: more sections than before.
-  expect((await sections(page, 'Kick')).length).toBeGreaterThan(before)
+test('a stream that isn’t in the list is added by name', async ({ page }) => {
+  await page.getByRole('button', { name: 'Add stream', exact: true }).click()
+  await page.getByRole('button', { name: 'Add your own stream' }).click()
+  await page.getByLabel('Name', { exact: true }).fill('Foghorn choir')
+  await page.getByRole('button', { name: 'Add', exact: true }).click()
+  await expect(page.getByText('Foghorn choir', { exact: true })).toBeVisible()
 })
 
-test('Split at every guide line, then ⌘J merges the pieces back', async ({ page }) => {
-  await drag(page, 300, 900, await rowY(page, 'Kick'))
-  await page.keyboard.press('Escape')
-  const [[l, r]] = await sections(page, 'Kick')
-  await page.mouse.click((l + r) / 2, await rowY(page, 'Kick'))
-  const n0 = (await sections(page, 'Kick')).length
-  await page.getByRole('button', { name: /^Split/ }).click()
-  const at = page.getByRole('menuitem', { name: /At every guide line/ })
-  await at.click()
-  const n1 = (await sections(page, 'Kick')).length
-  expect(n1).toBeGreaterThan(n0)
-  // Select them all along the stream, then merge.
-  const all = await sections(page, 'Kick')
-  await page.mouse.click((all[0][0] + all[0][1]) / 2, await rowY(page, 'Kick'))
-  // The Inspector opened and the timeline narrowed: measure again.
-  const now = await sections(page, 'Kick')
-  await page.keyboard.down('Shift')
-  await page.mouse.click((now[now.length - 1][0] + now[now.length - 1][1]) / 2, await rowY(page, 'Kick'))
-  await page.keyboard.up('Shift')
-  await page.keyboard.press('Control+j')
-  await expect(page.getByText(/^Merged \d+ sections/)).toBeVisible()
-  expect((await sections(page, 'Kick')).length).toBe(n0)
-})
-
-test('Shift-click stream names and ⌘G puts them in a group', async ({ page }) => {
-  await addStream(page, 'Snare')
-  await page.locator('[data-stream-row]').filter({ hasText: 'Kick' }).getByRole('button').first().click()
-  await page.locator('[data-stream-row]').filter({ hasText: 'Snare' }).getByRole('button').first().click({ modifiers: ['Shift'] })
-  await expect(page.getByRole('button', { name: 'Group 2' })).toBeVisible()
-  await page.keyboard.press('Control+g')
-  // Both are drums, so the group takes the family's name.
-  await expect(page.locator('[data-group-row]')).toContainText('Drums')
-})
-
-test('right-click on a section offers Segments’ menu, and its prominence', async ({ page }) => {
-  await drag(page, 400, 560, await rowY(page, 'Kick'))
-  // Drawing selects it, and the Inspector narrows the timeline: find it again.
-  const [[l, r]] = await sections(page, 'Kick')
-  await page.mouse.click((l + r) / 2, await rowY(page, 'Kick'), { button: 'right' })
-  await expect(page.getByRole('menuitem', { name: /Split at the playhead/ })).toBeVisible()
-  // The menu keeps clear of the play bar along the bottom of the window (48 px).
-  const menu = await page.getByRole('menu').boundingBox()
-  const height = page.viewportSize()!.height
-  expect(menu!.y + menu!.height).toBeLessThanOrEqual(height - 48)
-  await page.getByRole('menuitem', { name: /^Background/ }).click()
-  await expect(page.getByRole('group', { name: 'Prominence', exact: true }).getByRole('button', { name: 'Background' })).toHaveAttribute('aria-pressed', 'true')
-})
-
-test('the grid: one drag down across rows switches several streams on; a drag over a section switches it off', async ({ page }) => {
-  await addStream(page, 'Snare')
-  await addStream(page, 'Hi-hat')
-  const top = await rowY(page, 'Hi-hat')
-  const bottom = await rowY(page, 'Kick')
-  // From the top row to the bottom one, across a few sections.
-  await page.mouse.move(420, top)
-  await page.mouse.down()
-  await page.mouse.move(560, (top + bottom) / 2, { steps: 4 })
-  await page.mouse.move(700, bottom, { steps: 4 })
-  await page.mouse.up()
-  for (const n of ['Kick', 'Snare', 'Hi-hat']) expect((await sections(page, n)).length).toBe(1)
-  // Nothing was selected, so the Inspector stayed shut and the timeline still.
-  await expect(page.getByText(/^Kick · /)).toBeHidden()
-  // A drag across the snare's section from its middle switches those cells off.
-  const [[l, r]] = await sections(page, 'Snare')
-  await drag(page, (l + r) / 2, r - 2, await rowY(page, 'Snare'))
-  const after = await sections(page, 'Snare')
-  expect(after.length).toBe(1)
-  expect(after[0][1]).toBeLessThan(r - 10)
-})
-
-test('Alt-click on a section name in the strip switches the selected streams on in every section of that kind', async ({ page }) => {
-  await page.locator('[data-stream-row]').filter({ hasText: 'Kick' }).getByRole('button').first().click()
-  const cell = page.locator('[data-strip-cell]').filter({ hasText: /^Drop$/ }).first()
-  await cell.click({ modifiers: ['Alt'] })
-  await expect(page.getByText(/^Kick on in every Drop \(\d+\)/)).toBeVisible()
-  const drops = await page.locator('[data-strip-cell]').filter({ hasText: /^Drop$/ }).count()
-  expect((await sections(page, 'Kick')).length).toBeGreaterThan(0)
-  expect((await sections(page, 'Kick')).length).toBeLessThanOrEqual(drops)
-  // Again: they are all on, so all go off.
-  await cell.click({ modifiers: ['Alt'] })
-  await expect(page.getByText(/^Kick off in every Drop/)).toBeVisible()
-  expect((await sections(page, 'Kick')).length).toBe(0)
+test('in a small window the bar stays one line and the quick picker stays inside the chart', async ({ page }) => {
+  const bar = page.locator('.block-title').filter({ hasText: 'Streams' })
+  for (const width of [1440, 1100, 850, 700]) {
+    await page.setViewportSize({ width, height: 800 })
+    await click(page, 'Kick', 'Drop', 2)
+    expect((await bar.boundingBox())!.height).toBe(32)
+    const chart = (await page.locator('[data-streams-chart]').boundingBox())!
+    const strip = (await picker(page).boundingBox())!
+    expect(strip.x).toBeGreaterThanOrEqual(chart.x)
+    expect(strip.x + strip.width).toBeLessThanOrEqual(chart.x + chart.width)
+    // The play bar's last control is still on it, and zoom is somewhere on the page, once.
+    const gear = (await page.getByRole('button', { name: 'Playback settings' }).boundingBox())!
+    expect(gear.x + gear.width).toBeLessThan(width - 288)
+    await expect(page.getByLabel('Zoom level')).toHaveCount(1)
+  }
 })

@@ -1,6 +1,7 @@
 /**
  * How the app itself looks: the ink its frame is drawn in, and its typeface
- * (docs/decisions.md, "One Ink and IBM Plex"). The reader's own choices,
+ * (docs/decisions.md, "One Ink and IBM Plex"; Inter became the default in
+ * "Round Buttons, and What Sticks"). The reader's own choices,
  * remembered in this browser and never in the file; exports ignore them.
  *
  * The values live in index.css, keyed on `data-ink` and `data-face` on the
@@ -11,9 +12,9 @@ export const INKS = [
   { value: 'oxford', label: 'Oxford blue' },
 ] as const
 export const FACES = [
+  { value: 'inter', label: 'Inter' },
   { value: 'plex', label: 'IBM Plex' },
   { value: 'commissioner', label: 'Commissioner' },
-  { value: 'inter', label: 'Inter' },
 ] as const
 
 export type Ink = (typeof INKS)[number]['value']
@@ -24,7 +25,7 @@ export function readInk(stored: string | null): Ink {
   return INKS.find((i) => i.value === stored)?.value ?? 'graphite'
 }
 export function readFace(stored: string | null): Face {
-  return FACES.find((f) => f.value === stored)?.value ?? 'plex'
+  return FACES.find((f) => f.value === stored)?.value ?? 'inter'
 }
 
 /** Put the choices on the page. */

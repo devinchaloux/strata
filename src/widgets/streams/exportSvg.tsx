@@ -56,7 +56,7 @@ export async function streamsFigurePart(
   const figure = renderToStaticMarkup(
     <svg>
       <g transform={`translate(${-opts.start * pps}, 0)`}>
-        <StreamsFigure rows={rows} pps={pps} idPrefix="streams-export" caption={(s) => sectionCaption(doc, s)} pattern={(s) => sectionPattern(doc, s)} />
+        <StreamsFigure rows={rows} pps={pps} idPrefix="streams-export" extent={[opts.start * pps, opts.end * pps]} caption={(s) => sectionCaption(doc, s)} pattern={(s) => sectionPattern(doc, s)} />
       </g>
     </svg>,
   ).replace(/^<svg>|<\/svg>$/g, '')

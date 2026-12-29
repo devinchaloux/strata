@@ -615,17 +615,20 @@ function ShiftAllTimes() {
             </option>
           ))}
         </select>
-        <input
-          className={`${inputClass} w-24 shrink-0`}
-          placeholder="From 0:00"
-          value={fromText}
-          onChange={(e) => {
-            setFromText(e.target.value)
-            clear()
-          }}
-          onKeyDown={(e) => e.key === 'Enter' && run()}
-          aria-label="Move only the marks from this time on"
-        />
+        {/* The width goes on a box round it: inputClass is full width, and would win over a w-24 beside it. */}
+        <div className="w-24 shrink-0">
+          <input
+            className={inputClass}
+            placeholder="From 0:00"
+            value={fromText}
+            onChange={(e) => {
+              setFromText(e.target.value)
+              clear()
+            }}
+            onKeyDown={(e) => e.key === 'Enter' && run()}
+            aria-label="Move only the marks from this time on"
+          />
+        </div>
       </div>
       {status && (
         <p className="mt-1 text-[11px] text-muted-foreground" role="status">

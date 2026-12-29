@@ -311,3 +311,54 @@ export function offsetShowing(p: { time: number; pps: number; viewportWidth: num
 export function revealOffset(p: { time: number; pps: number; viewportWidth: number; totalWidth: number; scrollOffset: number }): number | null {
   return timeInView(p) ? null : offsetShowing(p)
 }
+
+// ── The ruler's fine ticks, and the measure of the selection ──
+
+/** How each labelled interval divides, finest first; the first that leaves room is drawn. */
+const SUBDIVISIONS: Record<number, number[]> = {
+  0.025: [5], 0.25: [5], 2: [4, 2], 15: [3], 30: [6, 3, 2], 60: [6, 4, 2], 120: [4, 2], 300: [5], 600: [10, 5, 2],
+}
+/** Fine ticks closer than this read as a texture, not as a scale. */
+const MIN_PX_BETWEEN_FINE_TICKS = 7
+
+/** x of every fine tick in view, in content pixels, leaving out the labelled ones. */
+export function fineTicks(duration: number, pps: number, scrollOffset: number, viewportWidth: number): number[] {
+  if (duration <= 0 || pps <= 0 || viewportWidth <= 0) return []
+  const interval = getTickInterval(pps)
+  const parts = (SUBDIVISIONS[interval] ?? [5, 2]).find((n) => (interval * pps) / n >= MIN_PX_BETWEEN_FINE_TICKS)
+  if (!parts) return []
+  const step = interval / parts
+  const last = Math.min(duration, (scrollOffset + viewportWidth) / pps)
+  const out: number[] = []
+  for (let i = Math.ceil(scrollOffset / pps / step); i * step <= last; i++) if (i % parts !== 0) out.push(i * step * pps)
+  return out
+}
+
+export interface Measure {
+  /** The line's ends, in viewport pixels, cut to the view. */
+  x1: number
+  x2: number
+  /** Whether each end is in view, so gets its end stop. */
+  startShown: boolean
+  endShown: boolean
+  /** Where the words go: broken into the line, or beside it when the line is short. */
+  words: 'inside' | 'right' | 'left'
+}
+
+/** Room a time such as "12:34" takes beside or inside the line. */
+const TIME_WIDTH = 34
+
+/**
+ * The dimension line under the ruler for [start, end]: a line with end stops
+ * and the length written into it, as on a technical drawing. Null when none of
+ * it is in view.
+ */
+export function measureLine(start: number, end: number, pps: number, scrollOffset: number, viewportWidth: number): Measure | null {
+  const a = start * pps - scrollOffset
+  const b = end * pps - scrollOffset
+  if (pps <= 0 || b <= a || b < 0 || a > viewportWidth) return null
+  const x1 = Math.max(0, a)
+  const x2 = Math.min(viewportWidth, b)
+  const words = x2 - x1 >= TIME_WIDTH + 24 ? 'inside' : x2 + 3 * TIME_WIDTH <= viewportWidth ? 'right' : 'left'
+  return { x1, x2, startShown: a >= 0, endShown: b <= viewportWidth, words }
+}

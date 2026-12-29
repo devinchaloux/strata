@@ -30,7 +30,7 @@ export function BlockControls({ type, index, count, settings }: { type: BlockTyp
   const item = 'flex w-full items-center gap-2 rounded px-2 py-1 text-left hover:bg-accent disabled:opacity-40 disabled:hover:bg-transparent'
   return (
     <span className="flex items-center gap-0.5">
-      <button className={icon} style={style} onClick={() => setWidgetHidden(type, true)} title={`Hide ${name}`} aria-label={`Hide ${name}`}>
+      <button data-keeps-widget className={icon} style={style} onClick={() => setWidgetHidden(type, true)} title={`Hide ${name}`} aria-label={`Hide ${name}`}>
         <EyeOff size={13} />
       </button>
       <Popover>

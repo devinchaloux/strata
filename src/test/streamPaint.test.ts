@@ -1,11 +1,11 @@
 /**
  * Setting up streams from the sections (lib/streamPaint.ts; docs/decisions.md,
- * "Streams From the Sections"): guides from chosen layers, painting spans and
- * prominence cell by cell, and splitting.
+ * "Streams From the Sections"): filling and clearing stretches, setting a level
+ * in one, and splitting.
  */
 import { describe, it, expect } from 'vitest'
 import { addStream, addStreamSpan, findStreamSpan, labelStreamSpan, normalizeKeyframes, streamLayers, valueAt } from '@/lib/streams'
-import { cellAt, cellsBetween, clearStream, fillStream, gridBars, guideLines, isCovered, splitStreamSpan, streamEnds, stripLayers } from '@/lib/streamPaint'
+import { clearStream, fillStream, splitStreamSpan, streamEnds } from '@/lib/streamPaint'
 import { paintLevel, sectionLevel } from '@/lib/streamSections'
 import { makeDoc, makeLayer, makeSpan } from './fixtures'
 import type { StrataDocument } from '@/types/strata'
@@ -23,24 +23,8 @@ const spansOf = (doc: StrataDocument, layerId: string) =>
     .find((l) => l.id === layerId)!
     .data.spans.map((s) => [s.startTime, s.endTime])
 
-describe('guides', () => {
-  it('come from the chosen layers, or the one nearest phrase length', () => {
-    const { doc } = base()
-    expect(guideLines(doc, null)).toEqual([0, 8, 16, 24, 32])
-    expect(guideLines(doc, ['bars', 'phrases'])).toHaveLength(17)
-    // None chosen is a choice: no guides, not the default.
-    expect(guideLines(doc, [])).toEqual([])
-    // A chosen layer that is gone falls back to the default.
-    expect(guideLines(doc, ['gone'])).toEqual([0, 8, 16, 24, 32])
-  })
-
-  it('make cells, the track’s ends closing the first and last', () => {
-    expect(cellAt([8, 16], 3, 32)).toEqual([0, 8])
-    expect(cellAt([8, 16], 20, 32)).toEqual([16, 32])
-    expect(cellsBetween([8, 16, 24], 20, 5, 32)).toEqual([0, 24])
-  })
-
-  it('stream ends leave out the span being moved', () => {
+describe('stream ends', () => {
+  it('leave out the span being moved', () => {
     const { doc, layerId } = base()
     const made = addStreamSpan(doc, layerId, 8, 16)!
     expect(streamEnds(made.doc).sort((a, b) => a - b)).toEqual([8, 16])
@@ -55,8 +39,6 @@ describe('painting spans', () => {
     expect(spansOf(one, layerId)).toEqual([[8, 16]])
     const two = fillStream(one, layerId, 16, 24)
     expect(spansOf(two, layerId)).toEqual([[8, 24]])
-    expect(isCovered(two, layerId, 8, 24)).toBe(true)
-    expect(isCovered(two, layerId, 0, 8)).toBe(false)
   })
 
   it('continues the section it touches: its level, way of playing and role, and joins it, words and all', () => {
@@ -154,24 +136,6 @@ describe('splitting', () => {
   })
 })
 
-describe('the section strip', () => {
-  it('has a row for every guide layer, named or not, and else the coarsest named layer but bars', () => {
-    const { doc } = base()
-    // The default guide (the layer nearest phrase length) gets a row though it has no names.
-    expect(stripLayers(doc, null).map((l) => l.id)).toEqual(['phrases'])
-    expect(stripLayers(doc, ['bars', 'phrases']).map((l) => l.id)).toEqual(['phrases', 'bars'])
-    // No guides chosen: no rows, unless a layer is named.
-    expect(stripLayers(doc, [])).toEqual([])
-    const named = {
-      ...doc,
-      layers: doc.layers.map((l) => (l.id === 'phrases' && l.type === 'segmentation' ? { ...l, data: { ...l.data, spans: l.data.spans.map((s, k) => ({ ...s, label: `P${k + 1}` })) } } : l)),
-    }
-    expect(stripLayers(named, []).map((l) => l.id)).toEqual(['phrases'])
-    // The grid gives no row unless it is a guide.
-    expect(gridBars(doc, null)).toEqual([])
-  })
-})
-
 describe('where a new Streams block goes', () => {
   it('just under Segments', async () => {
     const { widgetBlocks } = await import('@/lib/widgets')
@@ -188,36 +152,5 @@ describe('snapToMoment', () => {
     expect(snapToMoment(104.3, [90, 105, 120], 3.8)).toBe(105)
     expect(snapToMoment(104.3, [104, 105], 3.8)).toBe(104)
     expect(snapToMoment(100, [90, 105], 3.8)).toBe(100)
-  })
-})
-
-describe('the beat grid as a guide', () => {
-  // 120 BPM in 4: a beat every 0.5 s, a bar every 2 s, over 0–32.
-  const withGrid = () => ({ ...base().doc, beatGrid: [{ id: 'g', start: 0, bpm: 120, beatsPerBar: 4 }] })
-
-  it('gives its bar lines, or every beat, and leaves out the default layer', async () => {
-    const { GRID_BARS, GRID_BEATS } = await import('@/lib/streamPaint')
-    const doc = withGrid()
-    const bars = guideLines(doc, [GRID_BARS])
-    expect(bars.slice(0, 3)).toEqual([0, 2, 4])
-    expect(bars).not.toContain(8.5)
-    expect(guideLines(doc, [GRID_BEATS]).slice(0, 3)).toEqual([0, 0.5, 1])
-    // With the phrases chosen too, both sets of lines.
-    expect(guideLines(doc, ['phrases', GRID_BARS])).toContain(8)
-  })
-
-  it('counts for nothing without a grid', async () => {
-    const { GRID_BARS } = await import('@/lib/streamPaint')
-    // No grid: falls back to the default layer, as with nothing chosen.
-    expect(guideLines(base().doc, [GRID_BARS])).toEqual([0, 8, 16, 24, 32])
-  })
-})
-
-describe('splitting where you click', () => {
-  it('picks the guide line nearest the click, strictly inside the span', async () => {
-    const { guideInside } = await import('@/lib/streamPaint')
-    const span = { startTime: 8, endTime: 24 }
-    expect(guideInside([8, 10, 12, 14, 24], span, 11.2)).toBe(12)
-    expect(guideInside([8, 24], span, 12)).toBeNull()
   })
 })

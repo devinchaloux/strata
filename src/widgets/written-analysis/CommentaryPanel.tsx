@@ -223,8 +223,8 @@ function Level({
       className={`group flex flex-col gap-1.5 border-l-2 py-1 pl-3 ${selected ? 'border-primary' : 'border-border'}`}
       style={{ marginLeft: depth * 14 }}
     >
-      <header className="flex items-baseline gap-2">
-        <span className="ink-heading">{layer.label}</span>
+      <header className="flex flex-wrap items-baseline gap-x-2">
+        <span className={`text-[13px] ${heading ? 'text-muted-foreground' : 'font-semibold text-foreground'}`}>{layer.label}</span>
         {heading && <h2 className={`font-semibold text-foreground ${reading ? 'text-xl' : 'text-sm'}`}>{heading}</h2>}
         <span className="text-xs tabular-nums text-muted-foreground">
           {mmss(span.startTime)}–{mmss(span.endTime)}

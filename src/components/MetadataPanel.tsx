@@ -21,13 +21,14 @@ import { CopyButton, PasteButton, PasteHint } from '@/components/CopyPaste'
 import { safeFill } from '@/lib/palette'
 import { formatTime, formatClock } from '@/lib/youtube'
 import { TimeInput } from './TimeInput'
+import { MergeIcon, SplitIcon } from './SpanIcons'
 import { TypePicker } from './TypePicker'
 import { labelFollowsType, letterFamily, familyLabels, termTitle, typeMatchingLabel } from '@/lib/vocabulary'
 import { blockForSpan, blockForRange } from '@/widgets/written-analysis/commentary'
 import { capFromBoundaryType } from '@/lib/segmentShape'
 import { slugify } from '@/lib/slug'
 import { ColorPicker } from '@/components/ui/color-picker'
-import { Field, inputClass } from '@/components/Field'
+import { Field, inputClass, quietClass, verbClass } from '@/components/Field'
 import { toAccidentals } from '@/lib/musicSymbols'
 import { barLength, barRange, segmentAt, sortedSegments } from '@/lib/beatGrid'
 import { CAP_ICONS } from '@/lib/capIcons'
@@ -218,7 +219,7 @@ function TimingGrid({
       <select
         aria-label={`${which === 'start' ? 'Start' : 'End'} boundary`}
         title="What happens at this end: a clean cut, a gradual arrival, or an elision"
-        className={`${inputClass} py-0.5 text-xs`}
+        className={`${inputClass} text-xs!`}
         value={value}
         onChange={(e) =>
           update(
@@ -257,7 +258,7 @@ function TimingGrid({
           <button
             onClick={toEnd.run}
             title={toEnd.title}
-            className="ml-auto shrink-0 rounded border border-border px-1.5 py-0.5 text-xs text-foreground hover:bg-accent"
+            className={`ml-auto shrink-0 ${quietClass}`}
           >
             To end
           </button>
@@ -345,7 +346,7 @@ function CommentaryPreview({ label, text, onOpen }: { label: string; text: strin
           type="button"
           onClick={onOpen}
           title="Edit above the diagram"
-          className="mb-1.5 w-full rounded border border-border bg-muted/40 px-2 py-1.5 text-left text-[13px] text-foreground hover:bg-accent"
+          className="mb-1.5 w-full rounded bg-(--guide-faint) px-2 py-1.5 text-left text-[13px] text-foreground hover:bg-accent"
         >
           <span className="line-clamp-3 whitespace-pre-line">{text}</span>
         </button>
@@ -354,7 +355,7 @@ function CommentaryPreview({ label, text, onOpen }: { label: string; text: strin
         type="button"
         onClick={onOpen}
         title="Write above the diagram, with formatting and links to other spans"
-        className="rounded border border-border px-2 py-1 text-xs text-foreground hover:bg-accent"
+        className={quietClass}
       >
         {text.trim() ? 'Edit in the commentary editor' : 'Write commentary'}
       </button>
@@ -433,8 +434,9 @@ function MergeMenu({ onBefore, onAfter }: { onBefore: (() => void) | null; onAft
         <button
           disabled={!onBefore && !onAfter}
           title="Merge with the span before or after"
-          className="flex items-center gap-1 rounded border border-border px-2 py-1 text-xs text-foreground hover:bg-accent disabled:opacity-40"
+          className={verbClass}
         >
+          <MergeIcon />
           Merge
           <ChevronDown size={11} aria-hidden />
         </button>
@@ -523,7 +525,7 @@ function SpanLinks({ span }: { span: Span }) {
       <span className="min-w-0 truncate text-muted-foreground" title="Boundaries they share move together">
         {text}
       </span>
-      <button onClick={onUnlink} className="shrink-0 rounded border border-border px-1.5 py-0.5 text-foreground hover:bg-accent" title="Move them separately from now on">
+      <button onClick={onUnlink} className={`shrink-0 ${quietClass}`} title="Move them separately from now on">
         Unlink
       </button>
     </div>
@@ -661,7 +663,7 @@ function SingleSpanPanel({ layer, span }: { layer: Layer; span: Span }) {
               aria-label="Previous span"
               disabled={!prevId}
               onClick={() => prevId && selectSpan(prevId)}
-              className="h-6 w-6 rounded border border-border text-foreground hover:bg-accent disabled:opacity-40"
+              className="h-6 w-6 rounded text-base leading-none text-foreground hover:bg-accent disabled:opacity-40"
             >
               ‹
             </button>
@@ -669,7 +671,7 @@ function SingleSpanPanel({ layer, span }: { layer: Layer; span: Span }) {
               aria-label="Next span"
               disabled={!nextId}
               onClick={() => nextId && selectSpan(nextId)}
-              className="h-6 w-6 rounded border border-border text-foreground hover:bg-accent disabled:opacity-40"
+              className="h-6 w-6 rounded text-base leading-none text-foreground hover:bg-accent disabled:opacity-40"
             >
               ›
             </button>
@@ -689,7 +691,7 @@ function SingleSpanPanel({ layer, span }: { layer: Layer; span: Span }) {
             <button
               type="button"
               onClick={() => update({ type: labelType.term.id })}
-              className="mt-1 self-start rounded border border-border px-1.5 py-0.5 text-xs text-foreground hover:bg-accent"
+              className={`mt-1 self-start ${quietClass}`}
               title="Use the type with this name; the label stays as you wrote it"
             >
               Set type: {termTitle(labelType.term)}
@@ -751,7 +753,7 @@ function SingleSpanPanel({ layer, span }: { layer: Layer; span: Span }) {
               title="One bar shorter; the spans after it move earlier"
               disabled={barsLong <= 1}
               onClick={() => resizeSpanByBars(layer.id, span.id, -1)}
-              className="h-6 w-6 rounded border border-border text-foreground hover:bg-accent disabled:opacity-40"
+              className="h-6 w-6 rounded text-base leading-none text-foreground hover:bg-accent disabled:opacity-40"
             >
               −
             </button>
@@ -774,7 +776,7 @@ function SingleSpanPanel({ layer, span }: { layer: Layer; span: Span }) {
               aria-label="One bar longer"
               title="One bar longer; the spans after it move later"
               onClick={() => resizeSpanByBars(layer.id, span.id, 1)}
-              className="h-6 w-6 rounded border border-border text-foreground hover:bg-accent"
+              className="h-6 w-6 rounded text-base leading-none text-foreground hover:bg-accent"
             >
               +
             </button>
@@ -997,13 +999,14 @@ function SingleSpanPanel({ layer, span }: { layer: Layer; span: Span }) {
       </div>
       {/* The span verbs everyone uses ("Where Controls Live"): Split, Merge,
           Copy, Paste, Copy to layer and Delete. */}
-      <div className="flex flex-wrap gap-1.5 whitespace-nowrap border-t bg-card px-3 py-2" style={{ borderColor: 'var(--hairline)' }}>
+      <div className="flex flex-wrap items-center gap-x-1 gap-y-1.5 whitespace-nowrap border-t bg-card px-2 py-2" style={{ borderColor: 'var(--hairline)' }}>
         <button
           onClick={handleSplit}
           disabled={!canSplit}
           title={canSplit ? 'Split at playhead' : 'Move the playhead inside this span to split'}
-          className="rounded border border-border px-2 py-1 text-xs text-foreground hover:bg-accent disabled:opacity-40"
+          className={verbClass}
         >
+          <SplitIcon />
           Split
         </button>
         <MergeMenu
@@ -1092,8 +1095,9 @@ function MultiSpanPanel({ entries }: { entries: SpanEntry[] }) {
           onClick={() => performMerge()}
           disabled={!eligibility.ok}
           title={mergeReason}
-          className="mb-4 w-full rounded bg-primary px-2 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-40"
+          className="mb-4 flex w-full items-center justify-center gap-1.5 rounded bg-primary px-2 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-40"
         >
+          <MergeIcon />
           {eligibility.ok ? `Merge ${spans.length} spans` : 'Merge'}
         </button>
         {!eligibility.ok && (

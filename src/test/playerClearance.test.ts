@@ -41,10 +41,10 @@ describe('dialogPlace', () => {
 })
 
 describe('overlayWithHole', () => {
-  it('cuts the player (plus clearance) out of a full-screen polygon', () => {
+  it('cuts the player, at its own size, out of a full-screen polygon', () => {
     const path = overlayWithHole(viewport, { x: 100, y: 700, w: 400, h: 200 })
     expect(path.startsWith('polygon(evenodd, 0px 0px, 1440px 0px, 1440px 900px, 0px 900px, 0px 0px')).toBe(true)
-    expect(path).toContain('92px 692px, 92px 900px, 508px 900px, 508px 692px, 92px 692px)')
+    expect(path).toContain('100px 700px, 100px 900px, 500px 900px, 500px 700px, 100px 700px)')
   })
 })
 

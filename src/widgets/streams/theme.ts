@@ -11,22 +11,24 @@ import { widgetBlocks } from '@/lib/widgets'
 export const STREAM_ROW_H = 26
 export const STREAM_GROUP_H = 22
 export const STREAM_ROW_GAP = 2
+/** The chart's last row, which adds a stream. Tall enough for the quick picker to sit under the last stream. */
+export const STREAM_ADD_H = 34
 /** The band above a stream's strand where its sections are named, in a stream that names any. */
 export const STREAM_CAPTION_H = 11
 
 /**
- * Half the strand's height at a prominence: 3.5 px tall at the lowest step,
+ * Half the strand's height at a prominence: 5.6 px tall at the lowest step,
  * 20 px in the foreground. A section is sound, so even the lowest step is
- * plainly there; silence is a gap (docs/decisions.md, "Streams Are Made of
- * Sections").
+ * plainly there; silence is a gap (docs/decisions.md, "Streams Is a Chart You
+ * Fill In").
  */
-export const halfHeight = (p: number): number => 1.75 + p * 8.25
+export const halfHeight = (p: number): number => 2.8 + p * 7.2
 /** Colour strength at a depth: a pale tint far back, nearly full up front. */
 export const inkOpacity = (d: number): number => 0.2 + d * 0.75
 
 export type StreamsRow =
   | { kind: 'group'; group: StreamsGroup; y: number; folded: boolean; count: number }
-  /** `h` is the row's height: taller when its sections carry names (STREAM_CAPTION_H); `mid` is the strand's centre line. */
+  /** `h` is the row's height: taller when its sections carry names (STREAM_CAPTION_H); `mid` is the strand's center line. */
   | { kind: 'stream'; layer: StreamsLayer; color: string; y: number; h: number; mid: number; indent: boolean }
   /** An empty group's drop zone, so there is somewhere to drop its first stream. */
   | { kind: 'empty'; groupId: string; y: number }

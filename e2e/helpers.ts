@@ -22,10 +22,12 @@ export async function addStreamsWith(page: Page, name: string): Promise<void> {
 }
 
 export async function addStream(page: Page, name: string): Promise<void> {
-  await page.getByRole('button', { name: 'Stream', exact: true }).click()
+  await page.getByRole('button', { name: 'Add stream', exact: true }).click()
   // The menu shows one family at a time; searching finds a name in any.
   await page.getByRole('textbox', { name: 'Search stream names' }).fill(name)
   await page.getByRole('option', { name: new RegExp(`^${name}\\b`) }).first().click()
+  // Until it has faded out, the menu takes the clicks meant for the chart under it.
+  await expect(page.getByRole('textbox', { name: 'Search stream names' })).toBeHidden()
 }
 
 /** The vertical middle of a stream's row, from its name in the header column. */
@@ -42,10 +44,4 @@ export async function drag(page: Page, x0: number, x1: number, y: number): Promi
   await page.mouse.move((x0 + x1) / 2, y, { steps: 4 })
   await page.mouse.move(x1, y, { steps: 4 })
   await page.mouse.up()
-}
-
-/** The selected stream span's times as the inspector shows them, as "0:53–1:53". */
-export async function inspectedRange(page: Page, name: string): Promise<string> {
-  const text = await page.getByText(new RegExp(`^${name} · `)).textContent()
-  return (text ?? '').split(' · ')[1] ?? ''
 }

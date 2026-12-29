@@ -8,6 +8,7 @@
  * and Paste Between Spans".
  */
 import { create } from 'zustand'
+import { KEY } from '@/lib/platform'
 import { useDocumentStore } from '@/store/documentStore'
 import { newGestureKey, withHistoryGroup } from '@/store/history'
 import { blockForSpan } from '@/widgets/written-analysis/commentary'
@@ -96,7 +97,7 @@ export function copySpans(spanIds: string[]): boolean {
  */
 export function pasteCheck(spanIds: string[]): { ok: boolean; reason: string | null } {
   const { copied } = useSpanClipboard.getState()
-  if (!copied.length) return { ok: false, reason: 'Copy a span first (Ctrl/⌘+C).' }
+  if (!copied.length) return { ok: false, reason: `Copy a span first (${KEY}C).` }
   if (copied.length === 1) {
     const ok = spanIds.some((id) => id !== copied[0].span.id)
     return { ok, reason: ok ? null : 'Select the spans to paste onto.' }

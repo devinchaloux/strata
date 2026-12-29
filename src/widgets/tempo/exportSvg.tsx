@@ -27,7 +27,7 @@ export function exportTempoLayers(doc: StrataDocument, layerIds?: string[]): Tem
 
 /** A scale label on a white tab, as the editor shows it over the drawing. */
 function label(text: string, x: number, top: number): string {
-  // IBM Plex Sans at 10px is under 5.6px a character; the tab only has to cover the guide line.
+  // Inter at 10px is about 5.6px a character; the tab only has to cover the guide line.
   const w = text.length * 5.6 + 4
   return (
     `<rect x="${x}" y="${top}" width="${w}" height="12" fill="#ffffff"/>` +

@@ -6,8 +6,8 @@
  * three lists of names (lib/streamVocab.ts).
  */
 import { describe, it, expect } from 'vitest'
-import { addGroup, addStream, addStreamSpan, findStreamSpan, orderedStreams, streamGroups, streamLayers, streamTerm, valueAt } from '@/lib/streams'
-import { endSectionAt, mergeSections, moveStrand, normalizeStreams, rampStart, sectionize, sectionLevel, setLevels, strandOf, syncRamps, withRamp } from '@/lib/streamSections'
+import { addGroup, addStream, addStreamSpan, findStreamSpan, orderedStreams, streamGroups, streamLayers, moveStreamEnd, streamTerm, valueAt } from '@/lib/streams'
+import { endSectionAt, fadesOut, mergeSections, moveStrand, normalizeStreams, rampDirection, rampEnds, rampRuns, rampStart, rampTarget, removeSections, sectionize, sectionLevel, setLevels, strandOf, withRamp } from '@/lib/streamSections'
 import { splitStreamSpan } from '@/lib/streamPaint'
 import { groupByFamily, groupStreams } from '@/lib/streamGroups'
 import { findStreamTerm, searchStreamVocab, withOwnTerm } from '@/lib/streamVocab'
@@ -83,25 +83,110 @@ describe('a file from before sections', () => {
 })
 
 describe('ramps', () => {
-  it('run from the chosen point into the next section’s level, or to silence at the end', () => {
+  /** `two` with the first section given a ramp from 5, to wherever a new ramp goes. */
+  const ramped = () => {
     const { doc, layerId, a, b } = two()
-    const ramped = normalizeStreams({ ...doc, layers: doc.layers.map((l) => (l.type === 'streams' ? { ...l, data: { ...l.data, spans: l.data.spans.map((s) => (s.id === a ? withRamp(s, 5) : s)) } } : l)) })
-    const s = findStreamSpan(ramped, a)!.span
+    return { layerId, a, b, doc: normalizeStreams({ ...doc, layers: doc.layers.map((l) => (l.type === 'streams' ? { ...l, data: { ...l.data, spans: l.data.spans.map((s) => (s.id === a ? withRamp(s, 5) : s)) } } : l)) }) }
+  }
+
+  it('run from the chosen point into the next section’s level when no end is given', () => {
+    const { doc, a } = ramped()
+    const s = findStreamSpan(doc, a)!.span
     expect(rampStart(s)).toBe(5)
     expect(valueAt(s, 3).prominence).toBe(0.5)
     expect(valueAt(s, 7.5).prominence).toBeCloseTo(0.75)
-    // The next section's level changes: the ramp follows it.
-    const lower = setLevels(ramped, [b], 0)
-    expect(valueAt(findStreamSpan(lower, a)!.span, 7.5).prominence).toBeCloseTo(0.25)
-    // The last section of a strand fades out.
-    const fade = syncRamps(spansOf(lower, layerId).map((x) => (x.id === b ? withRamp(x, 10) : x)))
-    expect(valueAt(fade.find((x) => x.id === b)!, 20).prominence).toBe(0)
+  })
+
+  it('keep the end they have, whatever follows', () => {
+    const { doc, a, b } = ramped()
+    const cut = removeSections(doc, [b])
+    expect(rampTarget(findStreamSpan(cut, a)!.span)).toBe(1)
+    // Set quieter than the ramp starts, what follows would turn it round, so it stays.
+    expect(rampTarget(findStreamSpan(setLevels(doc, [b], 0), a)!.span)).toBe(1)
+  })
+
+  it('follow the level they led into while they still go the same way', () => {
+    const { doc, a, b } = ramped()
+    const lower = setLevels(setLevels(doc, [a], 0), [b], 0.5)
+    expect(rampTarget(findStreamSpan(lower, a)!.span)).toBe(0.5)
+  })
+
+  it('go when their section is set to the level they were going to', () => {
+    const { doc, a } = ramped()
+    expect(rampStart(findStreamSpan(setLevels(doc, [a], 1), a)!.span)).toBeNull()
+    expect(rampTarget(findStreamSpan(setLevels(doc, [a], 0), a)!.span)).toBe(1)
+  })
+
+  it('keep their end when the section’s end moves, or it is cut or merged', () => {
+    const { doc, a, b } = ramped()
+    const shorter = findStreamSpan(moveStreamEnd(removeSections(doc, [b]), a, 'end', 8), a)!.span
+    expect([rampStart(shorter), rampTarget(shorter), shorter.keyframes[2].time]).toEqual([5, 1, 8])
+    const cut = normalizeStreams(splitStreamSpan(doc, a, [7.5]).doc)
+    const [first, second] = spansOf(cut, findStreamSpan(cut, a)!.layer.id)
+    expect(rampTarget(first)).toBeCloseTo(0.75)
+    expect([sectionLevel(second), rampTarget(second)]).toEqual([0.75, 1])
+    const joined = findStreamSpan(mergeSections(cut, [first.id, second.id])!.doc, first.id)!.span
+    expect([rampStart(joined), rampTarget(joined)]).toEqual([7.5, 1])
   })
 
   it('stay inside their section', () => {
     const { doc, a } = two()
     const s = withRamp(findStreamSpan(doc, a)!.span, 99)
     expect(rampStart(s)!).toBeLessThan(10)
+  })
+})
+
+describe('choosing the way a ramp goes', () => {
+  it('leads into what follows when that is the way chosen', () => {
+    expect(rampEnds(0, 1, 'up')).toEqual({ level: 0, target: 1 })
+    expect(rampEnds(1, 0.5, 'down')).toEqual({ level: 1, target: 0.5 })
+    // Just as prominent: the ramp arrives at it.
+    expect(rampEnds(1, 1, 'up')).toEqual({ level: 0, target: 1 })
+    expect(rampEnds(0, 0, 'down')).toEqual({ level: 1, target: 0 })
+  })
+
+  it('goes the way chosen before silence, or when what follows is the other way', () => {
+    expect(rampEnds(0.5, null, 'up')).toEqual({ level: 0.5, target: 1 })
+    expect(rampEnds(1, null, 'up')).toEqual({ level: 0, target: 1 })
+    expect(rampEnds(0.5, 0, 'up')).toEqual({ level: 0.5, target: 1 })
+    expect(rampEnds(0.5, 1, 'down')).toEqual({ level: 0.5, target: 0 })
+    expect(rampEnds(0, null, 'down')).toEqual({ level: 0, target: 0 })
+  })
+
+  it('turns round, its two levels trading places, and goes back', () => {
+    const { doc, a } = two()
+    const span = (d: StrataDocument) => findStreamSpan(d, a)!.span
+    const up = rampRuns(doc, [a], 'up')
+    expect([sectionLevel(span(up)), rampTarget(span(up)), rampDirection(span(up))]).toEqual([0.5, 1, 'up'])
+    const down = rampRuns(up, [a], 'down')
+    expect([sectionLevel(span(down)), rampTarget(span(down)), rampDirection(span(down))]).toEqual([1, 0.5, 'down'])
+    expect(rampRuns(down, [a], 'up')).toEqual(up)
+    expect(rampStart(span(rampRuns(up, [a], null)))).toBeNull()
+  })
+
+  it('is one ramp over touching sections, and each holds a step once it goes', () => {
+    const { doc, a, b } = two()
+    const both = rampRuns(setLevels(doc, [a, b], 0), [a, b], 'up')
+    const [x, y] = [a, b].map((id) => findStreamSpan(both, id)!.span)
+    expect(sectionLevel(x)).toBe(0)
+    expect(rampTarget(x)).toBeCloseTo(sectionLevel(y))
+    expect(rampTarget(y)).toBe(1)
+    const held = rampRuns(both, [a, b], null)
+    for (const id of [a, b]) expect([0, 0.5, 1]).toContain(sectionLevel(findStreamSpan(held, id)!.span))
+  })
+
+  it('starts where it is told, holding until then', () => {
+    const { doc, a } = two()
+    const s = findStreamSpan(rampRuns(doc, [a], 'up', () => 6), a)!.span
+    expect(rampStart(s)).toBe(6)
+    expect(valueAt(s, 5).prominence).toBe(0.5)
+  })
+
+  it('fades out only when it ends at the lowest level before silence', () => {
+    const { doc, a, b } = two()
+    const fade = findStreamSpan(rampRuns(doc, [b], 'down'), b)!.span
+    expect(fadesOut(fade, null)).toBe(true)
+    expect(fadesOut(fade, findStreamSpan(doc, a)!.span)).toBe(false)
   })
 })
 

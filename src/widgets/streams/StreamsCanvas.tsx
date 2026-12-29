@@ -1,621 +1,593 @@
 /**
- * StreamsCanvas — the streams' rows on the timeline, and every pointer
- * gesture on them (widgets/streams.md §5; docs/decisions.md, "Streams Are
- * Made of Sections"). Where Streams and Segments do the same thing, they do
- * it the same way:
+ * StreamsCanvas — the chart's rows on the timeline, and every pointer gesture
+ * on them (widgets/streams.md §5; docs/decisions.md, "Streams Is a Chart You
+ * Fill In"):
  *
- * - A click on a section selects it (paused, the playhead goes to its
- *   start); a double-click plays from there. Shift-click selects a run of
- *   sections in the same stream, or adds a section in another; ⌘ / Ctrl-click
- *   adds or takes one away.
- * - A section's edge drags; an edge two sections share moves for both, Alt
- *   moves one alone. The body drags the whole strand. A selected section's
- *   ramp starts at a handle that drags.
- * - Right-click: Split, Merge, Prominence, Playing, Role, Ramp, Leave short,
- *   Delete.
+ * - A click on a box, one stream in one column, selects it, and a silent one
+ *   starts to sound. A drag takes in more, across streams too; Shift-click
+ *   stretches the selection to a box, and Ctrl+click adds or drops a stream,
+ *   next to the others or not. A double-click goes inside a box.
+ * - An edge, where a stream comes in, goes out or changes, drags freely. It
+ *   catches on a column's line only when it is right beside it (Alt: never).
+ *   Holding still closes in on it until one pixel is 10 ms, and letting go
+ *   zooms back out. An edge that several selected streams share moves in all
+ *   of them, and Shift pulls two touching sections apart.
+ * - Alt-drag marks a stretch anywhere, with no columns; Shift+Alt-drag moves a
+ *   whole strand.
  *
- * Streams' own: the first pass is a grid (docs/decisions.md, "Streams Start
- * as a Grid"). With guides, a click or drag in silence switches streams on,
- * cell by cell and down across rows; a drag over a section switches the cells
- * it crosses off; a click on a section selects it. Without guides, a drag
- * draws a section freely and a section's body drags its strand. The tools (a
- * prominence brush, Split where I click) each change the pointer while on.
+ * With nothing to divide the track by, a drag selects the time it crosses and
+ * a click selects a section. What is then done to the selection is the keys',
+ * the quick picker's and the menus' business (./actions.ts).
  */
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useDocumentStore } from '@/store/documentStore'
 import { useUIStore } from '@/store/uiStore'
 import { computePps, scrollableWidth } from '@/lib/timeline'
-import { formatClock } from '@/lib/youtube'
+import { formatTime } from '@/lib/youtube'
+import { KEY } from '@/lib/platform'
 import { Playhead } from '@/components/Playhead'
-import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuLabel, ContextMenuSeparator, ContextMenuTrigger } from '@/components/ui/context-menu'
-import { cellAt, cellsBetween, clearStream, fillStream, guideInside, guideLines, splitStreamSpan, streamEnds } from '@/lib/streamPaint'
-import {
-  addStreamSpan,
-  blockSteps,
-  findStreamSpan,
-  fromStep,
-  isAttached,
-  moments,
-  moveSharedEdge,
-  moveStreamEnd,
-  nearMoment,
-  snapToMoment,
-  stepName,
-  toStep,
-  touchingSpan,
-  updateStreamSpan,
-} from '@/lib/streams'
-import { mergeSections, moveStrand, paintLevel, rampStart, removeSections, sectionLevel, setLevels, strandOf, withRamp } from '@/lib/streamSections'
-import { StreamsFigure, type SectionPart, type SpanMark } from './figure'
-import { sectionCaption, sectionPattern, type StreamsRow } from './theme'
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from '@/components/ui/context-menu'
+import { baseLayer, cellBeside, cellOf, offLine, sameKind, type Cell, type Columns } from '@/lib/streamChart'
+import { edgeAfter, edgesAt, moveEdges, reach, sectionsCrossed, setBlockLevel, type StreamBlock } from '@/lib/streamBlock'
+import { blockSteps, findStreamSpan, moments, snapToMoment, stepName, updateStreamSpan } from '@/lib/streams'
+import { moveStrand, rampStart, sectionAt, strandOf, withRamp } from '@/lib/streamSections'
+import { streamEnds } from '@/lib/streamPaint'
+import { segmentSpans } from '@/lib/layers'
+import { SELECT_BLUE } from '@/lib/palette'
+import { clearSelection, copyToSameKind, groupSelection, holds, isSilent, mergeSelection, middleStep, ramp, selectBoxes, selectedBlock, setProminence, splitAt, targetSections, toggleBox } from './actions'
+import { closeInOn, goInside, isCoarse } from './view'
+import { PICKER_H, QuickPicker } from './QuickPicker'
+import { StreamsFigure, type EdgeHit } from './figure'
+import { STREAM_ADD_H, STREAM_ROW_GAP, sectionCaption, sectionPattern, type StreamsRow } from './theme'
 import type { StrataDocument, StreamSpan, StreamsLayer } from '@/types/strata'
 
+/** How close, in pixels, a time selected or moved without columns comes to a moment before it lands on it. */
 const SNAP_PX = 6
-/** With Guides on there are far fewer lines to land on, so they reach further. */
-export const GUIDE_SNAP_PX = 12
-/** How far the pointer moves before a press on a section is a drag, not a click. */
+/** An edge is meant to be placed freely, so a line catches it only from right beside it, and closer still once zoomed in. */
+const EDGE_SNAP_PX = 4
+const EDGE_SNAP_FINE_PX = 2
+/** How far the pointer moves before a press is a drag, not a click. */
 const DRAG_PX = 3
+/** How long an edge is held still before the chart closes in on it, and how long it stays close after letting go. */
+const HOLD_MS = 450
+const RETURN_MS = 700
+const DOUBLE_MS = 400
 
 type Drag =
-  | { kind: 'end'; spanId: string; end: 'start' | 'end'; t: number }
-  // The edge two touching sections share, moving for both, as a Segments boundary does.
-  | { kind: 'edge'; leftId: string; rightId: string; t: number }
-  // A press on a section's body: a click selects it; a drag switches the cells it crosses off (the grid) or, with no guides, moves its strand.
-  // `grab` is where in the section the pointer took hold, `t0` the time there; `start` is where the section would begin.
-  | { kind: 'move'; spanId: string; layerId: string; grab: number; t0: number; start: number; from: number; x0: number; moved: boolean; mods: { shift: boolean; toggle: boolean } }
-  // The grid: cells from where it began to where the pointer is, in every stream from the first row to the one under the pointer, switched on or off.
-  | { kind: 'grid'; fromLayer: string; toLayer: string; from: number; t: number; how: 'on' | 'off' }
+  // A press in the rows until it is a click or a drag. `first` is the press that made Streams the widget being edited.
+  | { kind: 'press'; layerId: string; t: number; x0: number; y0: number; first: boolean; mods: { shift: boolean; toggle: boolean; alt: boolean } }
+  // The selection growing from where the drag began to the pointer.
+  | { kind: 'select'; fromLayer: string; toLayer: string; from: number; t: number; extend: boolean }
+  // An edge, in every stream it moves in. `columns` are the ones it was taken hold of among, since closing in changes them.
+  | { kind: 'edge'; hit: EdgeHit; layerIds: string[]; t: number; x0: number; moved: boolean; apart: boolean; columns: Columns | null }
   | { kind: 'ramp'; spanId: string; t: number }
+  // Alt-drag: a stretch marked freehand.
   | { kind: 'draw'; layerId: string; from: number; t: number }
-  // Painting by section: cells from where it began to where the pointer is, filled, cleared, or set to a level.
-  | { kind: 'paint'; layerId: string; from: number; t: number; how: 'fill' | 'clear' | 'level' }
+  // Shift+Alt-drag: a strand moves. `grab` is where in the section the pointer took hold; `start` is where the section would begin.
+  | { kind: 'move'; spanId: string; grab: number; start: number }
 
-/** The pointer for each tool, so it always shows which one is on. */
-const TOOL_CURSOR = { value: 'crosshair', split: 'col-resize' } as const
+type StreamRow = Extract<StreamsRow, { kind: 'stream' }>
 
-export function StreamsCanvas({ doc, rows, height, reading }: { doc: StrataDocument; rows: StreamsRow[]; height: number; reading: boolean }) {
+/** The box an edge belongs to: the one its section fills there, not one it only reaches a little way into. */
+function boxOfEdge(columns: Columns, s: StreamSpan, t: number): Cell {
+  const isEnd = Math.abs(s.endTime - t) < 2e-3
+  const cell = cellOf(columns, isEnd ? t - 2e-3 : t + 2e-3)
+  const inside = Math.min(cell[1], s.endTime) - Math.max(cell[0], s.startTime)
+  const further = isEnd ? s.startTime < cell[0] - 1e-3 : s.endTime > cell[1] + 1e-3
+  return (further && inside < (cell[1] - cell[0]) / 2 && cellBeside(columns, cell[0], cell[1], isEnd ? -1 : 1)) || cell
+}
+
+const toMs = (t: number) => Math.round(t * 1000) / 1000
+
+export function StreamsCanvas({ doc, rows, height, reading, columns }: { doc: StrataDocument; rows: StreamsRow[]; height: number; reading: boolean; columns: Columns | null }) {
   const zoom = useUIStore((s) => s.zoom)
   const scrollOffset = useUIStore((s) => s.scrollOffset)
   const viewportWidth = useUIStore((s) => s.viewportWidth)
   const selectedIds = useUIStore((s) => s.streamSpanIds)
   const selectedLayers = useUIStore((s) => s.streamLayerIds)
   const range = useUIStore((s) => s.streamRange)
+  const edge = useUIStore((s) => s.streamEdge)
   const active = useUIStore((s) => s.activeWidget === 'streams') && !reading
-  const guidesOn = useUIStore((s) => s.streamGuides)
-  const guideIds = useUIStore((s) => s.streamGuideLayerIds)
-  const paint = useUIStore((s) => s.streamPaint)
-  const paintStep = useUIStore((s) => s.streamPaintStep)
   const applyStreams = useDocumentStore((s) => s.applyStreams)
   const ref = useRef<HTMLDivElement>(null)
   const [drag, setDrag] = useState<Drag | null>(null)
-  // In split mode, the guide line a click would cut at, under the pointer.
-  const [splitAt, setSplitAt] = useState<number | null>(null)
-  const [nearMenu, setNearMenu] = useState<{ spanId: string; end: 'start' | 'end'; moment: number; x: number; y: number } | null>(null)
-  // The section the right-click menu is about.
-  const [menuId, setMenuId] = useState<string | null>(null)
+  const [hoverCell, setHoverCell] = useState<{ layerId: string; cell: Cell } | null>(null)
   const pps = computePps(zoom)
   const width = Math.max(scrollableWidth(doc.duration, zoom), viewportWidth)
   const steps = blockSteps(doc).prominence
+  // Where the last click landed, for Shift-click and for telling a double-click.
+  const anchor = useRef<{ layerId: string; cell: Cell } | null>(null)
+  const tapped = useRef<{ at: number; x: number; y: number; layerId: string; cell: Cell; filled: StrataDocument | null } | null>(null)
+  // Closing in on a held edge: the wait before it, where the pointer rests and last was, and the way back.
+  const close = useRef<{ hold?: number; leave?: number; restX: number; last: { x: number; t: number }; back: (() => void) | null }>({ restX: 0, last: { x: 0, t: 0 }, back: null })
+  useEffect(() => {
+    const c = close.current
+    return () => {
+      window.clearTimeout(c.hold)
+      window.clearTimeout(c.leave)
+    }
+  }, [])
 
-  const guideTimes = useMemo(() => guideLines(doc, guideIds), [doc, guideIds])
-  const showGuides = guidesOn && !reading
-  const painting = active && paint !== null && guideTimes.length > 0
-  /**
-   * The grid (docs/decisions.md, "Streams Start as a Grid"): with guides, a
-   * stream's row is cut into cells at the guide lines, and the first pass is
-   * whether each stream sounds in each cell. A click or drag in silence
-   * switches cells on, down across rows too; a drag over a section switches
-   * the cells it crosses off; a click on a section selects it for shaping.
-   */
-  const gridOn = active && guidesOn && guideTimes.length > 0 && paint === null
-  // The empty cell under the pointer, lit so the rows read as a grid.
-  const [hoverCell, setHoverCell] = useState<{ layerId: string; a: number; b: number } | null>(null)
-  /**
-   * What ends line up with: with Guides on, the guide lines and other
-   * streams' ends, so a bar line nearby doesn't win over the section the
-   * analyst meant; with Guides off, every moment.
-   */
-  const targetsFor = useCallback(
-    (d: StrataDocument, exceptId?: string) => (showGuides && guideTimes.length ? [...guideTimes, ...streamEnds(d, exceptId)] : moments(d, exceptId)),
-    [showGuides, guideTimes],
-  )
-
-  /** The document as a paint drag would leave it. */
-  const paintResult = useCallback(
-    (d: StrataDocument, p: Extract<Drag, { kind: 'paint' }>): StrataDocument => {
-      const [a, b] = cellsBetween(guideTimes, p.from, p.t, d.duration)
-      if (p.how === 'fill') return fillStream(d, p.layerId, a, b, blockSteps(d).prominence)
-      if (p.how === 'clear') return clearStream(d, p.layerId, a, b)
-      return paintLevel(d, p.layerId, a, b, fromStep(paintStep, blockSteps(d).prominence))
-    },
-    [guideTimes, paintStep],
-  )
-
-  /** The streams a grid drag covers: from the row it began in to the row under the pointer, as drawn. */
+  const streamRows = useMemo(() => rows.filter((r): r is StreamRow => r.kind === 'stream'), [rows])
   const layersBetween = useCallback(
-    (fromLayer: string, toLayer: string): string[] => {
-      const order = rows.filter((r): r is Extract<StreamsRow, { kind: 'stream' }> => r.kind === 'stream').map((r) => r.layer.id)
-      const i = order.indexOf(fromLayer)
-      const j = order.indexOf(toLayer)
-      if (i < 0 || j < 0) return [fromLayer]
-      return order.slice(Math.min(i, j), Math.max(i, j) + 1)
+    (a: string, b: string): string[] => {
+      const order = streamRows.map((r) => r.layer.id)
+      const [i, j] = [order.indexOf(a), order.indexOf(b)]
+      return i < 0 || j < 0 ? [b] : order.slice(Math.min(i, j), Math.max(i, j) + 1)
     },
-    [rows],
+    [streamRows],
   )
 
-  /** The document as a grid drag would leave it: the cells crossed, on or off, in each stream it covers. */
-  const gridResult = useCallback(
-    (d: StrataDocument, g: Extract<Drag, { kind: 'grid' }>): StrataDocument => {
-      const [a, b] = cellsBetween(guideTimes, g.from, g.t, d.duration)
-      return layersBetween(g.fromLayer, g.toLayer).reduce((acc, id) => (g.how === 'on' ? fillStream(acc, id, a, b, blockSteps(acc).prominence) : clearStream(acc, id, a, b)), d)
+  /** The boxes a drag covers: whole columns, or the time crossed without any; with Shift, stretched from what was selected. */
+  const covered = useCallback(
+    (g: Extract<Drag, { kind: 'select' }>): StreamBlock => {
+      let [from, to] = columns ? [cellOf(columns, Math.min(g.from, g.t))[0], cellOf(columns, Math.max(g.from, g.t))[1]] : [Math.min(g.from, g.t), Math.max(g.from, g.t)]
+      let layerIds = layersBetween(g.fromLayer, g.toLayer)
+      if (g.extend && range && selectedLayers.length) {
+        ;[from, to] = [Math.min(from, range.from), Math.max(to, range.to)]
+        const at = streamRows.flatMap((r, i) => (layerIds.includes(r.layer.id) || selectedLayers.includes(r.layer.id) ? [i] : []))
+        layerIds = streamRows.slice(Math.min(...at), Math.max(...at) + 1).map((r) => r.layer.id)
+      }
+      return { layerIds, from, to, cuts: columns ? [] : undefined }
     },
-    [guideTimes, layersBetween],
+    [columns, layersBetween, range, selectedLayers, streamRows],
   )
+
+  // The boxes to draw: the ones a press or a drag is making, or the ones selected.
+  const block = useMemo((): StreamBlock | null => {
+    if (reading) return null
+    if (drag?.kind === 'select') return covered(drag)
+    if (drag?.kind === 'press' && columns && !drag.mods.shift && !drag.mods.toggle && !drag.mods.alt) {
+      const [from, to] = cellOf(columns, drag.t)
+      return { layerIds: [drag.layerId], from, to, cuts: [] }
+    }
+    return range ? { layerIds: selectedLayers, from: range.from, to: range.to, cuts: range.cuts } : null
+  }, [reading, drag, covered, columns, range, selectedLayers])
+
+  /** A stretch marked freehand, at the middle step. */
+  const drawn = useCallback((d: StrataDocument, g: Extract<Drag, { kind: 'draw' }>) => setBlockLevel(d, { layerIds: [g.layerId], from: Math.min(g.from, g.t), to: Math.max(g.from, g.t) }, middleStep(blockSteps(d).prominence)), [])
 
   // While dragging, draw the document as it would be after the drop.
   const shown = useMemo(() => {
-    if (!drag) return { doc, rows }
-    let d = doc
-    if (drag.kind === 'end') d = moveStreamEnd(doc, drag.spanId, drag.end, drag.t)
-    else if (drag.kind === 'edge') d = moveSharedEdge(doc, drag.leftId, drag.rightId, drag.t)
-    else if (drag.kind === 'move') d = drag.moved ? moveStrand(doc, drag.spanId, drag.start) : doc
-    else if (drag.kind === 'ramp') d = updateStreamSpan(doc, drag.spanId, (s) => withRamp(s, drag.t))
-    else if (drag.kind === 'paint') d = paintResult(doc, drag)
-    else if (drag.kind === 'grid') d = gridResult(doc, drag)
-    else {
-      const made = addStreamSpan(doc, drag.layerId, drag.from, drag.t)
-      if (made) d = made.doc
-    }
-    // Same rows and places; each stream as it would be. A row the drop would
-    // open (an overlap) appears when it lands.
+    const d =
+      drag?.kind === 'edge' && drag.moved ? moveEdges(doc, drag.layerIds, drag.hit.t, drag.t, drag.apart)
+      : drag?.kind === 'move' ? moveStrand(doc, drag.spanId, drag.start)
+      : drag?.kind === 'ramp' ? updateStreamSpan(doc, drag.spanId, (s) => withRamp(s, drag.t))
+      : drag?.kind === 'draw' ? drawn(doc, drag)
+      : doc
+    if (d === doc) return { doc, rows }
     const byId = new Map(d.layers.map((l) => [l.id, l]))
     return { doc: d, rows: rows.map((r) => (r.kind === 'stream' ? { ...r, layer: (byId.get(r.layer.id) as StreamsLayer | undefined) ?? r.layer } : r)) }
-  }, [doc, rows, drag, paintResult, gridResult])
+  }, [doc, rows, drag, drawn])
 
-  // Attached dots and near misses, while editing only.
-  const marks = useMemo(() => {
-    if (!active) return undefined
-    const out = new Map<string, SpanMark>()
-    for (const row of shown.rows) {
-      if (row.kind !== 'stream') continue
-      for (const s of row.layer.data.spans) {
-        const at = targetsFor(shown.doc, s.id)
-        const attached = (['start', 'end'] as const).filter((e) => isAttached(e === 'start' ? s.startTime : s.endTime, at))
-        const near = (['start', 'end'] as const)
-          .filter((e) => !(e === 'start' ? s.startApart : s.endApart))
-          // A shared edge is never "near a moment": its neighbour is on it.
-          .filter((e) => !touchingSpan(shown.doc, s.id, e))
-          .map((e) => ({ end: e, moment: nearMoment(e === 'start' ? s.startTime : s.endTime, at) }))
-          .filter((n): n is { end: 'start' | 'end'; moment: number } => n.moment !== null)
-        out.set(s.id, { attached, near })
-      }
-    }
-    return out
-  }, [active, shown, targetsFor])
+  // The edge in hand, or the one last picked, and where it is now.
+  const held = useMemo(() => {
+    if (!active) return null
+    if (drag?.kind === 'edge') return { layerIds: drag.layerIds, lead: drag.hit.layerId, t: drag.moved ? edgeAfter(doc, shown.doc, drag.hit.layerId, drag.hit.t) : drag.hit.t }
+    return edge && !drag ? { layerIds: edge.layerIds, lead: edge.layerIds[0], t: edge.t } : null
+  }, [active, drag, doc, shown, edge])
 
-  const selected = useMemo(() => new Set(reading ? [] : selectedIds), [reading, selectedIds])
+  // ── Where the pointer is ──
+
   const timeAt = (clientX: number) => {
     const rect = ref.current?.getBoundingClientRect()
-    return rect ? Math.max(0, Math.min(doc.duration, (clientX - rect.left + scrollOffset) / pps)) : 0
+    const ui = useUIStore.getState()
+    return rect ? Math.max(0, Math.min(doc.duration, (clientX - rect.left + ui.scrollOffset) / computePps(ui.zoom))) : 0
   }
-  const snapped = (t: number, alt: boolean, exceptId?: string) => {
-    if (alt) return t
-    return snapToMoment(t, targetsFor(doc, exceptId), (showGuides && guideTimes.length ? GUIDE_SNAP_PX : SNAP_PX) / pps)
-  }
-  const rowAt = (clientY: number) => {
+  const rowAt = (clientY: number): StreamRow | null => {
     const rect = ref.current?.getBoundingClientRect()
     const y = rect ? clientY - rect.top : -1
-    const r = rows.find((x) => x.kind === 'stream' && y >= x.y && y < x.y + x.h)
-    return r && r.kind === 'stream' ? r : null
+    // The hairline between two rows belongs to the one above it.
+    return streamRows.find((r) => y >= r.y && y < r.y + r.h + 2) ?? null
   }
-  const toast = (text: string, undo = false) => useUIStore.getState().showToast(text, { undo })
+  /** A time without columns, on a moment when it is near one. */
+  const landed = (t: number, exceptId?: string) => snapToMoment(t, columns ? [...columns.lines, ...streamEnds(doc, exceptId)] : moments(doc, exceptId), SNAP_PX / pps)
 
-  // ── Selecting, as on Segments ──
+  // ── Clicks ──
 
-  /** A click on a section: plain selects (and, paused, seeks); Shift selects a run in its stream or adds one in another; ⌘ / Ctrl toggles. */
-  const clickSection = (layerId: string, span: StreamSpan, mods: { shift: boolean; toggle: boolean }) => {
+  const seekTo = (t: number) => {
     const ui = useUIStore.getState()
-    if (mods.toggle) return ui.toggleStreamSpan(layerId, span.id)
-    if (mods.shift && ui.streamSpanId) {
-      const anchor = findStreamSpan(doc, ui.streamSpanId)
-      if (anchor && anchor.layer.id === layerId) {
-        const sorted = [...anchor.layer.data.spans].sort((a, b) => a.startTime - b.startTime)
-        const i = sorted.findIndex((s) => s.id === anchor.span.id)
-        const j = sorted.findIndex((s) => s.id === span.id)
-        const run = sorted.slice(Math.min(i, j), Math.max(i, j) + 1).map((s) => s.id)
-        const elsewhere = ui.streamSpanIds.filter((id) => findStreamSpan(doc, id)?.layer.id !== layerId)
-        return ui.selectStreamSpans([...elsewhere, ...run.filter((id) => id !== anchor.span.id), anchor.span.id], layerId)
-      }
-      if (!ui.streamSpanIds.includes(span.id)) return ui.toggleStreamSpan(layerId, span.id)
-      return
+    const x = t * computePps(ui.zoom) - ui.scrollOffset
+    // Paused, the playhead goes where the box starts, so pressing play starts
+    // there; not when that would scroll the chart away from the click.
+    if (ui.playbackState !== 'playing' && x >= 0 && x <= ui.viewportWidth) ui.requestSeek(t)
+  }
+
+  const click = (d: Extract<Drag, { kind: 'press' }>, e: React.PointerEvent) => {
+    const { layerId, mods } = d
+    const cell = columns ? cellOf(columns, d.t) : null
+    const last = tapped.current
+    tapped.current = null
+    if (mods.alt) return
+    if (mods.toggle) {
+      if (cell) anchor.current = { layerId, cell }
+      return toggleBox(layerId, cell, columns)
     }
-    ui.selectStream(layerId, span.id)
-    // Paused, a click also moves the playhead to the section, so pressing play
-    // starts there; while playing it only selects (as on Segments).
-    if (ui.playbackState !== 'playing') ui.requestSeek(span.startTime)
+    if (!columns || !cell) {
+      const layer = streamRows.find((r) => r.layer.id === layerId)?.layer
+      const s = layer && sectionAt(layer, d.t)
+      if (!s) return useUIStore.getState().selectStream(layerId, null)
+      selectBoxes([layerId], layerId, s.startTime, s.endTime, null)
+      return seekTo(s.startTime)
+    }
+    if (mods.shift && range) {
+      const from = anchor.current ?? { layerId: selectedLayers[0] ?? layerId, cell: [range.from, range.to] as Cell }
+      return selectBoxes(layersBetween(from.layerId, layerId), from.layerId, Math.min(from.cell[0], cell[0]), Math.max(from.cell[1], cell[1]), columns)
+    }
+    // The second click of two is told by where the pointer is, not by the box
+    // under it: the first can open the Inspector, which moves the boxes.
+    if (last && performance.now() - last.at < DOUBLE_MS && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 6) {
+      const store = useDocumentStore.getState()
+      // Going in isn't a wish to fill the box, so the first click's fill goes.
+      if (last.filled && store.document === last.filled) useDocumentStore.temporal.getState().undo()
+      return goInside(last.cell[0], last.cell[1])
+    }
+    anchor.current = { layerId, cell }
+    selectBoxes([layerId], layerId, cell[0], cell[1], columns)
+    let filled: StrataDocument | null = null
+    // The click that starts editing Streams only selects.
+    if (!d.first && isSilent(doc, { layerIds: [layerId], from: cell[0], to: cell[1], cuts: [] })) {
+      setProminence(middleStep(steps))
+      filled = useDocumentStore.getState().document
+    }
+    tapped.current = { at: performance.now(), x: e.clientX, y: e.clientY, layerId, cell, filled }
+    seekTo(cell[0])
   }
 
   // ── Starting a gesture ──
 
-  /** Start a tool's work in a stream's row at the pointer. */
-  const startTool = (e: React.PointerEvent, layerId: string, span: StreamSpan | null) => {
-    const t = timeAt(e.clientX)
-    if (paint === 'split') {
-      // Split where you click: at the guide line nearest the click, inside the section.
-      if (!span) return toast('Click inside a section to split it at a guide line')
-      const at = guideInside(guideTimes, span, t)
-      if (at === null) return toast('No guide line inside this section')
-      useUIStore.getState().selectStream(layerId, span.id)
-      applyStreams((d) => splitStreamSpan(d, span.id, [at]).doc)
-      return toast(`Split at ${formatClock(at)}`, true)
-    }
-    ;(e.currentTarget as Element).setPointerCapture?.(e.pointerId)
-    if (paint === 'value') {
-      const layer = rows.find((r) => r.kind === 'stream' && r.layer.id === layerId)
-      if (!layer || layer.kind !== 'stream' || !layer.layer.data.spans.length) return toast('Nothing sounds in this stream yet: switch it on first')
-      setDrag({ kind: 'paint', layerId, from: t, t, how: 'level' })
-    }
-  }
-
-  const onSectionPointerDown = (e: React.PointerEvent, layerId: string, span: StreamSpan, part: SectionPart) => {
-    if (reading || e.button !== 0) return
-    e.stopPropagation()
-    // While a tool is on, a section's body takes the tool, but its edges and
-    // ramp handle still drag: an edge is never "paint here".
-    if (painting && part === 'body') return startTool(e, layerId, span)
-    ;(e.target as Element).setPointerCapture?.(e.pointerId)
-    if (part === 'body') {
-      const t = timeAt(e.clientX)
-      setDrag({ kind: 'move', spanId: span.id, layerId, grab: t - span.startTime, t0: t, start: span.startTime, from: span.startTime, x0: e.clientX, moved: false, mods: { shift: e.shiftKey, toggle: e.metaKey || e.ctrlKey } })
-      return
-    }
-    // An edge press selects nothing, as a Segments boundary's doesn't: selecting
-    // would open the Inspector, which narrows the timeline under the drag.
-    if (part === 'ramp') {
-      setDrag({ kind: 'ramp', spanId: span.id, t: rampStart(span) ?? span.startTime })
-      return
-    }
-    // Where another section touches this end, the edge they share moves for
-    // both; Alt moves this end alone.
-    const other = e.altKey ? null : touchingSpan(doc, span.id, part)
-    if (other) {
-      const [leftId, rightId] = part === 'end' ? [span.id, other.id] : [other.id, span.id]
-      setDrag({ kind: 'edge', leftId, rightId, t: part === 'start' ? span.startTime : span.endTime })
-      return
-    }
-    setDrag({ kind: 'end', spanId: span.id, end: part, t: part === 'start' ? span.startTime : span.endTime })
-  }
+  // The canvas keeps the pointer: what it was pressed on can be redrawn while it drags.
+  const keepPointer = (e: React.PointerEvent) => ref.current?.setPointerCapture?.(e.pointerId)
 
   const onRowPointerDown = (e: React.PointerEvent) => {
     if (reading || e.button !== 0) return
     const row = rowAt(e.clientY)
     if (!row) return
-    if (painting) return startTool(e, row.layer.id, null)
-    useUIStore.getState().selectStream(row.layer.id, null)
-    ;(e.currentTarget as Element).setPointerCapture?.(e.pointerId)
-    // With guides, silence is a grid of cells to switch on; without, a drag draws a section freely.
-    if (gridOn) {
-      const t = timeAt(e.clientX)
-      setHoverCell(null)
-      setDrag({ kind: 'grid', fromLayer: row.layer.id, toLayer: row.layer.id, from: t, t, how: 'on' })
-      return
-    }
-    const t = snapped(timeAt(e.clientX), e.altKey)
-    setDrag({ kind: 'draw', layerId: row.layer.id, from: t, t })
+    keepPointer(e)
+    setHoverCell(null)
+    setDrag({ kind: 'press', layerId: row.layer.id, t: timeAt(e.clientX), x0: e.clientX, y0: e.clientY, first: !active, mods: { shift: e.shiftKey, toggle: e.metaKey || e.ctrlKey, alt: e.altKey } })
+  }
+
+  const onEdgePointerDown = (e: React.PointerEvent, hit: EdgeHit) => {
+    // With a modifier held, a press here is about the box, as it is beside it.
+    if (reading || e.button !== 0 || e.ctrlKey || e.metaKey || e.altKey) return
+    e.stopPropagation()
+    keepPointer(e)
+    setHoverCell(null)
+    window.clearTimeout(close.current.leave)
+    close.current.restX = e.clientX
+    const own = selectedBlock()
+    const layer = streamRows.find((r) => r.layer.id === hit.layerId)?.layer
+    const at = own && layer && own.layerIds.includes(hit.layerId) ? reach(layer, own) : null
+    const together = own && at && hit.t >= at[0] - 1e-3 && hit.t <= at[1] + 1e-3 ? edgesAt(doc, own.layerIds, hit.t) : []
+    setDrag({ kind: 'edge', hit, layerIds: [hit.layerId, ...together.filter((id) => id !== hit.layerId)], t: hit.t, x0: e.clientX, moved: false, apart: e.shiftKey, columns })
+  }
+
+  const onRampPointerDown = (e: React.PointerEvent, span: StreamSpan) => {
+    if (reading || e.button !== 0) return
+    e.stopPropagation()
+    keepPointer(e)
+    setDrag({ kind: 'ramp', spanId: span.id, t: rampStart(span) ?? span.startTime })
   }
 
   // ── Moving ──
 
+  /** An edge that rests while it is dragged closes in, once per drag. */
+  const waitToCloseIn = (clientX: number) => {
+    const c = close.current
+    window.clearTimeout(c.hold)
+    c.restX = clientX
+    if (c.back || !isCoarse(useUIStore.getState().zoom)) return
+    c.hold = window.setTimeout(() => {
+      const rect = ref.current?.getBoundingClientRect()
+      // Where the pointer is by now: a small drift doesn't start the wait again, but it counts.
+      if (rect) c.back = closeInOn(c.last.t, c.last.x - rect.left)
+    }, HOLD_MS)
+  }
+
   const onPointerMove = (e: React.PointerEvent) => {
-    if (painting && paint === 'split' && !drag) {
-      // The section under the pointer, and its guide line nearest the pointer.
-      const row = rowAt(e.clientY)
-      const t = timeAt(e.clientX)
-      const span = row?.layer.data.spans.find((sp) => sp.startTime <= t && sp.endTime >= t)
-      setSplitAt(span ? guideInside(guideTimes, span, t) : null)
-      return
-    }
     if (!drag) {
-      // Over silence in the grid, light the cell a click would switch on.
-      if (!gridOn) return hoverCell && setHoverCell(null)
-      const row = rowAt(e.clientY)
-      const t = timeAt(e.clientX)
-      const over = row?.layer.data.spans.some((sp) => sp.startTime <= t && sp.endTime > t)
-      if (!row || over) return hoverCell && setHoverCell(null)
-      const [a, b] = cellAt(guideTimes, t, doc.duration)
-      if (!hoverCell || hoverCell.layerId !== row.layer.id || hoverCell.a !== a) setHoverCell({ layerId: row.layer.id, a, b })
+      // Over a silent box, light it: a click there makes it sound.
+      const row = active && columns ? rowAt(e.clientY) : null
+      if (!row || !columns) return hoverCell && setHoverCell(null)
+      const cell = cellOf(columns, timeAt(e.clientX))
+      if (!isSilent(doc, { layerIds: [row.layer.id], from: cell[0], to: cell[1], cuts: [] })) return hoverCell && setHoverCell(null)
+      if (hoverCell?.layerId !== row.layer.id || hoverCell.cell[0] !== cell[0] || hoverCell.cell[1] !== cell[1]) setHoverCell({ layerId: row.layer.id, cell })
       return
     }
-    if (drag.kind === 'paint') return setDrag({ ...drag, t: timeAt(e.clientX) })
-    if (drag.kind === 'grid') return setDrag({ ...drag, t: timeAt(e.clientX), toLayer: rowAt(e.clientY)?.layer.id ?? drag.toLayer })
+    const t = timeAt(e.clientX)
+    if (drag.kind === 'press') {
+      const row = rowAt(e.clientY)
+      const elsewhere = !!row && row.layer.id !== drag.layerId
+      if (!elsewhere && Math.abs(e.clientX - drag.x0) < DRAG_PX) return
+      if (drag.mods.alt) {
+        const layer = streamRows.find((r) => r.layer.id === drag.layerId)?.layer
+        const s = drag.mods.shift && layer ? sectionAt(layer, drag.t) : undefined
+        if (s) return setDrag({ kind: 'move', spanId: s.id, grab: drag.t - s.startTime, start: s.startTime })
+        return setDrag({ kind: 'draw', layerId: drag.layerId, from: toMs(drag.t), t: toMs(t) })
+      }
+      // A finger drags the diagram sideways, and taps to select.
+      if (e.pointerType === 'touch' || drag.mods.toggle) return
+      // Within its own box a press is still a click, however unsteady.
+      if (columns && !elsewhere && cellOf(columns, drag.t)[0] === cellOf(columns, t)[0]) return
+      return setDrag({ kind: 'select', fromLayer: drag.layerId, toLayer: row?.layer.id ?? drag.layerId, from: columns ? drag.t : landed(drag.t), t: columns ? t : landed(t), extend: drag.mods.shift })
+    }
+    if (drag.kind === 'select') return setDrag({ ...drag, t: columns ? t : landed(t), toLayer: rowAt(e.clientY)?.layer.id ?? drag.toLayer })
+    if (drag.kind === 'edge') {
+      if (!drag.moved && Math.abs(e.clientX - drag.x0) < DRAG_PX) return
+      const line = columns ? columns.lines.reduce((a, b) => (Math.abs(b - t) < Math.abs(a - t) ? b : a)) : null
+      const catches = close.current.back ? EDGE_SNAP_FINE_PX : EDGE_SNAP_PX
+      const to = line !== null && !e.altKey && Math.abs(line - t) * pps < catches ? line : toMs(t)
+      close.current.last = { x: e.clientX, t: to }
+      if (!drag.moved || Math.abs(e.clientX - close.current.restX) > 4) waitToCloseIn(e.clientX)
+      return setDrag({ ...drag, moved: true, t: to, apart: e.shiftKey })
+    }
     if (drag.kind === 'move') {
-      if (!drag.moved && Math.abs(e.clientX - drag.x0) < DRAG_PX && !(gridOn && rowAt(e.clientY)?.layer.id !== drag.layerId)) return
-      // In the grid, dragging over a section switches the cells it crosses off.
-      if (gridOn) return setDrag({ kind: 'grid', fromLayer: drag.layerId, toLayer: rowAt(e.clientY)?.layer.id ?? drag.layerId, from: drag.t0, t: timeAt(e.clientX), how: 'off' })
-      // The strand keeps its length; whichever of its ends lands nearer a moment snaps to it.
+      // The strand keeps its length; whichever of its ends is nearer a line lands on it.
       const strand = strandOf(doc, drag.spanId)
       const hit = findStreamSpan(doc, drag.spanId)
       if (!hit || !strand.length) return
       const lead = hit.span.startTime - strand[0].startTime
       const len = strand[strand.length - 1].endTime - strand[0].startTime
-      const raw = timeAt(e.clientX) - drag.grab - lead
-      const byStart = snapped(raw, e.altKey, strand[0].id)
-      const byEnd = snapped(raw + len, e.altKey, strand[strand.length - 1].id) - len
-      const options = [byStart, byEnd].filter((x) => x !== raw)
+      const raw = t - drag.grab - lead
+      const options = [landed(raw, strand[0].id), landed(raw + len, strand[strand.length - 1].id) - len].filter((x) => x !== raw)
       const s0 = options.length ? options.reduce((a, c) => (Math.abs(c - raw) < Math.abs(a - raw) ? c : a)) : raw
-      return setDrag({ ...drag, moved: true, start: s0 + lead })
+      return setDrag({ ...drag, start: s0 + lead })
     }
-    if (drag.kind === 'edge') return setDrag({ ...drag, t: snapped(timeAt(e.clientX), e.altKey, drag.leftId) })
     if (drag.kind === 'ramp') {
-      // Snaps to the guides (a bar, a phrase), as the ramp often starts on one.
       const hit = findStreamSpan(doc, drag.spanId)
-      if (!hit) return
-      const t = snapped(timeAt(e.clientX), e.altKey, drag.spanId)
-      return setDrag({ ...drag, t: Math.max(hit.span.startTime, Math.min(hit.span.endTime - 0.05, t)) })
+      if (hit) setDrag({ ...drag, t: Math.max(hit.span.startTime, Math.min(hit.span.endTime - 0.05, e.altKey ? toMs(t) : landed(t, drag.spanId))) })
+      return
     }
-    const t = snapped(timeAt(e.clientX), e.altKey, drag.kind === 'end' ? drag.spanId : undefined)
-    setDrag({ ...drag, t })
+    setDrag({ ...drag, t: toMs(t) })
   }
 
-  const onPointerUp = () => {
+  /** An edge let go of: moved, picked for ← and →, and its box selected if it wasn't. */
+  const dropEdge = (d: Extract<Drag, { kind: 'edge' }>) => {
+    const c = close.current
+    window.clearTimeout(c.hold)
+    if (c.back) {
+      const back = c.back
+      c.leave = window.setTimeout(() => {
+        c.back = null
+        back()
+      }, RETURN_MS)
+    }
+    if (d.moved) applyStreams((doc0) => moveEdges(doc0, d.layerIds, d.hit.t, d.t, d.apart))
+    const after = useDocumentStore.getState().document ?? doc
+    const t = d.moved ? edgeAfter(doc, after, d.hit.layerId, d.hit.t) : d.hit.t
+    const own = selectedBlock()
+    // An edge of something selected leaves the selection as it is, however far it went.
+    const selected = own && own.layerIds.includes(d.hit.layerId) && sectionsCrossed(after, { ...own, layerIds: [d.hit.layerId] }).some((s) => Math.abs(s.startTime - t) < 2e-3 || Math.abs(s.endTime - t) < 2e-3)
+    const s = findStreamSpan(after, d.hit.spanId)?.span
+    if (!selected && s) {
+      const [from, to] = d.columns ? boxOfEdge(d.columns, s, t) : [s.startTime, s.endTime]
+      selectBoxes([d.hit.layerId], d.hit.layerId, from, to, d.columns)
+    }
+    useUIStore.getState().setStreamEdge({ t, layerIds: d.layerIds })
+  }
+
+  const onPointerUp = (e: React.PointerEvent) => {
     if (!drag) return
     const d = drag
     setDrag(null)
-    if (d.kind === 'end') return applyStreams((doc0) => moveStreamEnd(doc0, d.spanId, d.end, d.t))
-    if (d.kind === 'edge') return applyStreams((doc0) => moveSharedEdge(doc0, d.leftId, d.rightId, d.t))
+    if (d.kind === 'press') return click(d, e)
+    if (d.kind === 'edge') return dropEdge(d)
     if (d.kind === 'ramp') return applyStreams((doc0) => updateStreamSpan(doc0, d.spanId, (s) => withRamp(s, d.t)))
-    if (d.kind === 'paint') return applyStreams((doc0) => paintResult(doc0, d))
-    if (d.kind === 'grid') return applyStreams((doc0) => gridResult(doc0, d))
+    if (d.kind === 'select') {
+      const b = covered(d)
+      if (b.to - b.from < 0.05) return
+      if (columns && !d.extend) anchor.current = { layerId: d.fromLayer, cell: cellOf(columns, d.from) }
+      return selectBoxes(b.layerIds, d.fromLayer, b.from, b.to, columns)
+    }
     if (d.kind === 'move') {
-      const hit = findStreamSpan(doc, d.spanId)
-      if (!d.moved) {
-        if (hit) clickSection(hit.layer.id, hit.span, d.mods)
-        return
-      }
-      if (hit && !useUIStore.getState().streamSpanIds.includes(d.spanId)) useUIStore.getState().selectStream(hit.layer.id, d.spanId)
-      return applyStreams((doc0) => moveStrand(doc0, d.spanId, d.start))
+      applyStreams((doc0) => moveStrand(doc0, d.spanId, d.start))
+      const hit = findStreamSpan(useDocumentStore.getState().document ?? doc, d.spanId)
+      return hit && selectBoxes([hit.layer.id], hit.layer.id, hit.span.startTime, hit.span.endTime, null)
     }
-    // A click without a drag only selects the stream.
-    if (Math.abs(d.t - d.from) * pps < 4) return
-    let placed: { layerId: string; spanId: string } | null = null
-    applyStreams((doc0) => {
-      const made = addStreamSpan(doc0, d.layerId, d.from, d.t, blockSteps(doc0).prominence)
-      if (!made) return null
-      placed = made
-      return made.doc
-    })
-    const p = placed as { layerId: string; spanId: string } | null
-    if (p) {
-      useUIStore.getState().selectStream(p.layerId, p.spanId)
-      if (p.layerId !== d.layerId) toast('It overlapped, so it went on a new row')
-    }
+    if (Math.abs(d.t - d.from) * pps < DRAG_PX) return
+    applyStreams((doc0) => drawn(doc0, d))
+    selectBoxes([d.layerId], d.layerId, Math.min(d.from, d.t), Math.max(d.from, d.t), null)
+    if (edgesAt(useDocumentStore.getState().document ?? doc, [d.layerId], d.t).length) useUIStore.getState().setStreamEdge({ t: d.t, layerIds: [d.layerId] })
   }
 
-  // ── The right-click menu ──
+  const onPointerCancel = () => {
+    window.clearTimeout(close.current.hold)
+    close.current.back?.()
+    close.current.back = null
+    setDrag(null)
+  }
 
+  /** Right-click is about what is selected; on another box, it selects that one first. */
   const onContextMenu = (e: React.MouseEvent) => {
-    const id = (e.target as Element).closest('[data-section-body]')?.getAttribute('data-section-body') ?? null
-    setMenuId(id)
-    if (!id) return
-    const ui = useUIStore.getState()
-    const hit = findStreamSpan(doc, id)
-    // Right-click on an unselected section selects it, so the menu is about it;
-    // on a selected one it keeps the selection, so it acts on all of them.
-    if (hit && !ui.streamSpanIds.includes(id)) ui.selectStream(hit.layer.id, id)
+    const row = rowAt(e.clientY)
+    const t = timeAt(e.clientX)
+    if (range && row && selectedLayers.includes(row.layer.id) && t >= range.from && t <= range.to) return
+    const s = row && sectionAt(row.layer, t)
+    const cell = columns ? cellOf(columns, t) : s ? ([s.startTime, s.endTime] as Cell) : null
+    // Nothing here to act on: no menu, not an empty one.
+    if (!row || !cell) return e.preventDefault()
+    selectBoxes([row.layer.id], row.layer.id, cell[0], cell[1], columns)
   }
 
-  const bandRows = range ? rows.filter((r): r is Extract<StreamsRow, { kind: 'stream' }> => r.kind === 'stream' && selectedLayers.includes(r.layer.id)) : []
-  const cursor = painting && paint ? TOOL_CURSOR[paint] : gridOn ? 'cell' : undefined
+  // ── Drawing ──
 
-  return (
-    <ContextMenu onOpenChange={(open) => !open && setMenuId(null)}>
-      <ContextMenuTrigger asChild disabled={reading}>
-        <div
-          ref={ref}
-          className="relative min-w-0 flex-1 overflow-hidden"
-          style={{ height, cursor }}
-          data-tool={painting ? paint : undefined}
-          onPointerDown={onRowPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={onPointerUp}
-          onPointerCancel={() => setDrag(null)}
-          onPointerLeave={() => {
-            setSplitAt(null)
-            setHoverCell(null)
-          }}
-          onContextMenu={onContextMenu}
-        >
-          <svg style={{ position: 'absolute', top: 0, left: -scrollOffset, width, height, display: 'block' }}>
-            {showGuides &&
-              guideTimes.map((t) => (
-                <line key={t} x1={t * pps} x2={t * pps} y1={0} y2={height} stroke="var(--ink-faint)" strokeOpacity={0.5} strokeDasharray="2 3" pointerEvents="none" />
-              ))}
-            {/* The empty cell a click would switch on. */}
-            {hoverCell &&
-              rows.map((r) =>
-                r.kind === 'stream' && r.layer.id === hoverCell.layerId ? (
-                  <rect key="hover-cell" x={hoverCell.a * pps} y={r.y + 2} width={(hoverCell.b - hoverCell.a) * pps} height={r.h - 4} rx={2} fill="var(--ink-primary)" fillOpacity={0.1} stroke="var(--ink-primary)" strokeOpacity={0.45} strokeDasharray="3 3" pointerEvents="none" data-hover-cell />
-                ) : null,
-              )}
-            {/* A stretch picked in the strip, over the selected streams. */}
-            {bandRows.map((r) => (
-              <rect key={`band-${r.layer.id}`} x={range!.from * pps} y={r.y} width={(range!.to - range!.from) * pps} height={r.h} fill="var(--ink-primary)" fillOpacity={0.08} stroke="var(--ink-primary)" strokeOpacity={0.4} pointerEvents="none" data-range-band />
-            ))}
-            {/* Split mode: the line a click here would cut at. */}
-            {painting && paint === 'split' && splitAt !== null && (
-              <line x1={splitAt * pps} x2={splitAt * pps} y1={0} y2={height} stroke="var(--ink-primary)" strokeWidth={2} pointerEvents="none" data-split-target />
-            )}
-            <StreamsFigure
-              rows={shown.rows}
-              pps={pps}
-              idPrefix="streams-edit"
-              selected={selected}
-              marks={marks}
-              caption={(s) => sectionCaption(shown.doc, s)}
-              pattern={(s) => sectionPattern(shown.doc, s)}
-              bodyCursor={painting && paint ? TOOL_CURSOR[paint] : 'pointer'}
-              onSectionPointerDown={reading ? undefined : onSectionPointerDown}
-              onSectionDoubleClick={(_, span) => useUIStore.getState().requestSeek(span.startTime, true)}
-              onNearMiss={(e, sid, end, moment) => {
-                e.stopPropagation()
-                const rect = ref.current?.getBoundingClientRect()
-                // Kept inside the canvas: the menu is about 170 px wide.
-                if (rect) setNearMenu({ spanId: sid, end, moment, x: Math.max(0, Math.min(e.clientX - rect.left, rect.width - 170)), y: e.clientY - rect.top })
-              }}
-              hairline="var(--hairline)"
-              ink="var(--ink-primary)"
-              canvas="var(--canvas)"
-            />
-          </svg>
-          <Playhead height={height} opacity={0.5} />
-          {nearMenu && <NearMenu menu={nearMenu} onClose={() => setNearMenu(null)} />}
-        </div>
-      </ContextMenuTrigger>
-      {menuId && <SectionMenu doc={doc} spanId={menuId} steps={steps} />}
-    </ContextMenu>
+  const inView = (t: number) => t * pps >= scrollOffset - 1 && t * pps <= scrollOffset + viewportWidth + 1
+  // Among bars or beats, the sections' lines are the stronger ones.
+  const strong = useMemo(() => {
+    const base = columns && (columns.kind !== 'layer' || columns.layerId !== baseLayer(doc)?.id) ? baseLayer(doc) : null
+    return new Set(base ? segmentSpans(base).flatMap((s) => [s.startTime, s.endTime]) : [])
+  }, [columns, doc])
+  const bandRows = block ? streamRows.filter((r) => block.layerIds.includes(r.layer.id)) : []
+  // Streams added one by one can leave one out between them, so each run of neighbors gets its own outline.
+  const bandRuns = bandRows.reduce<StreamRow[][]>((runs, r) => {
+    const last = runs[runs.length - 1]
+    if (last && streamRows.indexOf(r) === streamRows.indexOf(last[last.length - 1]) + 1) last.push(r)
+    else runs.push([r])
+    return runs
+  }, [])
+  // Sections selected without a box (by a tap, or from the commentary) are outlined themselves.
+  const loose = useMemo(() => (reading || block ? [] : streamRows.flatMap((r) => r.layer.data.spans.filter((s) => selectedIds.includes(s.id)).map((s) => ({ r, s })))), [reading, block, streamRows, selectedIds])
+  const grips = useCallback(
+    (layerId: string): [number, number] | null => {
+      if (!active || drag?.kind === 'press' || drag?.kind === 'select') return null
+      if (block) {
+        const layer = block.layerIds.includes(layerId) && streamRows.find((r) => r.layer.id === layerId)?.layer
+        return layer ? reach(layer, block) : null
+      }
+      const own = loose.filter((x) => x.r.layer.id === layerId).map((x) => x.s)
+      return own.length ? [Math.min(...own.map((s) => s.startTime)), Math.max(...own.map((s) => s.endTime))] : null
+    },
+    [active, drag, block, streamRows, loose],
   )
-}
 
-/** The amber mark's menu: move the end onto the moment, or leave it short on purpose. */
-function NearMenu({ menu, onClose }: { menu: { spanId: string; end: 'start' | 'end'; moment: number; x: number; y: number }; onClose: () => void }) {
-  const applyStreams = useDocumentStore((s) => s.applyStreams)
+  const heldRows = held ? streamRows.filter((r) => held.layerIds.includes(r.layer.id)) : []
+  const heldRow = held && streamRows.find((r) => r.layer.id === held.lead)
+  const pickerRow = block ? bandRows[bandRows.length - 1] : loose[loose.length - 1]?.r
+  const pickerFrom = block?.from ?? Math.min(...loose.map((x) => x.s.startTime))
+  const pickerTo = block?.to ?? Math.max(...loose.map((x) => x.s.endTime))
+  const pickerShows = active && !drag && !edge && !!pickerRow && pickerTo * pps > scrollOffset && pickerFrom * pps < scrollOffset + viewportWidth
+
   return (
-    <div role="menu" className="absolute z-10 flex flex-col rounded border bg-popover p-1 text-[12px] shadow-md" style={{ left: menu.x, top: menu.y + 6, borderColor: 'var(--hairline)' }} onPointerDown={(e) => e.stopPropagation()}>
-      <button
-        role="menuitem"
-        type="button"
-        className="rounded px-2 py-1 text-left hover:bg-accent"
-        onClick={() => {
-          applyStreams((d) => moveStreamEnd(d, menu.spanId, menu.end, menu.moment))
-          onClose()
-        }}
-      >
-        Move onto the line
-      </button>
-      <button
-        role="menuitem"
-        type="button"
-        className="rounded px-2 py-1 text-left hover:bg-accent"
-        onClick={() => {
-          applyStreams((d) => updateStreamSpan(d, menu.spanId, (s) => ({ ...s, ...(menu.end === 'start' ? { startApart: true } : { endApart: true }) })))
-          onClose()
-        }}
-      >
-        Leave it short
-      </button>
-      <button role="menuitem" type="button" className="rounded px-2 py-1 text-left text-muted-foreground hover:bg-accent" onClick={onClose}>
-        Cancel
-      </button>
+    <div className="relative min-w-0 flex-1" style={{ height: reading ? height : height + STREAM_ADD_H }}>
+      <ContextMenu>
+        <ContextMenuTrigger asChild disabled={reading}>
+          <div
+            ref={ref}
+            data-streams-chart
+            className="relative w-full overflow-hidden"
+            style={{ height, cursor: active ? (columns ? 'cell' : 'crosshair') : undefined }}
+            onPointerDown={onRowPointerDown}
+            onPointerMove={onPointerMove}
+            onPointerUp={onPointerUp}
+            onPointerCancel={onPointerCancel}
+            onPointerLeave={() => setHoverCell(null)}
+            onContextMenu={onContextMenu}
+          >
+            <svg style={{ position: 'absolute', top: 0, left: -scrollOffset, width, height, display: 'block' }}>
+              {!reading &&
+                streamRows.map((r) => <line key={`row-${r.layer.id}`} x1={0} x2="100%" y1={r.y + r.h + 1.5} y2={r.y + r.h + 1.5} stroke="var(--hairline)" strokeOpacity={0.6} pointerEvents="none" />)}
+              {!reading &&
+                columns?.lines.slice(1, -1).filter(inView).map((t) => (
+                  <line key={t} x1={t * pps} x2={t * pps} y1={0} y2={height} stroke={strong.has(t) ? 'var(--ink-faint)' : 'var(--hairline)'} pointerEvents="none" data-column-line />
+                ))}
+              {/* The silent box a click would fill. */}
+              {hoverCell &&
+                streamRows.filter((r) => r.layer.id === hoverCell.layerId).map((r) => (
+                  <rect key="hover-cell" x={hoverCell.cell[0] * pps} y={r.y + 1} width={(hoverCell.cell[1] - hoverCell.cell[0]) * pps} height={r.h - 1} fill="var(--ink-primary)" fillOpacity={0.06} pointerEvents="none" data-hover-cell />
+                ))}
+              <StreamsFigure
+                rows={shown.rows}
+                pps={pps}
+                idPrefix="streams-edit"
+                caption={(s) => sectionCaption(shown.doc, s)}
+                pattern={(s) => sectionPattern(shown.doc, s)}
+                grips={grips}
+                onEdgePointerDown={active ? onEdgePointerDown : undefined}
+                onRampPointerDown={onRampPointerDown}
+                hairline="var(--hairline)"
+                ink="var(--ink-primary)"
+                accent={SELECT_BLUE}
+                canvas="var(--canvas)"
+              />
+              {bandRuns.map((run) => (
+                <rect
+                  key={`outline-${run[0].layer.id}`}
+                  x={block!.from * pps}
+                  y={run[0].y + 0.5}
+                  width={(block!.to - block!.from) * pps}
+                  height={run[run.length - 1].y + run[run.length - 1].h - run[0].y}
+                  fill={SELECT_BLUE}
+                  fillOpacity={0.08}
+                  stroke={SELECT_BLUE}
+                  strokeWidth={1.5}
+                  pointerEvents="none"
+                  data-selection
+                />
+              ))}
+              {loose.map(({ r, s }) => (
+                <rect key={`loose-${s.id}`} x={s.startTime * pps} y={r.y + 0.5} width={(s.endTime - s.startTime) * pps} height={r.h} fill={SELECT_BLUE} fillOpacity={0.08} stroke={SELECT_BLUE} strokeWidth={1.5} pointerEvents="none" data-selection />
+              ))}
+              {held &&
+                heldRows.map((r) => (
+                  <g key={`held-${r.layer.id}`} pointerEvents="none" data-held-edge>
+                    <line x1={held.t * pps} x2={held.t * pps} y1={r.y} y2={r.y + r.h} stroke={SELECT_BLUE} strokeWidth={2} />
+                    <rect x={held.t * pps - 4} y={r.mid - 10} width={8} height={20} rx={4} fill={SELECT_BLUE} stroke="var(--canvas)" />
+                  </g>
+                ))}
+            </svg>
+            <Playhead height={height} />
+          </div>
+        </ContextMenuTrigger>
+        <SelectionMenu doc={doc} columns={columns} />
+      </ContextMenu>
+      {pickerShows && <QuickPicker doc={doc} block={block} from={pickerFrom * pps - scrollOffset} to={pickerTo * pps - scrollOffset} y={pickerRow.y + pickerRow.h + STREAM_ROW_GAP} bottom={height + STREAM_ADD_H - PICKER_H} width={viewportWidth} />}
+      {held && heldRow && (
+        <EdgeReadout
+          text={`${formatTime(held.t)}${offLine(doc, held.t) && `, ${offLine(doc, held.t)}`}${drag?.kind === 'edge' && drag.moved && isCoarse(zoom) ? '. Hold still to zoom in' : ''}`}
+          x={held.t * pps - scrollOffset}
+          y={heldRow.y + heldRow.h + 4}
+          width={viewportWidth}
+        />
+      )}
     </div>
   )
 }
 
-/**
- * A section's right-click menu, as a Segments span's is. With several
- * selected, it acts on all of them: Merge (when they touch, one after
- * another), Prominence, Playing, Role and Delete.
- */
-function SectionMenu({ doc, spanId, steps }: { doc: StrataDocument; spanId: string; steps: number }) {
-  const applyStreams = useDocumentStore((s) => s.applyStreams)
-  const ids = useUIStore((s) => (s.streamSpanIds.includes(spanId) ? s.streamSpanIds : [spanId]))
-  const [now] = useState(() => useUIStore.getState().currentTime)
-  const hit = findStreamSpan(doc, spanId)
-  if (!hit) return null
-  const { span, layer } = hit
-  const many = ids.length > 1
-  const toast = (text: string, undo = true) => useUIStore.getState().showToast(text, { undo })
-  const inside = now > span.startTime + 0.05 && now < span.endTime - 0.05
-  const prev = touchingSpan(doc, span.id, 'start')
-  const next = touchingSpan(doc, span.id, 'end')
-  const level = toStep(sectionLevel(span), steps)
-  const allAt = (i: number) => ids.every((id) => {
-    const h = findStreamSpan(doc, id)
-    return h && toStep(sectionLevel(h.span), steps) === i
-  })
-  const merge = (which: string[]) => {
-    let kept: string | null = null
-    applyStreams((d) => {
-      const r = mergeSections(d, which)
-      kept = r?.kept ?? null
-      return r?.doc ?? null
-    })
-    if (kept) {
-      useUIStore.getState().selectStream(layer.id, kept)
-      toast(`Merged ${which.length} sections`)
-    } else toast('These can’t merge: they must touch, one after another, in one stream, with commentary on one at most', false)
-  }
-  const stop = (e: React.MouseEvent) => e.stopPropagation()
+/** Where the edge in hand is, to the millisecond, and how far that is from the bar. */
+function EdgeReadout({ text, x, y, width }: { text: string; x: number; y: number; width: number }) {
+  if (x < 0 || x > width) return null
+  // About 6 px a letter: near enough to keep it inside the chart without measuring.
+  const half = (text.length * 6 + 16) / 2
   return (
-    <ContextMenuContent onClick={stop}>
-      {!many && (
-        <>
-          <ContextMenuItem
-            disabled={!inside}
-            onClick={() => {
-              applyStreams((d) => splitStreamSpan(d, span.id, [now]).doc)
-              toast(`Split at ${formatClock(now)}`)
-            }}
-          >
-            Split at the playhead
-          </ContextMenuItem>
-          <ContextMenuItem disabled={!prev} onClick={() => prev && merge([prev.id, span.id])}>
-            Merge with the previous
-          </ContextMenuItem>
-          <ContextMenuItem disabled={!next} onClick={() => next && merge([span.id, next.id])}>
-            Merge with the next
-          </ContextMenuItem>
-        </>
-      )}
-      {many && <ContextMenuItem onClick={() => merge(ids)}>Merge {ids.length} sections</ContextMenuItem>}
-      <ContextMenuSeparator />
-      <ContextMenuLabel className="text-[11px] font-normal text-muted-foreground">Prominence</ContextMenuLabel>
-      {Array.from({ length: steps }, (_, i) => (
-        <ContextMenuItem key={i} onClick={() => applyStreams((d) => setLevels(d, ids, fromStep(i, steps)))}>
-          <span className="flex w-full items-center justify-between gap-4">
-            <span>{(many ? allAt(i) : level === i) ? '✓ ' : ''}{stepName('prominence', i, steps)}</span>
-            {i < 9 && <kbd className="text-[11px] text-muted-foreground">{i + 1}</kbd>}
-          </span>
-        </ContextMenuItem>
-      ))}
-      <ContextMenuSeparator />
-      <ContextMenuItem onClick={() => useUIStore.getState().setStreamPickerRequest('playing')}>Playing…</ContextMenuItem>
-      <ContextMenuItem onClick={() => useUIStore.getState().setStreamPickerRequest('role')}>Role…</ContextMenuItem>
-      {!many && (
-        <>
-          <ContextMenuSeparator />
-          {rampStart(span) === null ? (
-            <ContextMenuItem onClick={() => applyStreams((d) => updateStreamSpan(d, span.id, (s) => withRamp(s, inside ? now : s.startTime)))}>
-              {inside ? 'Ramp from the playhead' : 'Ramp from the start'}
-            </ContextMenuItem>
-          ) : (
-            <ContextMenuItem onClick={() => applyStreams((d) => updateStreamSpan(d, span.id, (s) => withRamp(s, null)))}>No ramp</ContextMenuItem>
-          )}
-          {!prev && (
-            <ContextMenuItem onClick={() => applyStreams((d) => updateStreamSpan(d, span.id, (s) => ({ ...s, startApart: !s.startApart || undefined })))}>
-              {span.startApart ? '✓ ' : ''}Starts short on purpose
-            </ContextMenuItem>
-          )}
-          {!next && (
-            <ContextMenuItem onClick={() => applyStreams((d) => updateStreamSpan(d, span.id, (s) => ({ ...s, endApart: !s.endApart || undefined })))}>
-              {span.endApart ? '✓ ' : ''}Ends short on purpose
-            </ContextMenuItem>
-          )}
-        </>
-      )}
-      <ContextMenuSeparator />
-      <ContextMenuItem
-        onClick={() => {
-          applyStreams((d) => removeSections(d, ids))
-          useUIStore.getState().selectStream(layer.id, null)
-          toast(many ? `Deleted ${ids.length} sections` : 'Deleted the section')
-        }}
-      >
-        <span className="flex w-full items-center justify-between gap-4">
-          <span>{many ? `Delete ${ids.length} sections` : 'Delete'}</span>
-          <kbd className="text-[11px] text-muted-foreground">Del</kbd>
-        </span>
-      </ContextMenuItem>
-    </ContextMenuContent>
+    <div role="status" data-edge-readout className="pointer-events-none absolute z-20 -translate-x-1/2 whitespace-nowrap rounded px-2 py-0.5 text-[12px] tabular-nums" style={{ left: Math.max(half, Math.min(width - half, x)), top: y, background: 'var(--ink-primary)', color: 'var(--canvas)' }}>
+      {text}
+    </div>
   )
 }
 
+/** The selection's right-click menu: everything that can be done to it, with its keys. */
+function SelectionMenu({ doc, columns }: { doc: StrataDocument; columns: Columns | null }) {
+  const range = useUIStore((s) => s.streamRange)
+  const layerIds = useUIStore((s) => s.streamLayerIds)
+  const steps = blockSteps(doc).prominence
+  // The playhead as the menu opened: it keeps moving while a menu is read.
+  const [now] = useState(() => useUIStore.getState().currentTime)
+  if (!range) return null
+  const block: StreamBlock = { layerIds, from: range.from, to: range.to, cuts: range.cuts }
+  const sections = targetSections(doc, block, [])
+  const lines = columns ? columns.lines.filter((t) => t >= range.from - 1e-3 && t <= range.to + 1e-3) : []
+  const same = sameKind(doc, range.from, range.to)
+  const mergeable = layerIds.some((id) => sectionsCrossed(doc, { ...block, layerIds: [id] }).length > 1)
+  const item = (name: string, onSelect: () => void, keys?: string, disabled = false) => (
+    <ContextMenuItem key={name} disabled={disabled} onClick={onSelect}>
+      <span className="flex w-full items-center justify-between gap-4">
+        <span>{name}</span>
+        {keys && <kbd className="text-[11px] text-muted-foreground">{keys}</kbd>}
+      </span>
+    </ContextMenuItem>
+  )
+  const ask = (which: 'playing' | 'role') => () => useUIStore.getState().setStreamPickerRequest(which)
+  return (
+    <ContextMenuContent onClick={(e) => e.stopPropagation()}>
+      {/* Loudest at the top, as a fader reads. */}
+      {Array.from({ length: steps }, (_, i) => item(stepName('prominence', i, steps), () => setProminence(i), i < 9 ? String(i + 1) : undefined)).reverse()}
+      {item('Silent', clearSelection, '0', !sections.length)}
+      <ContextMenuSeparator />
+      {item('Steady', () => ramp(null), undefined, !sections.length)}
+      {item('Grows', () => ramp('up'), 'R')}
+      {item('Fades', () => ramp('down'), 'Shift+R')}
+      <ContextMenuSeparator />
+      {same && item(`Copy to ${same.label}`, copyToSameKind)}
+      {item('Go inside', () => goInside(range.from, range.to), 'Enter')}
+      <ContextMenuSeparator />
+      {item('Playing', ask('playing'), undefined, !sections.length)}
+      {item('Role', ask('role'), undefined, !sections.length)}
+      <ContextMenuSeparator />
+      {item('Split at the playhead', () => splitAt([now]), 'S', !sections.some((s) => holds(s, now)))}
+      {columns && item(`Split at ${columns.kind === 'layer' ? `“${columns.name}” lines` : columns.name.toLowerCase()}`, () => splitAt(lines), undefined, !sections.some((s) => lines.some((t) => holds(s, t))))}
+      {item('Merge', mergeSelection, `${KEY}J`, !mergeable)}
+      {item('Group the streams', groupSelection, `${KEY}G`, layerIds.length < 2)}
+    </ContextMenuContent>
+  )
+}

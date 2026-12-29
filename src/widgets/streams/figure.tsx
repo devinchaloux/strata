@@ -2,25 +2,25 @@
  * The Streams figure: each stream's sections drawn as one strand
  * (docs/decisions.md, "Streams Are Made of Sections"), shared by the editor
  * (./StreamsBlock.tsx) and the export (./exportSvg.tsx), as the Tempo figure
- * is. Thickness is prominence; touching sections join, with a hairline where
- * one ends and the next begins, and each section's name (label, way of
- * playing, role) above it. A way of playing can carry a fill pattern. The
- * editor adds its handlers, the selection and its marks; the export passes
- * none.
+ * is. A strand is solid and centered in its row, and its thickness is
+ * prominence, so a ramp opens or closes like a hairpin (docs/decisions.md,
+ * "Streams Is a Chart You Fill In"). Touching sections join, with a hairline
+ * where one ends and the next begins, and each section's name (label, way of
+ * playing, role) is above it. A way of playing can carry a fill pattern. The
+ * editor adds the edges that drag, their grips and the ramp's handle; the
+ * export passes none.
  */
 import type { FillPattern, StreamSpan } from '@/types/strata'
 import { patternInk, patternMarks, PATTERN_TILE } from '@/lib/patterns'
-import { rampStart } from '@/lib/streamSections'
-import { STREAM_ROW_H, depthStops, halfHeight, prominencePath, type StreamsRow } from './theme'
+import { fadesOut, rampStart } from '@/lib/streamSections'
+import { depthStops, halfHeight, prominencePath, type StreamsRow } from './theme'
 
-export interface SpanMark {
-  /** Attached ends to dot, while editing. */
-  attached: Array<'start' | 'end'>
-  /** An end near a moment and not on it, while editing. */
-  near?: Array<{ end: 'start' | 'end'; moment: number }>
+/** An edge a pointer can take hold of: where it is, and the section it belongs to. */
+export interface EdgeHit {
+  layerId: string
+  spanId: string
+  t: number
 }
-
-export type SectionPart = 'body' | 'start' | 'end' | 'ramp'
 
 const EPS = 1e-3
 /** About how wide a caption letter is at 9.5 px, to fit names without measuring. */
@@ -37,38 +37,34 @@ export function StreamsFigure({
   rows,
   pps,
   idPrefix,
-  selected,
-  marks,
   caption,
   pattern,
-  bodyCursor = 'pointer',
-  onSectionPointerDown,
-  onSectionDoubleClick,
-  onNearMiss,
+  grips,
+  onEdgePointerDown,
+  onRampPointerDown,
+  extent = [0, '100%'],
   hairline = '#e2e8f0',
   ink = '#0f172a',
-  amber = '#d97706',
+  accent = '#2563eb',
   canvas = '#ffffff',
 }: {
   rows: StreamsRow[]
   pps: number
   /** Unique per figure on a page, for its gradient and pattern ids. */
   idPrefix: string
-  /** The selected sections, outlined, with their edges and ramp handle showing. */
-  selected?: ReadonlySet<string>
-  marks?: Map<string, SpanMark>
   /** A section's name above its strand (sectionCaption). */
   caption?: (s: StreamSpan) => string
   /** A section's fill pattern (sectionPattern). */
   pattern?: (s: StreamSpan) => FillPattern | undefined
-  /** The pointer over a section's body: a tool's own while one is on. */
-  bodyCursor?: string
-  onSectionPointerDown?: (e: React.PointerEvent, layerId: string, span: StreamSpan, part: SectionPart) => void
-  onSectionDoubleClick?: (e: React.MouseEvent, span: StreamSpan) => void
-  onNearMiss?: (e: React.MouseEvent, spanId: string, end: 'start' | 'end', moment: number) => void
+  /** The stretch of each stream whose edges show their grips: what is selected. */
+  grips?: (layerId: string) => [number, number] | null
+  onEdgePointerDown?: (e: React.PointerEvent, edge: EdgeHit) => void
+  onRampPointerDown?: (e: React.PointerEvent, span: StreamSpan) => void
+  /** Where the lines across every row start and stop: the width of the drawing, unless given. */
+  extent?: [number, number | string]
   hairline?: string
   ink?: string
-  amber?: string
+  accent?: string
   /** The background, for the hairline between two touching sections. */
   canvas?: string
 }) {
@@ -78,7 +74,7 @@ export function StreamsFigure({
   const handles: React.ReactNode[] = []
   for (const row of rows) {
     if (row.kind === 'group') {
-      shapes.push(<line key={`g-${row.group.id}`} x1={0} x2="100%" y1={row.y + 21.5} y2={row.y + 21.5} stroke={hairline} />)
+      shapes.push(<line key={`g-${row.group.id}`} x1={extent[0]} x2={extent[1]} y1={row.y + 21.5} y2={row.y + 21.5} stroke={hairline} />)
       continue
     }
     if (row.kind !== 'stream') continue
@@ -99,12 +95,14 @@ export function StreamsFigure({
         </linearGradient>,
       )
       const path = prominencePath(span)
-      const upper = path.map(([t, p]) => `${x(t).toFixed(1)},${(mid - halfHeight(p)).toFixed(1)}`)
-      const lower = [...path].reverse().map(([t, p]) => `${x(t).toFixed(1)},${(mid + halfHeight(p)).toFixed(1)}`)
+      // A fade into silence closes to a point.
+      const fades = fadesOut(span, joinsNext ? next : null)
+      const half = (t: number, p: number) => (fades && t >= span.endTime - EPS ? 0 : halfHeight(p))
+      const upper = path.map(([t, p]) => `${x(t).toFixed(1)},${(mid - half(t, p)).toFixed(1)}`)
+      const lower = [...path].reverse().map(([t, p]) => `${x(t).toFixed(1)},${(mid + half(t, p)).toFixed(1)}`)
       const points = [...upper, ...lower].join(' ')
       const x0 = x(span.startTime)
       const x1 = x(span.endTime)
-      const isSelected = !!selected?.has(span.id)
       const marksOf = patternMarks(pattern?.(span))
       const pid = `${gid}-p`
       if (marksOf)
@@ -127,60 +125,48 @@ export function StreamsFigure({
               <title>{name}</title>
             </text>
           )}
-          {isSelected && <polygon points={points} fill="none" stroke={ink} strokeWidth={1.5} strokeLinejoin="round" />}
         </g>,
       )
-      if (!onSectionPointerDown) return
-      const h = row.h
-      // The body selects, and drags the whole strand; each end resizes, and a
-      // shared edge moves for both sections, as a Segments boundary does.
-      handles.push(
-        <g key={`h-${span.id}`}>
-          <rect
-            x={x0}
-            y={top}
-            width={Math.max(0, x1 - x0)}
-            height={h}
-            fill="transparent"
-            style={{ cursor: bodyCursor }}
-            data-section-body={span.id}
-            onPointerDown={(e) => onSectionPointerDown(e, row.layer.id, span, 'body')}
-            onDoubleClick={(e) => onSectionDoubleClick?.(e, span)}
-          />
-          {(['start', 'end'] as const).map((end) => {
-            // A shared edge has one handle, the later section's start.
-            if (end === 'end' && joinsNext) return null
-            const ex = end === 'start' ? x0 : x1
-            const show = isSelected || (end === 'start' && joinsPrev && !!prev && selected?.has(prev.id))
-            return (
-              <g key={end} className="group" data-section-edge={`${span.id}:${end}`}>
-                <line x1={ex} x2={ex} y1={top + 1} y2={top + h - 1} stroke={ink} strokeWidth={2} className={show ? 'opacity-70' : 'opacity-0 group-hover:opacity-70'} pointerEvents="none" />
-                <rect x={ex - 4} y={top} width={8} height={h} fill="transparent" style={{ cursor: 'ew-resize' }} onPointerDown={(e) => onSectionPointerDown(e, row.layer.id, span, end)} />
-              </g>
-            )
-          })}
-          {isSelected && rampStart(span) !== null && (
-            <g data-ramp-handle={span.id} style={{ cursor: 'ew-resize' }} onPointerDown={(e) => onSectionPointerDown(e, row.layer.id, span, 'ramp')}>
-              <rect x={x(rampStart(span)!) - 6} y={top} width={12} height={h} fill="transparent" />
-              <path d={`M${x(rampStart(span)!)},${mid - 6} l4,6 l-4,6 l-4,-6 z`} fill={canvas} stroke={ink} strokeWidth={1.25} />
-              <title>The ramp starts here: drag to move it</title>
-            </g>
-          )}
-        </g>,
-      )
-      marks?.get(span.id)?.attached.forEach((end) => {
-        // A shared edge needs no dot: the two sections are plainly on one line.
-        if ((end === 'start' && joinsPrev) || (end === 'end' && joinsNext)) return
-        handles.push(<circle key={`${span.id}-${end}`} cx={end === 'start' ? x0 : x1} cy={mid} r={2.6} fill={ink} pointerEvents="none" />)
-      })
-      marks?.get(span.id)?.near?.forEach(({ end, moment }) =>
+      if (!onEdgePointerDown) return
+      const held = grips?.(row.layer.id)
+      const inHand = (t: number) => !!held && t >= held[0] - EPS && t <= held[1] + EPS && span.startTime < held[1] - EPS && span.endTime > held[0] + EPS
+      // Narrow sections keep room in the middle to be clicked.
+      const reach = Math.min(10, Math.max(3, (x1 - x0) / 3))
+      for (const end of ['start', 'end'] as const) {
+        // Where two sections touch, one edge moves both, so it has one grip: the later section's start.
+        if (end === 'end' && joinsNext) continue
+        const t = end === 'start' ? span.startTime : span.endTime
+        const ex = x(t)
+        const grip = inHand(t) || (end === 'start' && joinsPrev && !!held && Math.abs(t - held[1]) <= EPS)
         handles.push(
-          <g key={`n-${span.id}-${end}`} style={{ cursor: 'pointer' }} onPointerDown={(e) => e.stopPropagation()} onClick={(e) => onNearMiss?.(e, span.id, end, moment)}>
-            <path d={`M${(end === 'start' ? x0 : x1).toFixed(1)},${mid - STREAM_ROW_H / 2 + 7} l5,-7 h-10 z`} fill={amber} />
-            <title>Near a moment, not on it</title>
+          <g key={`${span.id}:${end}`} className="group" data-section-edge={`${row.layer.id}|${t}`}>
+            <rect
+              x={ex - 3.5}
+              y={mid - 9}
+              width={7}
+              height={18}
+              rx={3.5}
+              fill={canvas}
+              stroke={accent}
+              strokeWidth={1.75}
+              className={grip ? '' : 'opacity-0 group-hover:opacity-100'}
+              pointerEvents="none"
+              data-grip={grip || undefined}
+            />
+            <rect x={ex - reach / 2} y={top} width={reach} height={row.h} fill="transparent" style={{ cursor: 'ew-resize' }} onPointerDown={(e) => onEdgePointerDown(e, { layerId: row.layer.id, spanId: span.id, t })} />
           </g>,
-        ),
-      )
+        )
+      }
+      const ramps = rampStart(span)
+      // A ramp that starts with its section starts at that edge; only a later start has a handle of its own.
+      if (held && ramps !== null && ramps > span.startTime + EPS && span.startTime < held[1] - EPS && span.endTime > held[0] + EPS)
+        handles.push(
+          <g key={`ramp-${span.id}`} data-ramp-handle={span.id} style={{ cursor: 'ew-resize' }} onPointerDown={(e) => onRampPointerDown?.(e, span)}>
+            <rect x={x(ramps) - 6} y={top} width={12} height={row.h} fill="transparent" />
+            <path d={`M${x(ramps)},${mid - 6} l4,6 l-4,6 l-4,-6 z`} fill={canvas} stroke={accent} strokeWidth={1.75} />
+            <title>It starts to change here: drag to move it</title>
+          </g>,
+        )
     })
   }
   return (

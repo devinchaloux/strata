@@ -1,51 +1,44 @@
 /**
  * StreamsBlock — the Streams widget's block (widgets/streams.md;
- * docs/decisions.md, "Streams Are Made of Sections"): a framed card on the
+ * docs/decisions.md, "Streams Is a Chart You Fill In"): a framed card on the
  * shared timeline, one row per stream, grouped when the analyst groups them.
  *
- * While it is the widget being edited it shows, top to bottom:
- * - the tool row: + Stream, the prominence steps (a brush),
- *   Split ▾, Group (two or more streams selected), a chip naming the tool or
- *   stretch in hand, and the Guides chip;
- * - the section strip: a clickable row per guide layer (and the grid's bars);
- * - the streams: a header column (grip, name, ⋯) and the canvas
- *   (./StreamsCanvas.tsx), where every pointer gesture lives.
- * The keys are in ./keys.ts; the Inspector's content in ./StreamSpanPanel.tsx.
+ * Top to bottom it shows the name bar, the columns' headings
+ * (./ChartHeader.tsx), the streams, and a last row that adds one. The streams
+ * are a column of names here (grip, name, ⋯) and the canvas
+ * (./StreamsCanvas.tsx), where the pointer gestures live. The keys are in
+ * ./keys.ts, what everything does to the selection in ./actions.ts, and the
+ * Inspector's content in ./StreamPanel.tsx.
  */
-import { useState, type ReactNode } from 'react'
-import { ChevronDown, ChevronRight, GripVertical, MoreHorizontal, Plus } from 'lucide-react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { BlockBar } from '@/components/workArea/BlockBar'
+import { startsEditing } from '@/lib/startsEditing'
+import { MOD } from '@/lib/platform'
+import { ChevronDown, ChevronRight, GripVertical, MoreHorizontal, Plus, X } from 'lucide-react'
 import { useDocumentStore } from '@/store/documentStore'
 import { useUIStore } from '@/store/uiStore'
-import { computePps } from '@/lib/timeline'
-import { segmentSpans } from '@/lib/layers'
 import { formatClock } from '@/lib/youtube'
-import { spanTypeName } from '@/lib/vocabulary'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { inputClass } from '@/components/Field'
 import { EditingTag } from '@/components/EditingTag'
 import { PreviewTag } from '@/components/PreviewTag'
 import { RemoveWarning } from '@/components/RemoveWarning'
-import { NamedMenu } from '@/components/NamedMenu'
-import { GRID_BARS, GRID_BEATS, chosenGrid, clearStream, fillStream, gridBars, guideLayers, guideLines, hasGrid, isCovered, splitStreamSpan, stripLayers } from '@/lib/streamPaint'
+import { TOOL_NOTE } from '@/lib/toolRow'
 import {
   addStream,
   blockSteps,
   clampSteps,
   DEPTH_SHOWN,
-  findStreamSpan,
   losesData,
   moveGroupBefore,
   moveStreamBeside,
   moveStreamToGroup,
-  orderedStreams,
   removalCost,
   removeGroup,
   removeStream,
   renameStreamTerm,
   setStreamsBlock,
   setStreamType,
-  stepName,
-  stepsNamed,
   streamColor,
   streamGroups,
   streamTerm,
@@ -54,15 +47,18 @@ import {
   addGroup,
 } from '@/lib/streams'
 import { sectionAt } from '@/lib/streamSections'
-import { groupByFamily, groupStreams } from '@/lib/streamGroups'
+import { beatsOf, cellOf, columnLayers, type Columns } from '@/lib/streamChart'
+import { sectionsCrossed } from '@/lib/streamBlock'
+import { groupByFamily } from '@/lib/streamGroups'
 import { withOwnTerm } from '@/lib/streamVocab'
+import { keysToChart, selectBoxes, toggleBox } from './actions'
+import { useColumns } from './view'
+import { ChartHeader } from './ChartHeader'
 import { StreamsCanvas } from './StreamsCanvas'
 import { StreamTermPicker } from './StreamTermPicker'
-import { STREAM_GROUP_H, STREAM_ROW_H, groupHeight, streamsLayout, type StreamsRow } from './theme'
-import type { StrataDocument, StreamSpan, StreamsLayer } from '@/types/strata'
+import { STREAM_ADD_H, STREAM_GROUP_H, STREAM_ROW_H, groupHeight, streamsLayout, type StreamsRow } from './theme'
+import type { StrataDocument, StreamsLayer } from '@/types/strata'
 
-const TOP_BAR_HEIGHT = 24
-const STRIP_H = 16
 /** The Group list's last row, which asks for a new group's name. */
 const NEW_GROUP = '__new-group__'
 
@@ -71,6 +67,8 @@ export function StreamsBlock({ headerWidth, reading, controls }: { headerWidth: 
   const active = useUIStore((s) => s.activeWidget === 'streams') && !reading
   const setActiveWidget = useUIStore((s) => s.setActiveWidget)
   const [folded, setFolded] = useState<Set<string>>(new Set())
+  const columns = useColumns(doc)
+  useBlockSections(doc)
   if (!doc) return null
   const { rows, height } = streamsLayout(doc, folded)
   const toggleFold = (id: string) => setFolded((f) => (f.has(id) ? new Set([...f].filter((x) => x !== id)) : new Set([...f, id])))
@@ -80,455 +78,174 @@ export function StreamsBlock({ headerWidth, reading, controls }: { headerWidth: 
       data-keeps-selection
       data-touch-pan
       data-diagram-top
-      className="relative shrink-0 overflow-hidden rounded-md bg-(--canvas)"
+      className="relative shrink-0 overflow-hidden bg-(--canvas)"
       style={{ marginBottom: 4 }}
-      onPointerDownCapture={() => !reading && setActiveWidget('streams')}
+      onPointerDownCapture={(e) => !reading && startsEditing(e) && setActiveWidget('streams')}
     >
-      <div className="block-title flex items-center gap-1.5 border-b pl-2 pr-2" style={{ height: TOP_BAR_HEIGHT, borderBottomColor: 'var(--hairline)' }}>
-        <span className="ink-heading">
-          Streams
-        </span>
-        {!reading && <PreviewTag />}
-        {active && <EditingTag />}
-        <div className="ml-auto flex items-center gap-0.5">{controls}</div>
-      </div>
-      {!reading && active && <ToolRow doc={doc} />}
+      <StreamsBar active={active} reading={reading} columns={!!columns} controls={controls} />
       {rows.length === 0 ? (
-        <p className="px-2 py-2 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
-          {reading ? 'No streams yet.' : active ? 'Add a stream with + Stream: an instrument, a voice, an effect.' : 'Click here to edit Streams, then add a stream.'}
-        </p>
+        <div className="flex items-center gap-2 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+          {reading ? <p className="p-2">No streams yet.</p> : <AddStreamRow doc={doc} narrow={false} />}
+        </div>
       ) : (
         <>
-          {active && <SectionStrip doc={doc} headerWidth={headerWidth} />}
+          {!reading && <ChartHeader doc={doc} columns={columns} headerWidth={headerWidth} />}
           <div className="flex w-full">
-            <RowHeaders doc={doc} rows={rows} height={height} width={headerWidth} reading={reading} onFold={toggleFold} />
-            <StreamsCanvas doc={doc} rows={rows} height={height} reading={reading} />
+            <div className="shrink-0" style={{ width: headerWidth }}>
+              <RowHeaders doc={doc} rows={rows} height={height} width={headerWidth} reading={reading} columns={columns} onFold={toggleFold} />
+              {!reading && <AddStreamRow doc={doc} narrow={headerWidth <= 60} />}
+            </div>
+            <StreamsCanvas doc={doc} rows={rows} height={height} reading={reading} columns={columns} />
           </div>
         </>
       )}
       {/* The frame: strong while this is the widget being edited. */}
-      <div aria-hidden className="pointer-events-none absolute inset-0 rounded-md" style={{ border: active ? '2px solid var(--ink-primary)' : '1px solid var(--ruler)' }} />
+      <div aria-hidden className="pointer-events-none absolute inset-0" style={{ border: active ? '2px solid var(--ink-primary)' : '1px solid var(--ruler)' }} />
     </div>
   )
 }
-
-// ── The section strip ──
 
 /**
- * A clickable row per guide layer above the streams, top to bottom as
- * Segments shows them, and one of bar numbers when the grid is a guide
- * (docs/decisions.md, "Streams Are Made of Sections"). A click goes to a
- * section's start and a double-click plays from there, as on Segments.
- * Shift-click picks the section as a stretch over the selected streams, for
- * a prominence step to paint (a second Shift-click stretches it).
+ * Keeps the selected sections in step with the boxes: whatever a key, a
+ * picture or Undo does to them, the Inspector shows the sections now there.
  */
-function SectionStrip({ doc, headerWidth }: { doc: StrataDocument; headerWidth: number }) {
-  const on = useUIStore((s) => s.streamGuides)
-  const guideIds = useUIStore((s) => s.streamGuideLayerIds)
-  const zoom = useUIStore((s) => s.zoom)
-  const scrollOffset = useUIStore((s) => s.scrollOffset)
+function useBlockSections(doc: StrataDocument | null) {
   const range = useUIStore((s) => s.streamRange)
-  if (!on) return null
-  const layers = stripLayers(doc, guideIds)
-  const bars = gridBars(doc, guideIds)
-  if (!layers.length && !bars.length) return null
-  const pps = computePps(zoom)
-  type Cell = { id: string; from: number; to: number; text: string; full: string; kind: string }
-  const rowsOf: Array<{ key: string; name: string; cells: Cell[] }> = [
-    ...layers.map((layer) => ({
-      key: layer.id,
-      name: layer.label || 'Untitled',
-      cells: segmentSpans(layer).map((sp) => {
-        // An unnamed section shows its type's letter, or nothing; it is still a place to click.
-        const text = (sp.label ?? '').trim() || (sp.type ? (spanTypeName(sp.type, doc.vocabulary.spanTypes) ?? '') : '')
-        // What makes two sections "the same kind": their type, else their label.
-        const kind = sp.type ?? ((sp.label ?? '').trim() ? `label:${(sp.label ?? '').trim()}` : '')
-        return { id: sp.id, from: sp.startTime, to: sp.endTime, text, full: text || `${formatClock(sp.startTime)}–${formatClock(sp.endTime)}`, kind }
-      }),
-    })),
-    ...(bars.length ? [{ key: 'grid', name: 'Bars', cells: bars.map((b) => ({ id: `bar-${b.from}`, from: b.from, to: b.to, text: String(b.bar), full: `Bar ${b.bar}`, kind: '' })) }] : []),
-  ]
-  const pick = (e: React.MouseEvent, cell: Cell, row: Cell[]) => {
-    const ui = useUIStore.getState()
-    // Alt-click: the selected streams on in every section of this kind (every
-    // Drop), or, when they are on in all of them already, off in all of them.
-    if (e.altKey) {
-      const streams = ui.streamLayerIds
-      if (!streams.length) {
-        ui.showToast('Select the streams first: click a name, Shift-click more', { undo: false })
-        return
-      }
-      const same = cell.kind ? row.filter((c) => c.kind === cell.kind) : [cell]
-      const d0 = useDocumentStore.getState().document
-      if (!d0) return
-      const allOn = streams.every((id) => same.every((c) => isCovered(d0, id, c.from, c.to)))
-      useDocumentStore.getState().applyStreams((d) =>
-        streams.reduce((acc, id) => same.reduce((a2, c) => (allOn ? clearStream(a2, id, c.from, c.to) : fillStream(a2, id, c.from, c.to, blockSteps(a2).prominence)), acc), d),
-      )
-      const who = streams.length === 1 ? (orderedStreams(d0).find((l) => l.id === streams[0])?.label ?? '1 stream') : `${streams.length} streams`
-      ui.showToast(`${who} ${allOn ? 'off' : 'on'} in ${same.length === 1 ? cell.full : `every ${cell.text || 'section like it'} (${same.length})`}`)
-      return
-    }
-    if (e.shiftKey) {
-      if (!ui.streamLayerIds.length) {
-        ui.showToast('Select the streams first: click a name, Shift-click more', { undo: false })
-        return
-      }
-      const r = ui.streamRange
-      // A second Shift-click stretches the pick to take in this section too.
-      const next = r ? { from: Math.min(r.from, cell.from), to: Math.max(r.to, cell.to), label: r.from <= cell.from ? `${r.label.split('–')[0]}–${cell.full}` : `${cell.full}–${r.label.split('–').pop()}` } : { from: cell.from, to: cell.to, label: cell.full }
-      ui.setStreamRange(next)
-      return
-    }
-    ui.requestSeek(cell.from)
-  }
-  return (
-    <div className="flex w-full flex-col border-b" style={{ borderColor: 'var(--hairline)' }}>
-      {rowsOf.map((row) => (
-        <div key={row.key} className="flex w-full" style={{ height: STRIP_H }} aria-label={`Sections from ${row.name}`}>
-          {/* The layer's name, drawn by CSS from data-name, so it isn't a second copy of the name in the page's text. */}
-          <div className="shrink-0 truncate pl-2 text-[10px] leading-4 before:content-[attr(data-name)]" style={{ width: headerWidth, color: 'var(--ink-faint)' }} data-name={row.name} title={row.name} />
-          <div className="relative min-w-0 flex-1 overflow-hidden">
-            {row.cells.map((c) => {
-              const inRange = !!range && c.from >= range.from - 1e-3 && c.to <= range.to + 1e-3
-              return (
-                <button
-                  key={c.id}
-                  type="button"
-                  data-strip-cell={c.id}
-                  className="absolute top-0 truncate border-l px-1 text-left text-[10px] leading-4 hover:bg-accent"
-                  style={{
-                    left: c.from * pps - scrollOffset,
-                    width: (c.to - c.from) * pps,
-                    height: STRIP_H,
-                    borderColor: 'var(--ink-faint)',
-                    color: 'var(--ink-muted)',
-                    background: inRange ? 'var(--guide-faint)' : undefined,
-                    fontWeight: inRange ? 600 : undefined,
-                  }}
-                  title={`${c.full}: click to go to ${formatClock(c.from)}, double-click to play. With streams selected: Shift-click picks it, Alt-click switches them on in every ${c.text || 'section like it'}`}
-                  onClick={(e) => pick(e, c, row.cells)}
-                  onDoubleClick={() => useUIStore.getState().requestSeek(c.from, true)}
-                >
-                  {c.text}
-                </button>
-              )
-            })}
-          </div>
-        </div>
-      ))}
-    </div>
-  )
+  const layerIds = useUIStore((s) => s.streamLayerIds)
+  const selected = useUIStore((s) => s.streamSpanIds)
+  useEffect(() => {
+    if (!doc || !range) return
+    const ids = sectionsCrossed(doc, { layerIds, from: range.from, to: range.to, cuts: range.cuts }).map((s) => s.id)
+    if (ids.join() !== selected.join()) useUIStore.getState().setStreamBlockSpans(ids)
+  }, [doc, range, layerIds, selected])
 }
 
-// ── The tool row ──
+// ── The name bar ──
 
-const toolBox = (on: boolean) => ({
-  borderColor: on ? 'var(--ink-primary)' : 'var(--hairline)',
-  background: on ? 'var(--ink-primary)' : 'transparent',
-  color: on ? 'var(--canvas)' : 'var(--ink-primary)',
-})
-
-function ToolRow({ doc }: { doc: StrataDocument }) {
-  const spanId = useUIStore((s) => s.streamSpanId)
+/** The name bar: what a press of B is waiting for, or a hint while nothing is selected. The chart itself holds everything else. */
+function StreamsBar({ active, reading, columns, controls }: { active: boolean; reading: boolean; columns: boolean; controls?: ReactNode }) {
+  const setPending = useUIStore((s) => s.setStreamPendingStart)
   const pending = useUIStore((s) => s.streamPendingStart)
-  const currentTime = useUIStore((s) => s.currentTime)
-  const paint = useUIStore((s) => s.streamPaint)
-  const step = useUIStore((s) => s.streamPaintStep)
-  const guideIds = useUIStore((s) => s.streamGuideLayerIds)
-  const range = useUIStore((s) => s.streamRange)
-  const layerIds = useUIStore((s) => s.streamLayerIds)
-  const hit = spanId ? findStreamSpan(doc, spanId) : null
-  const t = hit ? Math.max(hit.span.startTime, Math.min(hit.span.endTime, currentTime)) : currentTime
-  const hasGuides = guideLines(doc, guideIds).length > 0
-  const steps = blockSteps(doc).prominence
-
-  // What is in hand, named in one chip, with the way out. Nothing in hand: a hint.
-  const inHand =
-    pending !== null
-      ? `● From ${formatClock(pending)}: press B where it stops`
-      : paint === 'value'
-          ? `Painting ${stepName('prominence', step, steps)} · Esc to stop`
-          : paint === 'split'
-            ? 'Splitting at a guide line · Esc to stop'
-            : range
-              ? `${range.label} in ${layerIds.length === 1 ? '1 stream' : `${layerIds.length} streams`}: press 1–${Math.min(9, steps)} · Esc`
-              : null
-  const hint = hit
-    ? null
-    : hasGuides
-      ? 'Click or drag to switch streams on, down across rows too; drag over a section to switch it off; click one to shape it'
-      : 'Drag in a row, or press B to start and stop'
+  const selected = useUIStore((s) => !!s.streamRange || s.streamSpanIds.length > 0)
+  const waiting = pending === null ? '' : `● From ${formatClock(pending)}: press B where it stops`
+  const hint = selected ? null : columns ? 'Click a box to fill it, or drag over several.' : 'Drag over the time you want.'
 
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b px-2 py-1" style={{ borderColor: 'var(--hairline)', background: 'var(--guide-faint)' }}>
-      <AddStreamMenu doc={doc} />
-      {hasGuides && <PaintControls doc={doc} />}
-      {((hit && !paint) || paint === 'split') && pending === null && <SplitMenu doc={doc} span={hit?.span ?? null} t={t} />}
-      {layerIds.length > 1 && <GroupButton />}
-      {inHand ? (
-        <span data-in-hand className="rounded px-1.5 text-[11px] font-medium" style={{ background: 'var(--ink-primary)', color: 'var(--canvas)', lineHeight: '18px' }}>
-          {inHand}
-        </span>
-      ) : (
-        hint && (
-          <span className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
-            {hint}
-          </span>
-        )
-      )}
-      <GuidesChip doc={doc} />
+    <BlockBar
+      name="Streams"
+      tags={
+        <>
+          {!reading && <PreviewTag />}
+          {active && <EditingTag />}
+        </>
+      }
+      note={
+        active &&
+        (waiting ? (
+          <button
+            type="button"
+            data-in-hand
+            onClick={() => setPending(null)}
+            title={`${waiting}. Click to let go.`}
+            className="ml-1 flex min-w-24 items-center gap-1 rounded px-1.5 text-[11px] font-medium"
+            style={{ background: 'var(--ink-primary)', color: 'var(--canvas)', lineHeight: '20px' }}
+          >
+            <span className="truncate">{waiting}</span>
+            <X size={11} className="shrink-0" aria-label="Let go" />
+          </button>
+        ) : (
+          hint && (
+            <span className={TOOL_NOTE} title={hint} style={{ color: 'var(--ink-muted)' }}>
+              {hint}
+            </span>
+          )
+        ))
+      }
+      controls={controls}
+    />
+  )
+}
+
+/** The chart's last row: the instruments browser. The new stream is selected, ready to fill. */
+function AddStreamRow({ doc, narrow }: { doc: StrataDocument; narrow: boolean }) {
+  const applyStreams = useDocumentStore((s) => s.applyStreams)
+  return (
+    <div className="flex items-center" style={{ height: STREAM_ADD_H }}>
+      <StreamTermPicker
+        kind="instrument"
+        own={doc.vocabulary.streamTypes ?? []}
+        onPick={(p) => {
+          let made: string | null = null
+          applyStreams((d) => {
+            const r = addStream(p.own ? withOwnTerm(d, 'instrument', p.own) : d, { type: p.id, label: p.label })
+            made = r.layerId
+            return r.doc
+          })
+          if (made) useUIStore.getState().selectStream(made, null)
+        }}
+        trigger={
+          <button type="button" className="ml-1 flex items-center gap-1 whitespace-nowrap rounded px-1.5 py-1 text-[12px] text-muted-foreground hover:bg-accent hover:text-foreground" aria-label="Add stream" title="Add a stream: an instrument, a voice, an effect">
+            <Plus size={13} /> {!narrow && 'Add stream'}
+          </button>
+        }
+      />
     </div>
   )
 }
 
-/** + Stream: the instruments browser; the new stream is selected, ready for B or a drag. */
-function AddStreamMenu({ doc }: { doc: StrataDocument }) {
-  const applyStreams = useDocumentStore((s) => s.applyStreams)
-  return (
-    <StreamTermPicker
-      kind="instrument"
-      own={doc.vocabulary.streamTypes ?? []}
-      onPick={(p) => {
-        let made: string | null = null
-        applyStreams((d) => {
-          const r = addStream(p.own ? withOwnTerm(d, 'instrument', p.own) : d, { type: p.id, label: p.label })
-          made = r.layerId
-          return r.doc
-        })
-        if (made) useUIStore.getState().selectStream(made, null)
-      }}
-      trigger={
-        <button type="button" className="flex items-center gap-0.5 rounded border px-1.5 text-[11px]" style={{ borderColor: 'var(--hairline)', lineHeight: '18px', color: 'var(--ink-primary)' }}>
-          <Plus size={11} /> Stream
-        </button>
-      }
-    />
-  )
-}
-
 /**
- * A prominence step is a brush that paints its level over the sections
- * dragged across. Switching streams on and off needs no tool: it is what a
- * click or drag in the rows does. Named, as the Inspector names them; 1 2 3
- * are their keys. With more than three steps they are numbered.
- */
-function PaintControls({ doc }: { doc: StrataDocument }) {
-  const paint = useUIStore((s) => s.streamPaint)
-  const step = useUIStore((s) => s.streamPaintStep)
-  const setPaint = useUIStore((s) => s.setStreamPaint)
-  const steps = blockSteps(doc).prominence
-  return (
-    <>
-      <span className="flex items-center gap-0.5" role="group" aria-label="Prominence brush">
-        {Array.from({ length: steps }, (_, i) => {
-          const on = paint === 'value' && step === i
-          return (
-            <button
-              key={i}
-              type="button"
-              aria-pressed={on}
-              onClick={() => setPaint(on ? null : 'value', i)}
-              title={`Paint ${stepName('prominence', i, steps)} over the sections you drag across. With sections selected, ${i + 1} sets them.`}
-              className="h-5 rounded border px-1.5 text-[11px]"
-              style={toolBox(on)}
-            >
-              {steps <= 3 || stepsNamed('prominence', steps) ? stepName('prominence', i, steps) : i + 1}
-            </button>
-          )
-        })}
-      </span>
-    </>
-  )
-}
-
-/** Split ▾: the selected section at the playhead (S), at a guide line you click, or at every guide line inside it. */
-function SplitMenu({ doc, span, t }: { doc: StrataDocument; span: StreamSpan | null; t: number }) {
-  const applyStreams = useDocumentStore((s) => s.applyStreams)
-  const guideIds = useUIStore((s) => s.streamGuideLayerIds)
-  const paint = useUIStore((s) => s.streamPaint)
-  const setPaint = useUIStore((s) => s.setStreamPaint)
-  const showToast = useUIStore((s) => s.showToast)
-  const all = guideLines(doc, guideIds)
-  const lines = span ? all.filter((x) => x > span.startTime + 0.05 && x < span.endTime - 0.05) : []
-  const inside = !!span && t > span.startTime + 0.05 && t < span.endTime - 0.05
-  const split = (times: number[]) => {
-    if (!span) return
-    let pieces = 1
-    applyStreams((d) => {
-      const r = splitStreamSpan(d, span.id, times)
-      pieces = r.pieces
-      return r.pieces > 1 ? r.doc : null
-    })
-    showToast(pieces > 1 ? `Split into ${pieces} sections` : 'Nothing to split there', { undo: pieces > 1 })
-  }
-  return (
-    <NamedMenu
-      trigger={
-        <button type="button" aria-pressed={paint === 'split'} className="flex items-center gap-0.5 rounded border px-1.5 text-[11px]" style={{ ...toolBox(paint === 'split'), lineHeight: '18px' }}>
-          Split <ChevronDown size={11} />
-        </button>
-      }
-      items={[
-        { name: 'At the playhead', shortcut: 'S', hint: 'Cut this section where the playhead is.', reason: !inside && (span ? 'Put the playhead inside the section first.' : 'Select a section first.'), onSelect: () => split([t]) },
-        {
-          name: paint === 'split' ? 'Stop splitting where I click' : 'At a guide line I click',
-          hint: 'Click inside a section to cut it at the guide line nearest the click; Esc stops.',
-          reason: !all.length && 'Turn on guides first.',
-          onSelect: () => setPaint(paint === 'split' ? null : 'split'),
-        },
-        {
-          name: `At every guide line (${lines.length})`,
-          hint: 'Cut this section at each guide line inside it.',
-          reason: !lines.length && (span ? 'No guide line falls inside this section.' : 'Select a section first.'),
-          onSelect: () => split(lines),
-        },
-      ]}
-    />
-  )
-}
-
-/** Group: the selected streams into a new group (⌘G). */
-function GroupButton() {
-  const applyStreams = useDocumentStore((s) => s.applyStreams)
-  const layerIds = useUIStore((s) => s.streamLayerIds)
-  return (
-    <button
-      type="button"
-      className="h-5 rounded border px-1.5 text-[11px]"
-      style={toolBox(false)}
-      title="Put the selected streams in a new group (⌘G)"
-      onClick={() => {
-        applyStreams((d) => groupStreams(d, layerIds, (id) => {
-          const l = orderedStreams(d).find((x) => x.id === id)
-          return l ? streamColor(d, l) : '#475569'
-        }).doc)
-        useUIStore.getState().showToast(`Grouped ${layerIds.length} streams`)
-      }}
-    >
-      Group {layerIds.length}
-    </button>
-  )
-}
-
-/**
- * The Guides chip: whether the guides show, and which Segments layers (or
- * the grid's bars or beats) they come from, or none. Snapping, painting and
- * the strip all run on them.
- */
-function GuidesChip({ doc }: { doc: StrataDocument }) {
-  const on = useUIStore((s) => s.streamGuides)
-  const setOn = useUIStore((s) => s.setStreamGuides)
-  const guideIds = useUIStore((s) => s.streamGuideLayerIds)
-  const setGuideIds = useUIStore((s) => s.setStreamGuideLayerIds)
-  const formLayers = doc.layers.filter((l) => l.type === 'segmentation' && segmentSpans(l).length > 0).sort((a, b) => b.displayOrder - a.displayOrder)
-  const grid = hasGrid(doc)
-  if (!formLayers.length && !grid) return null
-  const chosen = guideLayers(doc, guideIds)
-  const gridOn = chosenGrid(doc, guideIds)
-  // The chosen ids as the chip shows them: layers, then the grid's choice.
-  const ids = [...chosen.map((c) => c.id), ...(gridOn === 'beats' ? [GRID_BEATS] : gridOn === 'bars' ? [GRID_BARS] : [])]
-  const toggle = (id: string, picked: boolean) => {
-    // Bars and beats are one choice: picking one drops the other.
-    const rest = ids.filter((x) => x !== id && !((id === GRID_BARS || id === GRID_BEATS) && (x === GRID_BARS || x === GRID_BEATS)))
-    // An empty list is a choice too: no guides, not the default layer.
-    setGuideIds(picked ? rest : [...rest, id])
-    if (!on) setOn(true)
-  }
-  const names = [...chosen.map((l) => l.label || 'Untitled'), ...(gridOn ? [gridOn === 'beats' ? 'grid beats' : 'grid bars'] : [])]
-  const label = on ? `Guides: ${names.join(', ') || 'none'}` : 'Guides off'
-  return (
-    <Popover>
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          className="ml-auto flex max-w-[40%] items-center gap-0.5 truncate rounded border px-1.5 text-[11px]"
-          style={{ borderColor: 'var(--hairline)', lineHeight: '18px', color: on ? 'var(--ink-primary)' : 'var(--ink-muted)' }}
-          title="Where the guides come from: stream ends snap to them, painting fills between them, and the strip names them"
-        >
-          <span className="truncate">{label}</span> <ChevronDown size={11} className="shrink-0" />
-        </button>
-      </PopoverTrigger>
-      <PopoverContent align="end" className="flex w-56 flex-col gap-1 p-2 text-xs">
-        <label className="flex items-center gap-1.5 font-medium">
-          <input type="checkbox" checked={on} onChange={(e) => setOn(e.target.checked)} />
-          Show guides
-        </label>
-        <div className="my-1 border-t border-border" />
-        <span className="text-muted-foreground">From</span>
-        {formLayers.map((l) => {
-          const picked = chosen.some((c) => c.id === l.id)
-          return (
-            <label key={l.id} className="flex items-center gap-1.5">
-              <input type="checkbox" checked={picked} onChange={() => toggle(l.id, picked)} />
-              {l.label || 'Untitled'}
-            </label>
-          )
-        })}
-        {grid && (
-          <>
-            <label className="flex items-center gap-1.5">
-              <input type="checkbox" checked={gridOn === 'bars'} onChange={() => toggle(GRID_BARS, gridOn === 'bars')} />
-              Beat grid: bars
-            </label>
-            <label className="flex items-center gap-1.5">
-              <input type="checkbox" checked={gridOn === 'beats'} onChange={() => toggle(GRID_BEATS, gridOn === 'beats')} />
-              Beat grid: beats
-            </label>
-          </>
-        )}
-      </PopoverContent>
-    </Popover>
-  )
-}
-
-/**
- * Streams' settings, in its block ⋯: how finely prominence is marked, and
- * Group by family. Set once per analysis, so not in the tool row.
+ * Streams' settings, in its block ⋯: what the chart's columns are, how finely
+ * prominence is marked, and Group by family.
  */
 export function StreamsSettings() {
   const doc = useDocumentStore((s) => s.document)
   const applyStreams = useDocumentStore((s) => s.applyStreams)
-  const [custom, setCustom] = useState<number | null>(null)
+  const choice = useUIStore((s) => s.streamColumns)
+  const setChoice = useUIStore((s) => s.setStreamColumns)
   if (!doc) return null
+  const layers = columnLayers(doc)
+  const grid = beatsOf(doc).length > 0
+  // A layer picked in another document isn't in this one, where the zoom decides again.
+  const offered = choice === 'none' || (grid && (choice === 'bars' || choice === 'beats')) || layers.some((l) => l.id === choice)
   const steps = blockSteps(doc).prominence
   const preset = steps === 3 || steps === 5
   const setSteps = (n: number) => applyStreams((d) => setStreamsBlock(d, { steps: { prominence: n, depth: n } }))
   return (
     <>
+      <label className="flex flex-col gap-0.5" htmlFor="stream-columns">
+        <span className="text-muted-foreground">Columns</span>
+        <select id="stream-columns" className={inputClass} value={offered ? choice : 'zoom'} onChange={(e) => setChoice(e.target.value)}>
+          <option value="zoom">Follow the zoom</option>
+          {layers.map((l) => (
+            <option key={l.id} value={l.id}>
+              {l.label || 'Untitled'}
+            </option>
+          ))}
+          {grid && <option value="bars">Bars</option>}
+          {grid && <option value="beats">Beats</option>}
+          <option value="none">None</option>
+        </select>
+      </label>
       <label className="flex flex-col gap-0.5" htmlFor="stream-steps">
         <span className="text-muted-foreground">{DEPTH_SHOWN ? 'Mark prominence and depth in' : 'Mark prominence in'}</span>
         <span className="flex items-center gap-1">
           <select
             id="stream-steps"
             className={inputClass}
-            value={custom !== null || !preset ? 'custom' : String(steps)}
+            value={preset ? String(steps) : 'custom'}
             onChange={(e) => {
-              if (e.target.value === 'custom') setCustom(preset ? 7 : steps)
-              else {
-                setCustom(null)
-                setSteps(Number(e.target.value))
-              }
+              // Other takes effect at once, at 7: left unsaved until a number
+              // was typed, it went back to 3 or 5 as the menu closed.
+              if (e.target.value !== 'custom') setSteps(Number(e.target.value))
+              else if (preset) setSteps(7)
             }}
           >
             <option value="3">3 steps</option>
             <option value="5">5 steps</option>
             <option value="custom">Other</option>
           </select>
-          {(custom !== null || !preset) && (
-            <input
-              aria-label="How many steps"
-              type="number"
-              min={2}
-              max={11}
-              className={`${inputClass} w-14`}
-              value={custom ?? steps}
-              onChange={(e) => {
-                const n = clampSteps(Number(e.target.value) || 2)
-                setCustom(n)
-                setSteps(n)
-              }}
-            />
+          {!preset && (
+            <StepsInput key={steps} steps={steps} onChange={setSteps} />
           )}
         </span>
       </label>
@@ -552,18 +269,63 @@ export function StreamsSettings() {
   )
 }
 
+/**
+ * How many steps, typed. It saves when you press Enter or leave the field, so
+ * the 1 of "10" isn't corrected to 2 while you are still typing.
+ */
+function StepsInput({ steps, onChange }: { steps: number; onChange: (n: number) => void }) {
+  const commit = (input: HTMLInputElement) => {
+    const n = clampSteps(Number(input.value) || steps)
+    input.value = String(n)
+    if (n !== steps) onChange(n)
+  }
+  return (
+    <span className="w-14 shrink-0">
+      <input
+        aria-label="How many steps"
+        type="number"
+        min={2}
+        max={11}
+        className={inputClass}
+        defaultValue={steps}
+        onBlur={(e) => commit(e.currentTarget)}
+        onKeyDown={(e) => e.key === 'Enter' && commit(e.currentTarget)}
+      />
+    </span>
+  )
+}
+
 // ── The header column ──
 
 const STREAM_MIME = 'application/x-strata-stream'
 const GROUP_MIME = 'application/x-strata-group'
 
-function RowHeaders({ doc, rows, height, width, reading, onFold }: { doc: StrataDocument; rows: StreamsRow[]; height: number; width: number; reading: boolean; onFold: (id: string) => void }) {
+function RowHeaders({ doc, rows, height, width, reading, columns, onFold }: { doc: StrataDocument; rows: StreamsRow[]; height: number; width: number; reading: boolean; columns: Columns | null; onFold: (id: string) => void }) {
   const selectedLayers = useUIStore((s) => s.streamLayerIds)
   const applyStreams = useDocumentStore((s) => s.applyStreams)
   // Where a drop would land: on which row, and above or below it (a stream's row only).
   const [over, setOver] = useState<{ id: string; side: 'before' | 'after' } | null>(null)
   const [renaming, setRenaming] = useState<string | null>(null)
   const narrow = width <= 60
+  /** A click on a name: the same columns in that stream; with Shift, in every stream up to it, and with Ctrl, in that one too. */
+  const pickRow = (e: React.MouseEvent, layer: StreamsLayer) => {
+    keysToChart()
+    const ui = useUIStore.getState()
+    const range = ui.streamRange
+    if (e.metaKey || e.ctrlKey || (e.shiftKey && !range)) return toggleBox(layer.id, null, columns)
+    if (e.shiftKey && range) {
+      const order = rows.flatMap((r) => (r.kind === 'stream' ? [r.layer.id] : []))
+      const [i, j] = [order.indexOf(ui.streamLayerId ?? ''), order.indexOf(layer.id)]
+      return ui.selectStreamBlock(range, i < 0 ? [layer.id] : order.slice(Math.min(i, j), Math.max(i, j) + 1), i < 0 ? layer.id : order[i])
+    }
+    if (range) return ui.selectStreamBlock(range, [layer.id], layer.id)
+    // Nothing selected yet: the box at the playhead, or the section there without columns.
+    if (columns) {
+      const [from, to] = cellOf(columns, ui.currentTime)
+      return selectBoxes([layer.id], layer.id, from, to, columns)
+    }
+    ui.selectStream(layer.id, sectionAt(layer, ui.currentTime)?.id ?? null)
+  }
   // A stream's grip drags it: dropped on the top half of another stream it
   // goes just above it, on the bottom half just below, in that stream's
   // group; onto a group's heading or an empty group's drop zone, it joins the
@@ -624,7 +386,7 @@ function RowHeaders({ doc, rows, height, width, reading, onFold }: { doc: Strata
     </span>
   )
   return (
-    <div className="relative shrink-0 border-r" style={{ width, height, borderColor: 'var(--hairline)' }}>
+    <div className="relative border-r" style={{ width, height, borderColor: 'var(--hairline)' }}>
       {rows.map((row) => {
         if (row.kind === 'empty')
           return (
@@ -673,16 +435,10 @@ function RowHeaders({ doc, rows, height, width, reading, onFold }: { doc: Strata
                 type="button"
                 className="min-w-0 flex-1 truncate text-left text-[12px]"
                 style={{ color: 'var(--ink-primary)', fontWeight: isSelected ? 600 : 400 }}
-                title={reading ? row.layer.label : `${row.layer.label}. Click to select; Shift-click to select more; double-click to rename.`}
+                title={reading ? row.layer.label : `${row.layer.label}. Click to select; Shift-click or ${MOD}+click to select more; double-click to rename.`}
                 onClick={(e) => {
                   if (reading) return
-                  const ui = useUIStore.getState()
-                  if (e.shiftKey || e.metaKey || e.ctrlKey) ui.toggleStreamLayer(row.layer.id)
-                  else {
-                    // The stream, and its section under the playhead, so the Inspector shows it.
-                    const s = sectionAt(row.layer, ui.currentTime)
-                    ui.selectStream(row.layer.id, s?.id ?? null)
-                  }
+                  pickRow(e, row.layer)
                 }}
                 onDoubleClick={() => !reading && setRenaming(row.layer.id)}
               >

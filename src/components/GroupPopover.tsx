@@ -18,6 +18,8 @@ import { useUIStore } from '@/store/uiStore'
 import { segmentSpans } from '@/lib/layers'
 import { groupPreview, layerAbove, COPY_FIELDS, type CopyField } from '@/lib/groupSpans'
 import type { Span } from '@/types/strata'
+import { verbClass } from '@/components/Field'
+import { CopyToLayerIcon, GroupIcon } from '@/components/SpanIcons'
 
 function effect(p: { replaced: number; cut: number }): string {
   if (!p.replaced && !p.cut) return 'fits'
@@ -101,9 +103,10 @@ export function GroupPopover({ spans }: { spans: Span[] }) {
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <button
-          className="mb-4 w-full rounded border border-border px-2 py-1.5 text-xs font-medium text-foreground hover:bg-accent"
+          className="mb-4 flex w-full items-center justify-center gap-1.5 rounded border border-border px-2 py-1.5 text-xs font-medium text-foreground hover:bg-accent"
           title="One span over all of these, on another layer"
         >
+          <GroupIcon />
           Group into…
         </button>
       </PopoverTrigger>
@@ -164,8 +167,9 @@ export function CopyToLayerPopover({ span }: { span: Span }) {
       <PopoverTrigger asChild>
         <button
           title="Copy this span to another layer"
-          className="rounded border border-border px-2 py-1 text-xs text-foreground hover:bg-accent"
+          className={verbClass}
         >
+          <CopyToLayerIcon />
           Copy to layer…
         </button>
       </PopoverTrigger>

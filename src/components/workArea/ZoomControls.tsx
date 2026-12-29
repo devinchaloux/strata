@@ -1,6 +1,8 @@
 /**
  * The timeline zoom controls: − / 100% / + / Fit, and the playhead button.
- * They sit in their own row under the shared ruler, clear of its labels.
+ * They sit in the play bar, at its right end (docs/decisions.md, "Round
+ * Buttons, and What Sticks"). Embeds and phones, whose play bar is too narrow,
+ * keep a row under the ruler.
  * Split out of ../WorkArea.tsx, which assembles the block.
  */
 import { Navigation } from 'lucide-react'
@@ -38,9 +40,9 @@ function ZoomButton({
       aria-label={label}
       className="flex items-center justify-center rounded hover:bg-accent disabled:cursor-default"
       style={{
-        width: 16,
-        height: 16,
-        fontSize: 13,
+        width: 24,
+        height: 24,
+        fontSize: 15,
         lineHeight: 1,
         color: disabled ? 'var(--ink-faint)' : 'var(--ink-secondary)',
         opacity: disabled ? 0.4 : 1,
@@ -82,7 +84,7 @@ function PlayheadButton() {
       title="Back to the playhead"
       aria-label="Back to the playhead"
       // A map app's "back to me" arrow, alone, like its locate button.
-      className="mr-1 flex h-5 w-5 items-center justify-center rounded hover:bg-accent"
+      className="mr-1 flex h-6 w-6 items-center justify-center rounded hover:bg-accent"
       style={{ color: 'var(--ink-secondary)' }}
     >
       <Navigation size={12} aria-hidden />
@@ -108,20 +110,16 @@ export function ZoomControls({
       </ZoomButton>
       <span
         aria-label="Zoom level"
-        style={{ minWidth: 32, fontSize: 10, fontVariantNumeric: 'tabular-nums', textAlign: 'center' }}
+        style={{ minWidth: 34, fontSize: 12, fontVariantNumeric: 'tabular-nums', textAlign: 'center' }}
       >
         {Math.round(zoom * 100)}%
       </span>
       <ZoomButton onClick={zoomIn} disabled={zoom >= maxZoomValue - 1e-6} label="Zoom in">
         +
       </ZoomButton>
-      <span
-        aria-hidden
-        style={{ width: 1, height: 12, background: 'var(--hairline)', margin: '0 2px' }}
-      />
       {/* Fit and 100% as a pair, the current one marked, so the control
           shows where you are rather than a second, puzzling percentage. */}
-      <div className="flex overflow-hidden rounded border" style={{ borderColor: 'var(--hairline)' }}>
+      <div className="ml-1 flex rounded bg-(--guide-faint) p-0.5">
         {([
           ['Fit', isFit, fitToWindow, 'Fit the whole track to the window'],
           ['100%', !isFit && Math.abs(zoom - 1) < 1e-6, resetTo100, 'Standard scale'],
@@ -131,8 +129,8 @@ export function ZoomControls({
             onClick={act}
             title={title}
             aria-pressed={on}
-            className={on ? 'bg-accent px-1.5 font-medium' : 'px-1.5 hover:bg-accent/60'}
-            style={{ height: 16, fontSize: 10, color: on ? 'var(--ink-primary)' : 'var(--ink-secondary)' }}
+            className={`h-5 rounded-sm px-2 text-[11px] ${on ? 'bg-card font-medium shadow-xs' : 'hover:bg-accent'}`}
+            style={{ color: on ? 'var(--ink-primary)' : 'var(--ink-secondary)' }}
           >
             {label}
           </button>

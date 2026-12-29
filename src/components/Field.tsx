@@ -29,6 +29,15 @@ export const inputClass =
   'w-full rounded border border-transparent bg-(--guide-faint) px-2 py-1 text-[13px] text-foreground ' +
   'hover:border-border focus:border-border focus:bg-card focus:outline-hidden focus:ring-1 focus:ring-ring placeholder:text-muted-foreground'
 
+/** A small command among the Inspector's fields: underlined words, so it can't be taken for a field. */
+export const quietClass =
+  'rounded text-xs text-foreground underline decoration-(--ink-faint) underline-offset-[3px] hover:decoration-(--head) disabled:opacity-40 ' +
+  'focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring'
+
+/** A command in the Inspector's footer: its name alone, or beside a bracket icon (SpanIcons), with no box. */
+export const verbClass =
+  'flex items-center gap-1 rounded px-1.5 py-1 text-xs text-foreground hover:bg-accent disabled:opacity-40 focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring'
+
 export function Field({
   label,
   helper,

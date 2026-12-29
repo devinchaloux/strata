@@ -2,14 +2,17 @@
 *Widget type: `"streams"` | draft spec | November 2026*
 
 > **Built** 2026-11-29 (first version); **rebuilt around sections**
-> 2026-11-30. Code: `src/lib/streams.ts` (steps, moments, overlaps, streams
-> and their spans), `src/lib/streamSections.ts` (the section model),
-> `src/lib/streamPaint.ts` (guides, filling, splitting), `src/lib/streamVocab.ts`
-> (the three lists of names), `src/lib/streamGroups.ts`, and
-> `src/widgets/streams/` (the block, the canvas, the Inspector panel, the
-> name picker, the figure and export part, the keys). `docs/decisions.md`,
-> "Streams Are Made of Sections", and the entries it follows. Open questions
-> are in §9.
+> 2026-11-30, and as **a chart** 2026-12-29. Code: `src/lib/streams.ts` (steps,
+> moments, overlaps, streams and their spans), `src/lib/streamSections.ts` (the
+> section model), `src/lib/streamPaint.ts` (filling, clearing, splitting),
+> `src/lib/streamChart.ts` (the columns and their names),
+> `src/lib/streamBlock.ts` (what is done to the selected boxes, and to edges),
+> `src/lib/streamVocab.ts` (the three lists of names),
+> `src/lib/streamGroups.ts`, and `src/widgets/streams/` (the block, its
+> headings, the canvas, the quick picker, the Inspector panel, the name picker,
+> the figure and export part, the keys, and the actions they share).
+> `docs/decisions.md`, "Streams Is a Chart You Fill In", and the entries it
+> follows. Open questions are in §9.
 >
 > **A preview** (2026-12-01): the editor tags the block and its Add widget
 > entry **Preview**, and Help says it may still change while files made with
@@ -72,7 +75,7 @@ interface StreamSpan {
   annotation?: string | null
   /** Its prominence, and a ramp if it has one (below). */
   keyframes: StreamKeyframe[]
-  /** The analyst chose to leave this end off a nearby moment (§5.3). */
+  /** The analyst marked this end as off a nearby moment on purpose (§5.3). */
   startApart?: boolean
   endApart?: boolean
 }
@@ -90,10 +93,9 @@ interface StreamKeyframe {
 
 **A section's keyframes** take one of two shapes. A held section has one,
 its level, at its start. A ramped one adds a keyframe where the ramp starts
-(`ramp: true`, at the level) and one at its end with the level it ramps to:
-the next touching section's level, or 0 at the end of a strand (a fade). The
-app keeps the end value true after every edit, so a ramp always runs into
-what follows. A file from before sections, with changes of prominence inside
+(`ramp: true`, at the level) and one at its end with the level it ramps up or
+down to, which the analyst chooses (§5.4). One that ends at 0 with silence
+after it is a fade out. A file from before sections, with changes of prominence inside
 one span, is cut into sections when it opens: a section at each change, the
 first keeping the span's id, so its label, link and commentary stay with it
 (lib/streamSections.ts `sectionize`). What it sounds like doesn't change.
@@ -118,7 +120,7 @@ interface StreamsBlock extends WidgetBlock {
 between 0 and 1 whatever the count, so "middle of three" in one file and "3
 of 5" in another are both 0.5, and analyses compare across choices.
 
-**What isn't stored.** Whether an end is attached to a moment (§5.2) is
+**What isn't stored.** Whether an end is attached to a moment (§5.3) is
 worked out from where the moments are, as the shared time-point pool is
 (`widgets/_contract.md` §1.3). Groups' shades per stream are derived from the
 group's colour.
@@ -184,16 +186,17 @@ the timeline (widgets/streams/figure.tsx).
 
 - **A strand.** Touching sections join into one strand, with a hairline
   where one ends and the next begins. A gap is silence.
-- **Thickness is prominence**, from 3.5 px at the lowest step to 20 px in the
-  foreground: a section is sound, so even the lowest step is plainly there.
+- **Thickness is prominence.** The strand is a solid band around the middle of
+  its row, from about 6 px at the lowest step to 20 px in the foreground: a
+  section is sound, so even the lowest step is plainly there.
 - **Names above.** Each section's label, way of playing and role are written
   small above it ("Pizzicato · Countermelody"), cut to fit; a stream that
   names any section gets a slightly taller row for them.
 - **Patterns.** A way of playing can carry a fill pattern (set in the
   Inspector, §5.5), and every section played that way shows it, so a switch
   from pizzicato to arco can be seen.
-- **A ramp tapers** from where it starts to the section's end, into what
-  follows; at the end of a strand, to silence.
+- **A ramp opens or closes** like a hairpin, from where it starts to the
+  section's end. A fade into silence closes to a point.
 - **Colour strength is depth:** heard distance, dry and close against wet
   and far. **Set aside since 2026-11-29:** streams draw at full strength and
   no control offers depth, until analyses show what it should stand for
@@ -201,21 +204,16 @@ the timeline (widgets/streams/figure.tsx).
 - **Groups** (optional): a heading row with a grip, a fold arrow and a
   coloured bar down the left of its rows. Each group is one colour family;
   its streams take shades of it. An empty group shows a drop zone.
-- **Guides** (remembered per viewer): faint dashed lines from one or more
-  Segments layers' boundaries, or the beat grid's bars or beats, down through
-  the streams, chosen in the **Guides** chip ("Guides: Phrases ▾"), which also
-  turns them off; ticking none leaves none. They start on the layer whose
-  spans are nearest phrase length.
-- **The section strip,** while editing: a thin row per guide layer above the
-  streams, named or not, top to bottom as Segments shows them, with the
-  layer's name at the left, and a row of bar numbers when the grid is a
-  guide. A section with no name shows its type's letter, or nothing; every
-  one can be clicked (§5.10). With no guide layer, the coarsest named layer
-  that isn't the bar layer.
-- **While editing only:** the selected sections outlined, with their edges
-  and ramp handle (◆) showing; a dot on each strand end attached to a
-  moment; the near-miss mark (§5.3); and, over the selected streams, a
-  stretch picked in the strip.
+- **The columns,** in the editor: a line down through the streams at each
+  column's edge (§5.1), the sections' lines the stronger ones among bars or
+  beats. Along the top are the sections' names and, under them, the bar number
+  each column starts at ("94", or "94.2" from its second beat), or the next
+  finer layer's names in a document without a beat grid.
+- **While editing only:** the silent box under the pointer is lit; the
+  selection is outlined in the blue Segments uses, one outline per run of
+  neighboring streams, with a grip on each edge it could move; the edge in hand
+  is solid, with a readout of where it is; and a ramp that starts later than
+  its section has a handle (◆) there.
 
 The reading view, embeds and exports show the streams without the editing
 marks, names and patterns included. Export adds Streams as a part of the
@@ -223,130 +221,157 @@ stacked figure (`widgets/exportFigure.tsx`).
 
 ## 5. Editing
 
-Analysis goes in two passes (docs/decisions.md, "Streams Start as a Grid").
-**First, where each stream sounds**: on or off, section by section, as
-quickly as possible. **Then shape it**: cut it into sections, set
-prominence, playing and role. Where Streams and Segments do the same thing,
-they do it the same way: the same click, keys, right-click menu, Inspector
-and dragging.
+Streams is a chart to fill in (docs/decisions.md, "Streams Is a Chart You Fill
+In"): a row per stream, a column per section, and a **box** where they meet.
+**A quick fill first**, a click per box. **Then the timing**, by dragging an
+edge as finely as the music needs. Where Streams and Segments do the same
+thing, they do it the same way.
 
-### 5.1 The first pass: where each stream sounds
+### 5.1 Columns, and going closer
 
-**The grid.** With guides (§4), each stream's row is cut into cells at the
-guide lines, and silence is a grid to fill. A click on an empty cell
-switches the stream on there; a drag switches on every cell it crosses, and
-down across rows too, so one drag can put the kick, snare and hats in the
-whole of a drop. The empty cell under the pointer is lit. A drag that starts
-on a section switches the cells it crosses off, in every row it covers. A
-new stretch continues the section it touches (its level, way of playing and
-role) and joins it, so on/off is all there is to decide. Nothing is
-selected, so the Inspector stays shut and the timeline still while you go.
+**The columns follow the zoom** (`columnsAt` in `lib/streamChart.ts`). With the
+whole track in the window they are the Segments layer whose spans run nearest
+15 seconds, whatever the window's width. Zooming in, they become the finest layer, bars or
+beats whose typical column is wide enough to click (44 px for a layer, 24 px
+for bars and beats). Where a finer layer has no spans, the coarser one's lines
+stay. **Columns**, in the block's ⋯, fixes them to one layer, bars, beats or
+none; the choice is the viewer's, and isn't saved.
 
-**Every section of a kind.** With streams selected (click a name,
-Shift-click more), **Alt-click** a section's name in the strip switches them
-on in every section of that kind on that layer (every Drop: same type, else
-same label), or, when they are on in all of them already, off in all of
-them. One undo step.
+**Going inside.** A double-click on a box or a heading, Enter, or **Go
+inside** fills the window with that stretch, so its columns become the next
+finer ones. Esc goes back to the view from before.
+
+**Without columns** (no Segments and no grid, or None), a drag selects the time
+it crosses, landing on moments within 6 px, and a click selects a section.
+
+### 5.2 Selecting and filling
+
+- **A click** on a box selects it, and a silent one starts to sound at the
+  middle step, or continues the section it touches. Paused, the playhead goes
+  to the box's start.
+- **A drag** selects boxes, down across streams too, and fills nothing.
+- **Shift-click** or Shift-drag stretches the selection to a box.
+- **Ctrl+click** (⌘) on a box or a stream's name adds that stream to the
+  selection, next to the others or not, or drops it. A box in another column
+  widens the selection to reach it. The last stream stays.
+- **A stream's name** moves the selection to that stream, over the same
+  columns.
+- **A column's heading** selects it in every stream.
+- **Alt-drag** marks a stretch anywhere, at the middle step, whatever the
+  columns. **Shift+Alt-drag** on a section moves its whole strand, clear of the
+  stream's other sections.
+
+Selecting cuts nothing. An action that changes part of a section cuts it at the
+box's edge first (`lib/streamBlock.ts`), and the boxes stay selected, so
+several actions can follow one another. Each is one undo step.
+
+**A box owns the edges near its lines.** An edge within 0.3 of the narrowest
+selected box, and a second at most, of the box's line is that box's own
+(`reach`): filling, clearing or copying the box works to that edge and leaves
+it where it is.
 
 **By ear.** **B** in a silent stretch of the selected stream starts a section
-at the playhead, and B again ends it, so a stream can be tapped in as it
-plays.
+at the playhead, and B again ends it. A tap lands on a column's line or another
+stream's end within 0.35 s, and never more than a third of a column away.
 
-**Without guides** (none chosen, or Show guides off), a drag in a silent
-stretch draws a section freely, snapping to moments, and a drag on a
-section's body moves its whole strand.
+**Copy to every …** gives every other section of the same kind on that layer
+(its name without its number: every Drop, Verse 2) what the selected one has,
+in the selected streams. Times near its start and end keep their distance, to
+the millisecond; what lies between stretches to fit. Copies take the level,
+ramp, way of playing and role; labels, notes and commentary stay with their
+own sections.
 
-A new section starts at the middle step, or continues the section it
-touches.
+### 5.3 Edges and timing
 
-**The second pass: cutting sections.** **B inside a section splits it** at the playhead, as on Segments, and
-**Shift+B** ends it there. **Split ▾** cuts the selected section **At the
-playhead** (S), **At a guide line I click** (a mode: the guide line nearest
-the pointer is drawn solid, and a click cuts there, until Esc), or **At every
-guide line** inside it. The first piece keeps the section's id, label, slug
-and commentary; every piece keeps its way of playing and role.
+An edge is where a stream comes in, goes out or changes. The selection shows a
+grip on each of its own; any other edge shows one under the pointer.
 
-**An overlapping section opens a new row.** Drawing over a section already
-in the stream (a second riser while the first still rises) puts it in a new
-stream with the same type and group, named with the next number ("Riser 2").
-Within a stream, sections never overlap, so each stays clean to query.
+- **It drags freely**, to the millisecond, and catches on a column's line only
+  within 4 px of it (2 px once closed in). **Alt** turns that off. A readout
+  says where it is and how far from the nearest beat, or from the nearest
+  Segments line without a grid: "1:55.020, 120 ms before the bar".
+- **Holding still** for 450 ms while dragging closes in until one pixel is
+  10 ms. Letting go zooms back out.
+- **An edge that selected streams share** moves in all of them.
+- **Where two sections touch**, the edge moves for both, as a Segments boundary
+  does; **Shift** pulls them apart, leaving a silence.
+- **A click picks an edge**, and ← → then move it 10 ms, or 100 ms with Shift.
+- **Typed times:** Starts and Ends in the Inspector.
+- A ramp that starts with its section starts wherever that edge goes.
 
-### 5.2 Edges, strands and attached ends
+**Attached ends.** The moments are every boundary of every Segments layer.
+After every edit, a stream end that sat on a Segments boundary moves where that
+boundary went, and its keyframes stretch with the section (`followMoments` in
+`lib/streams.ts`, applied to every store write by `store/followMoments.ts`), in
+the same undo step. It stays when another Segments boundary is still at the old
+time, when it was marked short on purpose, or when the move would overlap its
+neighbour or leave the section under 0.1 s. Streams follow Segments; one
+stream's end doesn't yet carry another's.
 
-**An edge two sections share drags for both**, as a Segments boundary does,
-with the ↔ pointer and a line while you hover; **Alt-drag** moves one
-section's end alone. A free end resizes its section. A press on an edge
-selects nothing, as on Segments. Without guides, **dragging a section's body
-moves its whole strand**, keeping every length, clear of the stream's other
-sections; whichever end of the strand lands near a moment snaps to it (with
-guides, that drag switches cells off, §5.1).
+**Short on purpose.** Until 2026-12-29 an amber mark asked about an end just
+off a moment, and the analyst could record it as left there on purpose
+(`startApart` / `endApart`). Being just off the line is now ordinary, and
+nothing asks. A file that has the mark keeps it, and the Inspector shows a
+checkbox to take it off.
 
-The moments are every boundary of every Segments layer, and of every other
-stream. A strand end on a moment is **attached**: it moves with it, as
-Segments' shared moments do ("Shared Moments Move Together"). A riser's end
-on the buildup's end stays there when the buildup moves. An end anywhere
-else is **free**. Alt-drag moves an attached end alone.
-
-**As built.** After every edit, a stream end that sat on a Segments boundary
-moves where that boundary went, and its keyframes stretch with the section
-(`followMoments` in `lib/streams.ts`, applied to every store write by
-`store/followMoments.ts`), in the same undo step. It stays when
-another Segments boundary is still at the old time, when it was left short on
-purpose, or when the move would overlap its neighbour or leave the section
-under 0.1 s. Streams follow Segments; one stream's end doesn't yet carry another's.
-
-### 5.3 Near misses, and ending short on purpose
-
-A strand end within half a second of a moment, and not on it, gets the amber
-mark Segments uses. Its menu offers:
-
-- **Move onto the line**, which attaches it;
-- **Leave it short**, which records the end as apart on purpose
-  (`startApart` / `endApart`) and removes the mark for good. A break before a
-  drop is the usual reason.
-
-### 5.4 Prominence and ramps
+### 5.4 Prominence and shape
 
 **Prominence** (settled 2026-12-02): how much a stream stands out, by its
 level and how much it draws the ear. **Depth** is
 set aside for now (§4).
 
-**Prominence belongs to a section.** It is set with the number keys (1, 2,
-3), the Inspector's named steps, the right-click menu, or by painting (§5.10).
 Its steps are named everywhere they show: Background, Middle, Foreground;
-with 5, Background, Low, Middle, High, Foreground. With a custom count, the
-buttons are numbered, 1 the lowest. Painting a
-step over part of a section cuts it there; neighbours that end up the same in
-everything (level, way of playing, role, no words on the later one) join
-into one, so a stretch at one level is one section.
+with 5, Background, Low, Middle, High, Foreground. With a custom count they are
+numbered, 1 the lowest. **Silent** is a box with nothing in it. Setting a
+prominence fills the silent boxes selected and sets the others where they
+sound, so a late entrance stays late. Neighbours that end up the same in
+everything (level, way of playing, role, no words on the later one) join into
+one, so a stretch at one level is one section.
 
-**A ramp** starts where the analyst chooses inside a section and runs to its
-end, into the next section's level, or to silence at the end of a strand. R
-starts one at the playhead (or at the section's start) and takes it away; the
-Inspector has it as a checkbox with a typed start; the ◆ on a selected
-section's strand drags it, snapping to the guides.
+**Steady, Grows or Fades** is a box's shape, a ramp in the data. A ramp runs
+from the box's start to its end. With sections selected and no box, it starts
+at the playhead when that is inside. Its handle (◆), or **Changes from** in the
+Inspector, starts it later. The levels it runs between, to begin with
+(`rampEnds`):
+
+- *Growing* goes to what follows when that is louder, else to the foreground.
+- *Fading* goes to what follows when that is quieter, else to the lowest step,
+  or to silence at the end of a strand.
+- When what follows is just as prominent, or the section is already as loud
+  or quiet as it goes, the ramp arrives at that level from the far side.
+
+Turning a ramp round swaps its two levels. The Inspector sets the level it
+**Ends up at**. Several boxes in a row are one ramp from start to end in each
+stream.
+
+The end level stays when what follows is cut or moved. If the ramp led
+exactly into the next section and that section changes level, the ramp
+follows it, unless that would turn it round. Setting a section to the level
+its ramp was going to, or past it, takes the ramp away.
 
 **How finely:** the block's ⋯ sets it, as **Mark prominence in** 3 steps, 5,
-or Other, a number from 2 to 11. Changing it moves no value: each section
+or Other, a number from 2 to 11 (7 until one is typed). Changing it moves no value: each section
 keeps its 0–1 value and shows at the nearest step.
 
-### 5.5 Selecting, and the Inspector
+### 5.5 The quick picker and the Inspector
 
-A click on a section selects it, and, paused, moves the playhead to its
-start; a double-click plays from there. **Shift-click** selects a run of
-sections in the same stream, or adds one in another stream; **⌘ / Ctrl-click**
-adds or takes one away. ← → step along the stream, ↑ ↓ to the stream above
-or below. A click on a stream's name selects the stream (and its section
-under the playhead); Shift-click on names selects several streams.
+**The quick picker** is a strip of pictures beside the selection: silent, each
+step (five spread over the range when there are more), growing and fading. It
+sits to one side of the column, just under the selection, or on the chart's
+last row, so the next box down stays free to click. It steps aside during a
+drag, while an edge is picked, and while Ctrl or Shift is down. Esc puts it
+away until the next selection.
 
-The Inspector (widgets/streams/StreamSpanPanel.tsx), as Segments' is:
-**Playing** and **Role**, from the same browser as + Stream (with the
-**Pattern for every … section** under a way of playing), **Label**,
-**Prominence** as named steps, the **ramp** (one section), **Start** and
-**End** as typed times (a shared edge moves for both), **Ends** (only for an
-end the amber mark flags, or one left short), **Notes** behind "Add a note",
+**The Inspector** (widgets/streams/StreamPanel.tsx) is titled with the selected
+streams and names the stretch. It has the same choices in words with their
+keys; **Starts** and **Ends** as typed times, each with its distance from the
+nearest beat or line; **Copy to every …** and **Go inside**; for one section that
+grows or fades, **Ends up at** and **Changes from**; then **Playing** and
+**Role**, from the same browser as Add stream (with the **Pattern for every …
+section** under a way of playing), **Label**, **Notes** behind "Add a note",
 and **Commentary**. With several sections selected, each field sets them all
-and shows *Mixed* where they differ.
+and shows *Mixed* where they differ. Playing, Role and Label change only what
+the boxes hold, cutting a section that runs past them.
 
 ### 5.6 Keys, while you edit Streams
 
@@ -355,21 +380,22 @@ Widget You're Editing"). While Streams is the one:
 
 | Key | Does |
 |---|---|
-| B | Splits the section at the playhead; in a silent stretch, starts a section, and B again ends it. With Guides on, a tap lands on a guide line or a stream's end within 0.35 s. |
+| 0, Delete | Silences the selection |
+| 1 2 3 (to 9) | The selection's prominence; a silent box starts to sound at it |
+| R / Shift+R | The selection grows / fades; again, steady |
+| ← → ↑ ↓ | The next box that way; Shift takes it in |
+| ← → with an edge picked | Moves the edge 10 ms; Shift, 100 ms |
+| Enter | Goes inside the selection |
+| Esc | Steps back: lets go of the edge, puts the quick picker away, comes back out, deselects |
+| B | Splits the section at the playhead; in a silent stretch, starts a section, and B again ends it |
 | Shift+B | Ends the section under the playhead there |
-| 1 2 3 (to 9) | The selected sections' prominence; with a stretch picked in the strip, paints it in the selected streams |
-| ← / → | Previous / next section in the stream; Shift adds it to the selection |
-| ↑ / ↓ | The stream above / below, at the same time |
-| R | A ramp from the playhead in the selected section, or none |
-| S | Splits the selected section at the playhead |
-| Delete | Removes the selected sections |
-| ⌘J | Merges the selected sections (touching, in one stream) |
+| S | Splits the selected sections at the playhead |
+| ⌘J | Merges the selected sections within each stream (they must touch) |
 | ⌘G | Groups the selected streams |
-| Esc | Puts a tool away, then a picked stretch, then the selection |
 
 ### 5.7 Groups
 
-Shift-click stream names, then **Group** in the tool row (or ⌘G): the
+Select streams, then press ⌘G, or right-click and choose **Group the streams**: the
 streams go into a new group, in their order, named after their family when
 they share one ("Synths"), else "Group 1". **Group by family**, in the block's
 ⋯, puts every stream with a family into a group named after it; streams
@@ -387,15 +413,17 @@ onto another to reorder groups.
 
 ### 5.8 The right-click menu
 
-On a section, as on a Segments span: **Split at the playhead**, **Merge with
-the previous / next**, the **Prominence** steps (with their keys), **Playing…**
-and **Role…** (opening the Inspector's picker), **Ramp from the playhead** or
-**No ramp**, **Starts / Ends short on purpose** (at a strand end), and
-**Delete**. With several selected: **Merge**, Prominence, Playing, Role and
-Delete, for all of them. A merge keeps the first section's id and words, and
-moves the one piece of commentary onto it; it is refused when the sections
-don't touch one after another in one stream, or when more than one has
-commentary.
+It acts on the selection; on a box outside it, it selects that box first. The
+prominence steps, Silent, Steady, Grows and Fades, with their keys; **Copy to
+every …** and **Go inside**; **Playing** and **Role**, which open the
+Inspector's picker; **Split at the playhead**, and **Split at** the columns'
+lines; **Merge**; and **Group the streams**.
+
+**Splitting and merging.** Every piece of a split keeps the way of playing and
+role; the first keeps the section's id, label, slug and commentary. A merge
+keeps the first section's id and words, and moves the one piece of commentary
+onto it. It is refused when the sections don't touch one after another in one
+stream, or when more than one has commentary.
 
 ### 5.9 Commentary
 
@@ -405,27 +433,14 @@ commentary editor while it is selected, it surfaces while it plays, and a
 document's one slug namespace. How commentary should fold into a stream as
 a whole, rather than piece by piece, is open (§9).
 
-### 5.10 Painting levels, and the strip
+### 5.10 Adding streams
 
-The grid (§5.1) needs no tool. A **prominence step**, pressed in the tool row, is a brush: dragging
-across a stream paints its level over the sections there, cut at the cells.
-Each click or drag is one undo step. While a tool is on, the pointer shows
-it, and a chip at the left of the tool row names it ("Painting Foreground ·
-Esc to stop"); an edge or the ramp handle still drags. A clear (dragging
-off) cuts back sections across its edges and splits one across it.
-
-**The strip.** A click on a section in the strip goes to its start; a
-double-click plays from there. **Alt-click** switches the selected streams on
-in every section of its kind (§5.1). **Shift-click** picks it as a stretch over the
-selected streams (a second Shift-click stretches it), shown as a band in
-their rows and named in the chip ("Drop in 2 streams: press 1–3"); a number
-key then paints that level there in each of them.
-
-**The tool row, left to right:** + Stream (the instruments browser:
-families down the left, names on the right, search across all of them, Enter
-for the first), the prominence steps, Split ▾ (with a section
-selected), Group (with two or more streams selected), the chip or a one-line
-hint, and the Guides chip. A new Streams block goes just under Segments.
+**Add stream** is the chart's last row. It opens the instruments browser:
+families down the left, names on the right, search across all of them, Enter for
+the first, and **Add your own stream** at the foot, which asks for a name and
+what it is. A new Streams block goes just under Segments. Its name bar holds no
+tools: only a hint while nothing is selected, and what a first press of B is
+waiting for.
 
 ## 6. Queries this makes possible
 
@@ -450,7 +465,7 @@ code (AGPL v3) is used.
   second way to group.
 - Filling rows from stems or audio.
 - Pitch, register or stereo position.
-- Copy and paste of sections, as Segments has.
+- Copy and paste of sections to anywhere, as Segments has (§5.2 copies to sections of the same kind).
 
 ## 9. Open questions
 
@@ -462,9 +477,11 @@ code (AGPL v3) is used.
   custom colour per stream as well.
 
 Settled 2026-11-29: depth is heard distance (wet and dry); prominence takes
-the same 3, 5 or custom steps as depth; the guides come from a layer the
-analyst picks, starting near phrase length. Settled 2026-11-30: a stream is
+the same 3, 5 or custom steps as depth; the chart's columns start on the layer whose
+spans run nearest 15 seconds. Settled 2026-11-30: a stream is
 made of sections; a section has a way of playing and a role, in two fields;
-the three lists of names; a ramp starts where the analyst picks. Settled
+the three lists of names; a ramp starts where the analyst picks (and, since 2026-12-26, goes up or
+down as they choose). Settled 2026-12-29: Streams is a chart to fill in, drawn
+as solid bands. Settled
 2026-12-02: what prominence means (§5.4), and names for 5 steps (docs/decisions.md,
 "Four Default Calls").
