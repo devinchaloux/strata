@@ -5,7 +5,7 @@
  * quick picker, the keys and the right-click menu, copying to sections of the
  * same kind, going inside a box, and the block's settings.
  */
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Locator, type Page } from '@playwright/test'
 import { addStream, addStreamsWith, drag, openDemo, rowY } from './helpers'
 
 test.beforeEach(async ({ page }) => {
@@ -28,6 +28,22 @@ interface Box {
 async function boxAt(page: Page, stream: string, column: string, nth = 0): Promise<Box> {
   const heading = (await page.locator(`[data-column-heading="${column}"]`).nth(nth).boundingBox())!
   return { left: heading.x, right: heading.x + heading.width, x: heading.x + heading.width / 2, y: await rowY(page, stream) }
+}
+
+/**
+ * Wait until something is on screen and has stopped moving. When the window
+ * narrows, a heading past the new edge isn't drawn until the chart fits again.
+ */
+async function settled(target: Locator): Promise<void> {
+  let last = ''
+  await expect
+    .poll(async () => {
+      const now = JSON.stringify(await target.boundingBox())
+      const still = now !== 'null' && now === last
+      last = now
+      return still
+    })
+    .toBe(true)
 }
 
 async function click(page: Page, stream: string, column: string, nth = 0, key?: 'Shift' | 'Control'): Promise<void> {
@@ -459,6 +475,8 @@ test('in a small window the bar stays one line and the quick picker stays inside
   const bar = page.locator('.block-title').filter({ hasText: 'Streams' })
   for (const width of [1440, 1100, 850, 700]) {
     await page.setViewportSize({ width, height: 800 })
+    await expect.poll(async () => { const c = (await page.locator('[data-streams-chart]').boundingBox())!; return c.x + c.width }).toBeLessThanOrEqual(width)
+    await settled(page.locator('[data-column-heading="Drop"]').nth(2))
     await click(page, 'Kick', 'Drop', 2)
     expect((await bar.boundingBox())!.height).toBe(32)
     const chart = (await page.locator('[data-streams-chart]').boundingBox())!
