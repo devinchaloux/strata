@@ -148,6 +148,8 @@ export const READING_VIDEO_W = 'min(640px, 46%)'
  */
 /** The narrowest play bar that zoom fits in. */
 const ZOOM_ROOM = 580
+/** Under this width a playback error shows as its icon alone, or it would push the ⚙ off the edge. */
+const ERROR_ROOM = 480
 
 export function PlayerDock() {
   const doc = useDocumentStore((s) => s.document)
@@ -418,13 +420,14 @@ export function PlayerDock() {
   }, [])
 
   // Streams' keys, while Streams is the widget being edited (the router runs
-  // them only then): B to start and end a span, the arrows for prominence
-  // and depth, R for a ramp, Delete. Read with the player's own clock, as B
-  // is for Segments.
+  // them only then): B to start and end a section, the arrows to move between
+  // sections, R for a ramp, Delete. What it returns tells the router whether
+  // the key was Streams' own or goes on to Segments. Read with the player's
+  // own clock, as B is for Segments.
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       const ui = useUIStore.getState()
-      handleStreamsKey(e, () => (ui.playerStatus === 'ready' ? engineRef.current.now() : ui.currentTime))
+      return handleStreamsKey(e, () => (ui.playerStatus === 'ready' ? engineRef.current.now() : ui.currentTime))
     }
     return registerKeys(STREAMS_KEYS, onKeyDown)
   }, [])
@@ -535,7 +538,9 @@ export function PlayerDock() {
 
   // Zoom takes about 200 px; under this width it would push the ⚙ off the edge.
   const barRef = useRef<HTMLDivElement>(null)
-  const roomForZoom = useWidth(barRef) >= ZOOM_ROOM
+  const barWidth = useWidth(barRef)
+  const roomForZoom = barWidth >= ZOOM_ROOM
+  const tightError = playerStatus === 'error' && barWidth < ERROR_ROOM
 
   return (
     <>
@@ -570,7 +575,7 @@ export function PlayerDock() {
         {/* The key, written out: the shortcut is the quickest way to pause, so
             it shouldn't live only in a tooltip. */}
         {/* Not in an embed or on a phone: a reader there taps, and a phone has no Space. */}
-        {!embed && !phone && (
+        {!embed && !phone && !tightError && (
           <kbd className="-ml-1 mr-1 shrink-0 font-sans text-xs leading-4 text-muted-foreground" aria-hidden>
             Space
           </kbd>
@@ -612,7 +617,7 @@ export function PlayerDock() {
             title={playerError ?? undefined}
           >
             <CircleAlert size={12} strokeWidth={1.75} aria-hidden />
-            Playback error
+            <span className={tightError ? 'sr-only' : undefined}>Playback error</span>
           </span>
         )}
 

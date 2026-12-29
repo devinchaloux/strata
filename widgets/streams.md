@@ -375,8 +375,8 @@ the boxes hold, cutting a section that runs past them.
 
 ### 5.6 Keys, while you edit Streams
 
-A widget's keys work only while you're editing it (decisions.md, "The
-Widget You're Editing"). While Streams is the one:
+The keys of the widget you're editing come first (decisions.md, "The Widget
+You're Editing" and "Tools Reach Across Widgets"). While Streams is the one:
 
 | Key | Does |
 |---|---|
@@ -392,6 +392,12 @@ Widget You're Editing"). While Streams is the one:
 | S | Splits the selected sections at the playhead |
 | ⌘J | Merges the selected sections within each stream (they must touch) |
 | ⌘G | Groups the selected streams |
+
+**Segments stays in reach.** A click on a Segments section selects it and,
+paused, moves the playhead there, and you go on editing Streams. A double-click
+on it, or a click on Segments' name, switches. Q, / and = work on that section
+without switching, and so do 0 to 9 and ⌘J while nothing is selected in
+Streams. B, R, S, the arrows and Delete are always Streams'.
 
 ### 5.7 Groups
 

@@ -20,7 +20,8 @@ import { useUIStore } from '@/store/uiStore'
 import { placeOf } from '@/lib/hypermeter'
 import { segmentSpans } from '@/lib/layers'
 import { MENU_TRIGGER } from '@/lib/toolRow'
-import type { Layer, Span } from '@/types/strata'
+import { barsActedOn } from '@/lib/barTools'
+import type { Layer } from '@/types/strata'
 
 type View = 'list' | 'number' | 'count' | 'split'
 
@@ -60,10 +61,7 @@ export function BarsMenu() {
   const barLayer = doc?.layers.find((l): l is Layer => l.role === 'bars' && l.type === 'segmentation')
   if (!doc || !barLayer) return null
 
-  const allBars = [...segmentSpans(barLayer)].sort((a, b) => a.startTime - b.startTime)
-  const selectedBars = allBars.filter((s) => selectedIds.includes(s.id))
-  // What a tool acts on: the selected bars, or every bar when none are selected.
-  const bars: Span[] = selectedBars.length ? selectedBars : allBars
+  const { all: allBars, selected: selectedBars, bars } = barsActedOn(barLayer, selectedIds)
   const ids = bars.map((s) => s.id)
   const n = bars.length
   const one = selectedBars.length === 1 ? selectedBars[0] : null
