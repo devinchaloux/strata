@@ -244,3 +244,17 @@
      minimum player size. */
   .embed-video { width: 320px; align-self: start; }
 }
+
+/* ── The reading view on a phone turned sideways ─────────────────────────────
+   As the wide embed: the video beside what's playing and the diagram, the play
+   bar under both (decisions.md, "A Phone Turned Sideways"). The work area comes
+   first in the page, so it takes the second column by name. */
+.sideways-grid {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-areas: 'video diagram' 'transport transport';
+}
+.sideways-grid > :first-child { grid-area: diagram; }
+.sideways-video { grid-area: video; align-self: start; width: min(356px, 42vw); aspect-ratio: 16 / 9; }
+.sideways-transport { grid-area: transport; }

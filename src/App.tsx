@@ -7,7 +7,7 @@ import { useStore } from 'zustand'
 import { Undo2, Redo2, CircleHelp, ChevronDown } from 'lucide-react'
 import { useFileIO } from '@/hooks/useFileIO'
 import { useMerge } from '@/hooks/useMerge'
-import { usePhone } from '@/hooks/usePhone'
+import { usePhone, usePhoneSideways } from '@/hooks/usePhone'
 import { useTouchPan } from '@/hooks/useTouchPan'
 import { PlayerDock } from '@/components/PlayerDock'
 import { WorkArea } from '@/components/WorkArea'
@@ -371,6 +371,7 @@ export default function App() {
   // and Play on a Phone"): the reading view stacks, and the editor is a note.
   const phone = usePhone()
   const phoneReading = phone && readingView && doc != null
+  const sidewaysReading = usePhoneSideways() && phoneReading
   const phoneEditor = phone && !readingView && doc != null
   const touchPan = useTouchPan()
   // Arriving at the reading view on a phone, or opening a file there: names
@@ -861,11 +862,12 @@ export default function App() {
       ) : (
       <div className={phoneReading ? 'flex min-h-0 flex-1' : 'flex'}>
         {/* relative: the mini video player anchors to this column's corner */}
-        <div className="relative flex min-w-0 flex-1 flex-col">
+        <div className={`relative min-w-0 flex-1 ${sidewaysReading ? 'sideways-grid' : 'flex flex-col'}`}>
           {/* On a phone the reading view stacks in one screen: the video, then
               what's playing (it takes the room that's left, and scrolls), then
               the diagram just above the play bar; a finger drags the diagram
-              sideways. */}
+              sideways. With the phone turned sideways, the video sits beside
+              the other two (index.css, .sideways-grid). */}
           <div
             className={phoneReading ? 'flex min-h-0 flex-1 flex-col' : 'flex min-h-0 flex-col'}
             style={phoneReading ? { touchAction: 'pan-y' } : { height: `calc(100vh - ${HEADER_H + (doc ? TRANSPORT_H : 0)}px)` }}

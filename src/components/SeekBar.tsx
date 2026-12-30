@@ -68,7 +68,9 @@ export function SeekBar({
       aria-valuenow={Math.round(currentTime)}
       aria-valuemin={0}
       aria-valuemax={Math.round(duration)}
-      className={`relative flex-1 h-2 rounded select-none ${
+      // touch-none: or the browser takes a finger's drag for scrolling and ends
+      // it partway. The clear strip above and below gives a finger 32px to hit.
+      className={`relative flex-1 h-2 rounded select-none touch-none before:absolute before:inset-x-0 before:-inset-y-3 before:content-[''] ${
         disabled ? 'opacity-40 pointer-events-none' : 'cursor-pointer'
       }`}
       style={{ backgroundColor: 'hsl(var(--muted))' }}
