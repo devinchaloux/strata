@@ -4,7 +4,7 @@ This page describes how a `.strata` file is structured, for developers and techn
 
 ## In brief
 
-Each analysis is one JSON document, checked against a JSON Schema. At the top, it holds metadata about the recording: the title, the artist, the YouTube link, and an offset that lines up the video's clock with the music. Then comes an array of **layers**. Every layer has the same envelope (id, name, colors, order) plus a `data` payload. The payload's shape depends on the layer's `type`. A form-diagram layer's data is a **flat list of spans**. Each span has a start and end time in seconds, a free-text label, and a `type` from a controlled vocabulary. Hierarchy doesn't come from nesting: a phrase points at its section with a `parentId`. Single moments, like cadences, live in a separate top-level `pointMarkers` array, because they belong to the recording rather than to one layer. Every format change bumps a version number. Strata migrates old files when it loads them.
+Each analysis is one JSON document, checked against a JSON Schema. At the top, it holds metadata about the recording: the title, the artist, the YouTube link, and an offset that lines up the video's clock with the music. Then comes an array of **layers**. Every layer has the same envelope (id, name, colors, order) plus a `data` payload. The payload's shape depends on the layer's `type`. A segmentation layer's data (Segments on screen) is a **flat list of spans**. Each span has a start and end time in seconds, a free-text label, and a `type` from a controlled vocabulary. Hierarchy doesn't come from nesting: a phrase points at its section with a `parentId`. Single moments, like cadences, live in a separate top-level `pointMarkers` array, because they belong to the recording rather than to one layer. Every format change bumps a version number. Strata migrates old files when it loads them.
 
 In one line: **points and spans with vocabulary types, arranged in layers, cross-referenced by id instead of nested, in one self-contained file.**
 
@@ -24,7 +24,7 @@ StrataDocument
 ├── layers*[]             Layer = envelope + typed payload
 │   ├── id, type, label, visibility, locked, displayOrder, color defaults, display settings
 │   └── data
-│       ├── type "form-diagram"     → { spans[] }
+│       ├── type "segmentation"     → { spans[] }
 │       │   └── Span {id, startTime, endTime, label, slug, type,
 │       │            annotation, notes, lyrics, keyArea,
 │       │            start/endBoundaryType, parentId, mergedFrom,
@@ -45,7 +45,7 @@ This is a real file that passes the schema: one short stretch of Krewella's "Ali
 ```json
 {
   "strataVersion": "0.1.0",
-  "fileFormatVersion": 2,
+  "fileFormatVersion": 3,
   "createdAt": "2026-11-05T10:00:00.000Z",
   "updatedAt": "2026-11-05T10:42:00.000Z",
   "title": "Alive",
@@ -68,7 +68,7 @@ This is a real file that passes the schema: one short stretch of Krewella's "Ali
   "layers": [
     {
       "id": "5c1f6a2e-0b7d-4c41-9e1a-2f4b8d3c6a10",
-      "type": "form-diagram",
+      "type": "segmentation",
       "label": "Sections",
       "visibility": true,
       "locked": false,
@@ -90,7 +90,7 @@ This is a real file that passes the schema: one short stretch of Krewella's "Ali
     },
     {
       "id": "8d2b4e6f-1a3c-4e5b-8f7a-9c0d1e2f3a40",
-      "type": "form-diagram",
+      "type": "segmentation",
       "label": "Phrases",
       "visibility": true,
       "locked": false,
@@ -170,7 +170,8 @@ counts = Counter()
 for path in Path("analyses").glob("*.strata"):
     doc = json.loads(path.read_text())
     for layer in doc["layers"]:
-        if layer["type"] != "form-diagram":
+        # Files saved before format 3 call this layer "form-diagram".
+        if layer["type"] not in ("segmentation", "form-diagram"):
             continue
         for span in layer["data"]["spans"]:
             counts[span.get("type") or "(untyped)"] += 1

@@ -49,7 +49,7 @@ Strata is intended to be open source from the beginning, with a permissive licen
 
 The longer-term vision is to invite collaboration from the music theory community — ideally with institutional support from the Society for Music Theory or similar bodies — but this is a goal, not a precondition. The tool should be useful and publishable as a solo scholarly contribution before any community infrastructure exists.
 
-Because the tool will be largely AI-assisted (vibe-coded), the codebase will not be architecturally pristine. This is acceptable. The scholarly value is in what the tool enables, not in code elegance. The file format being open and documented means the data can survive a future rewrite even if the initial code does not.
+Strata is built with AI coding tools. It began with broad, exploratory prompts. Since then, the maintainer has reviewed the design of every part and revised much of it. The codebase may still not be architecturally pristine, and this is acceptable. The scholarly value is in what the tool enables, not in code elegance. The file format being open and documented means the data can survive a future rewrite even if the initial code does not.
 
 > **On AI-assisted development:** AI isn't doing the thinking — it's lowering the barrier to build niche tools that let you do the thinking. Historically, building a tool like this required either knowing enough to code, getting a grant, or funding a developer out of pocket. AI-assisted development is a structural change to that barrier, and that is a good thing for scholarship.
 
