@@ -1,7 +1,7 @@
 import { useRef, useEffect, useState, useCallback, useLayoutEffect } from 'react'
 import { CircleAlert, ArrowDown, ArrowUp } from 'lucide-react'
 import { useDocumentStore } from '@/store/documentStore'
-import { usePhone } from '@/hooks/usePhone'
+import { usePhone, usePhoneSideways } from '@/hooks/usePhone'
 import { useWidth } from '@/hooks/useWidth'
 import { useUIStore } from '@/store/uiStore'
 import { useYouTubePlayer } from '@/hooks/useYouTubePlayer'
@@ -179,6 +179,9 @@ export function PlayerDock() {
   // full width, the play bar at the foot.
   const phone = usePhone()
   const phoneReading = phone && readingView && !embed
+  // Turned sideways, the video sits beside the diagram instead (index.css,
+  // .sideways-grid), and the play bar has room for zoom.
+  const sideways = usePhoneSideways()
 
   const source = doc?.source ?? null
   const sourceOffset = source?.sourceOffset ?? 0
@@ -546,7 +549,7 @@ export function PlayerDock() {
     <>
       {/* ── Transport bar — always visible; sits above the video panel at the
           bottom of the shell (Phase 0.7 §2 — transport above video). ── */}
-      <div className={`${embed ? 'embed-transport ' : ''}flex h-12 shrink-0 items-center gap-2 border-t border-border bg-card px-3`} ref={barRef}>
+      <div className={`${embed ? 'embed-transport ' : phoneReading && sideways ? 'sideways-transport ' : ''}flex h-12 shrink-0 items-center gap-2 border-t border-border bg-card px-3`} ref={barRef}>
         {/* Rewind */}
         <TransportButton
           onClick={() => seek(0)}
@@ -598,7 +601,7 @@ export function PlayerDock() {
         {!readingView && !embed && <MetronomePopover disabled={!isReady} />}
 
         {/* Zoom, drawn by WorkArea (uiStore.zoomSlot), which gives it a row under the ruler when the bar has no room. */}
-        {!embed && !phone && roomForZoom && <div ref={setZoomSlot} data-keeps-selection className="flex shrink-0 items-center border-l border-border pl-2" />}
+        {!embed && (!phone || sideways) && roomForZoom && <div ref={setZoomSlot} data-keeps-selection className="flex shrink-0 items-center border-l border-border pl-2" />}
 
 
         {/* The point-marker button and the Spacebar context indicator both used
@@ -697,7 +700,7 @@ export function PlayerDock() {
             embed
               ? 'embed-video relative z-60 overflow-hidden bg-black'
               : phoneReading
-              ? 'relative z-60 overflow-hidden bg-black'
+              ? `${sideways ? 'sideways-video ' : ''}relative z-60 overflow-hidden bg-black`
               : readingView
               ? 'absolute left-4 top-4 z-60 overflow-hidden bg-black'
               : videoMini
@@ -712,6 +715,8 @@ export function PlayerDock() {
             // Embed: sized by the embed layout's CSS (index.css), never under VIDEO_MIN.
             ...(embed
               ? { minWidth: VIDEO_MIN, minHeight: VIDEO_MIN }
+              : phoneReading && sideways
+              ? { minWidth: VIDEO_MIN, minHeight: VIDEO_MIN }
               : phoneReading
               ? // First in the column (CSS order), so it sits above the
                 // commentary without the iframe ever moving in the DOM.
@@ -723,6 +728,7 @@ export function PlayerDock() {
                 : { width: `min(${VIDEO_DOCKED_W}px, calc(100% - 24px))`, minWidth: VIDEO_MIN, height: VIDEO_DOCKED_H }),
             pointerEvents: 'auto',
           }}
+          data-player
           ref={registerVideo}
         >
           <div ref={containerRef} className="h-full w-full" />

@@ -1,8 +1,8 @@
 /**
  * The timeline zoom controls: − / 100% / + / Fit, and the playhead button.
  * They sit in the play bar, at its right end (docs/decisions.md, "Round
- * Buttons, and What Sticks"). Embeds and phones, whose play bar is too narrow,
- * keep a row under the ruler.
+ * Buttons, and What Sticks"). Embeds, and phones held upright, whose play
+ * bar is too narrow, keep a row under the ruler.
  * Split out of ../WorkArea.tsx, which assembles the block.
  */
 import { Navigation } from 'lucide-react'
